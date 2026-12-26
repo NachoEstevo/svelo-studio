@@ -1,0 +1,150 @@
+export const vertex = `#version 300 es
+void main() {
+    // A single full-screen triangle avoids a diagonal raster seam.
+    vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}
+`
+
+export const fragment = `#version 300 es
+precision highp float;
+precision highp int;
+uniform highp sampler2D photo;
+uniform highp sampler3D colors;
+uniform vec4 sourceRect, tile, crop;
+uniform vec2 sourceSize, outputSize;
+uniform mat2 inverseTransform;
+uniform bool readback, clipping;
+uniform float split, aspect, clarityRadius;
+uniform vec4 detail;          // denoise, sharpen, texture, clarity
+uniform vec3 effects;         // dehaze, vignette, grain
+uniform int maskCount, overlay;
+uniform vec4 positions[6];    // x, y, dx, dy
+uniform vec4 shape[6];        // linear, feather, invert, enabled
+uniform vec4 corrections[6];  // exposure, contrast, saturation, temperature
+uniform float shadows[6];
+out vec4 pixel;
+
+float luminance(vec3 color) {
+    return dot(color, vec3(0.2126, 0.7152, 0.0722));
+}
+
+// Sample ungraded pixels so strong tonal adjustments don't create false edges.
+vec3 detailFilter(vec2 uv, vec3 color) {
+    vec2 stepUV = 1.0 / sourceRect.zw;
+    if (detail.x > 0.0 || detail.y > 0.0) {
+        vec3 filtered = color;
+        float total = 1.0;
+        float sigma = 0.025 + 0.18 * detail.x;
+        float blurred = luminance(color) * 4.0;
+        for (int n = 0; n < 9; ++n) {
+            if (n == 4) continue;
+            vec2 offset = vec2(n % 3 - 1, n / 3 - 1);
+            vec3 neighbor = texture(photo, uv + stepUV * offset).rgb;
+            vec3 diff = color - neighbor;
+            float weight = exp2(-dot(diff, diff) / (sigma * sigma));
+            filtered += neighbor * weight;
+            total += weight;
+            blurred += luminance(neighbor) * (n % 2 == 1 ? 2.0 : 1.0);
+        }
+        color = mix(color, filtered / total, detail.x);
+        float band = luminance(color) - blurred / 16.0;
+        color += detail.y * clamp(band * 2.3, -0.14, 0.14);
+    }
+    for (int band = 0; band < 2; ++band) {
+        float amount = band == 0 ? detail.z : detail.w;
+        if (amount == 0.0) continue;
+        float radius = band == 0 ? 2.5 : clarityRadius;
+        float center = luminance(color);
+        float delta = 0.0;
+        for (int n = 0; n < 16; ++n) {
+            float angle = float(n) * 2.399963;
+            vec2 offset = vec2(cos(angle), sin(angle)) * sqrt((float(n) + 0.5) / 16.0);
+            float diff = center - luminance(texture(photo, uv + offset * stepUV * radius).rgb);
+            delta += diff / (1.0 + 8.0 * diff * diff);
+        }
+        float midtones = 4.0 * center * (1.0 - center);
+        color += delta / 16.0 * amount * (band == 0 ? 0.95 : 1.35 * midtones);
+    }
+    return clamp(color, 0.0, 1.0);
+}
+
+float opacity(int i, vec2 coord) {
+    vec2 offset = coord - positions[i].xy;
+    vec2 extent = positions[i].zw;
+    float feather = max(shape[i].y, 0.001);
+    float weight;
+    if (shape[i].x > 0.5) {
+        offset.x *= aspect;
+        extent.x *= aspect;
+        float distance = dot(offset, extent) / max(dot(extent, extent), 1e-10);
+        weight = smoothstep(-feather, feather, distance);
+    } else {
+        float radius = length(offset / max(abs(extent), vec2(1e-5)));
+        weight = 1.0 - smoothstep(1.0 - feather, 1.0, radius);
+    }
+    return shape[i].z > 0.5 ? 1.0 - weight : weight;
+}
+
+vec3 localGrade(vec3 color, vec4 adjust, float shadow, float weight) {
+    float dark = 1.0 - smoothstep(0.04, 0.62, luminance(color));
+    color *= exp2((adjust.x + shadow * 1.7 * dark) * weight / 2.2);
+    color += adjust.w * weight * vec3(0.12, 0.014, -0.12);
+    color += (color - 0.5) * adjust.y * weight;
+    color = mix(vec3(luminance(color)), color, 1.0 + adjust.z * weight);
+    return clamp(color, 0.0, 1.0);
+}
+
+float noise(uvec2 p) {
+    uint v = p.x * 1664525u + p.y * 1013904223u;
+    v = (v ^ (v >> 16)) * 2246822519u;
+    v = (v ^ (v >> 13)) * 3266489917u;
+    return float(v ^ (v >> 16)) / 4294967296.0 - 0.5;
+}
+
+void main() {
+    vec2 point = tile.xy + vec2(gl_FragCoord.x, readback ? gl_FragCoord.y : tile.w - gl_FragCoord.y);
+    vec2 frame = point / outputSize;
+    vec2 coord = crop.xy + frame * crop.zw;
+    vec2 original = inverseTransform * (coord - 0.5) + 0.5;
+    vec2 uv = (original * sourceSize - sourceRect.xy) / sourceRect.zw;
+    vec4 raw = texture(photo, uv);
+    if (frame.x < split || raw.a == 0.0) {
+        pixel = raw;
+        return;
+    }
+
+    vec3 color = detailFilter(uv, raw.rgb);
+    // A 33³ lattice places both ends of the domain at texel centers.
+    color = texture(colors, (color * 32.0 + 0.5) / 33.0).rgb;
+    if (effects.x != 0.0) {
+        float density = 0.28 * effects.x;
+        float darkness = 1.0 - min(color.r, min(color.g, color.b));
+        color += (color - 0.78) * density * (1.0 - 0.6 * darkness);
+        color += (color - luminance(color)) * density;
+        color = clamp(color, 0.0, 1.0);
+    }
+    float maskAlpha = 0.0;
+    for (int i = 0; i < 6; ++i) {
+        if (i >= maskCount) break;
+        float weight = opacity(i, coord);
+        if (i == overlay) maskAlpha = weight;
+        if (shape[i].w > 0.5 && weight > 0.0) {
+            color = localGrade(color, corrections[i], shadows[i], weight);
+        }
+    }
+    vec2 dist = (frame - 0.5) * 2.0;
+    float edge = smoothstep(0.04, 1.95, dot(dist, dist));
+    color = mix(color, vec3(step(0.0, effects.y)), edge * abs(effects.y) * 0.94);
+    if (effects.z > 0.0) {
+        float grain = noise(uvec2(point)) + noise(uvec2(point) + 301u);
+        color += grain * effects.z * 0.17;
+    }
+    if (clipping) {
+        if (max(max(color.r, color.g), color.b) >= 0.998) color = vec3(1.0, 0.08, 0.04);
+        else if (max(max(color.r, color.g), color.b) <= 0.002) color = vec3(0.0, 0.28, 1.0);
+    }
+    color = mix(color, vec3(1.0, 0.0, 0.24), maskAlpha * 0.48);
+    pixel = vec4(color, raw.a);
+}
+`

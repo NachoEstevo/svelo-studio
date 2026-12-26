@@ -1,0 +1,124 @@
+// Browser bridge for the Blood color engine in src/.
+import { cubes } from './cube.js'
+
+export const LUT_SIZE = 33
+const LUT_FLOATS = LUT_SIZE ** 3 * 3
+const CURVE_SAMPLES = 1025
+const BINS = 3 * 256
+const SLIDERS = [
+  'contrast', 'highlights', 'shadows', 'whites', 'blacks',
+  'temperature', 'tint', 'vibrance', 'saturation', 'balance'
+]
+const identity = [[0, 0], [1, 1]]
+const clamp = (x, min = -100, max = 100) =>
+  Number.isFinite(x) ? Math.min(max, Math.max(min, x)) : 0
+
+function sortedPoints(points) {
+  if (!Array.isArray(points) || points.length < 2) return identity
+  const byX = new Map()
+  for (const [x, y] of points) {
+    // Deduplicate knots at wasm precision to keep segment widths positive.
+    byX.set(Math.fround(clamp(x, 0, 1)), clamp(y, 0, 1))
+  }
+  return byX.size > 1 ? [...byX].sort(([a], [b]) => a - b) : identity
+}
+
+function parameters(settings) {
+  const packed = [clamp(settings.exposure, -5, 5)]
+  for (const key of SLIDERS) packed.push(clamp(settings[key]) / 100)
+  for (let i = 0; i < 8; i++) {
+    const [h, s, l] = settings.hsl?.[i] ?? []
+    packed.push(clamp(h) / 100, clamp(s) / 100, clamp(l) / 100)
+  }
+  for (let i = 0; i < 3; i++) {
+    const [h, s, l] = settings.grading?.[i] ?? []
+    packed.push(clamp(h, 0, 360) / 60, clamp(s, 0, 100) / 100, clamp(l) / 100)
+  }
+  for (let i = 0; i < 4; i++) {
+    const points = sortedPoints(settings.curves?.[i])
+    packed.push(points.length)
+    for (const [x, y] of points) packed.push(x, y)
+  }
+  return packed
+}
+
+export async function createEngine(bytes) {
+  if (!bytes) {
+    const response = await fetch(new URL('./color.wasm', import.meta.url))
+    if (!response.ok) throw new Error('No se pudo cargar el motor de color.')
+    bytes = await response.arrayBuffer()
+  }
+  const { instance } = await WebAssembly.instantiate(bytes)
+  const wasm = instance.exports
+  wasm.__wasm_call_ctors?.()
+
+  function allocate(size) {
+    const ptr = wasm.blood_alloc(size, 16) >>> 0
+    if (!ptr) throw new RangeError('Memoria insuficiente en el motor de color.')
+    return ptr
+  }
+
+  // Reuse the larger workspace across images. Refresh views after any growth.
+  const out = allocate(LUT_FLOATS * 4)
+  let capacity = 4096
+  let input = allocate(capacity)
+  function reserve(size) {
+    if (size <= capacity) return
+    const next = 2 ** Math.ceil(Math.log2(size))
+    const ptr = allocate(next)
+    wasm.blood_free(input, capacity)
+    capacity = next
+    input = ptr
+  }
+
+  function applyCube(cube, amount) {
+    const length = cube.data.length + 6
+    reserve(length * 4)
+    const packed = new Float32Array(wasm.memory.buffer, input, length)
+    packed.set(cube.min)
+    packed.set(cube.max, 3)
+    packed.set(cube.data, 6)
+    wasm.apply_cube(input, length, cube.size, amount, out, LUT_FLOATS)
+  }
+
+  return {
+    neutralBalance(sample) {
+      if (!Array.isArray(sample) && !ArrayBuffer.isView(sample)) return null
+      if (sample.length !== 3 && sample.length !== 4) return null
+      if (sample.length === 4 && !(Number.isFinite(sample[3]) && sample[3] > 0 && sample[3] <= 255)) return null
+      const [r, g, b] = sample
+      if (![r, g, b].every(Number.isFinite)) return null
+      if (!wasm.neutral_balance(r, g, b, out, 2)) return null
+      const [temperature, tint] = new Int32Array(wasm.memory.buffer, out, 2)
+      return {temperature, tint}
+    },
+    lut(settings = {}) {
+      const values = parameters(settings)
+      reserve(values.length * 4)
+      new Float32Array(wasm.memory.buffer, input, values.length).set(values)
+      wasm.color_lut(input, values.length, out, LUT_FLOATS)
+      if (typeof settings.lutId === 'string') {
+        const cube = cubes.get(settings.lutId)
+        const amount = clamp(settings.lutAmount ?? 100, 0, 100)
+        if (cube && amount > 0) applyCube(cube, amount / 100)
+      }
+      return new Float32Array(wasm.memory.buffer, out, LUT_FLOATS).slice()
+    },
+    curve(points) {
+      const values = sortedPoints(points).flat()
+      reserve(values.length * 4)
+      new Float32Array(wasm.memory.buffer, input, values.length).set(values)
+      wasm.sample_curve(input, values.length, out, CURVE_SAMPLES)
+      return new Float32Array(wasm.memory.buffer, out, CURVE_SAMPLES).slice()
+    },
+    histogram(rgba) {
+      if (rgba.BYTES_PER_ELEMENT !== 1 || rgba.length % 4) {
+        throw new TypeError('Se esperaba una imagen RGBA de 8 bits.')
+      }
+      reserve(rgba.length)
+      new Uint8Array(wasm.memory.buffer, input, rgba.length).set(rgba)
+      wasm.rgb_histogram(input, rgba.length, out, BINS)
+      return new Uint32Array(wasm.memory.buffer, out, BINS).slice()
+    },
+  }
+}

@@ -1,0 +1,64 @@
+namespace color
+
+test "linear exposure round trips without clipping" {
+    for i in 0..256 {
+        let x = i.to_f32() / 255.0
+        let y = expose(expose(x, 0.5), 2.0)
+        assert (x - y).abs() < 0.00001
+    }
+}
+
+test "hue wheel wraps at the red band" {
+    for i in 0..360 {
+        let h = i.to_f32() / 60.0
+        let c = wheel(h)
+        assert (hue(c, 1.0, 1.0) - h).abs() < 0.00001
+    }
+    assert wheel(6.0).r == 1.0
+    assert wheel(-0.5).b == 0.5
+}
+
+test "curve interpolation preserves plateaus and extrema" {
+    let points: [f32; 10] = [0.0, 0.0, 0.25, 0.8, 0.5, 0.8, 0.75, 0.1, 1.0, 0.1]
+    let samples: [f32; 1025] = [0.0; 1025]
+    make_curve(points, mut samples)
+    for j in 1..1025 {
+        if j < 256 {
+            assert samples[j] >= samples[j - 1]
+        } else if j <= 512 {
+            assert (samples[j] - 0.8).abs() < 0.00001
+        } else if j < 768 {
+            assert samples[j] <= samples[j - 1]
+        } else {
+            assert (samples[j] - 0.1).abs() < 0.00001
+        }
+    }
+}
+
+test "cube domain edges always select a complete interpolation cell" {
+    for size in 2..=65 {
+        let low = coordinate(0.0, 0.2, 0.8, size)
+        let high = coordinate(1.0, 0.2, 0.8, size)
+        assert low.index == 0
+        assert low.weight == 0.0
+        assert high.index == size - 2
+        assert high.weight == 1.0
+        for i in 0..=256 {
+            let x = i.to_f32() / 256.0
+            let cell = coordinate(x, 0.0, 1.0, size)
+            assert cell.index + 1 < size
+            assert cell.weight >= 0.0
+            assert cell.weight <= 1.0
+            assert (cell.index.to_f32() + cell.weight) / (size - 1).to_f32() == x
+        }
+    }
+}
+
+test "neutral balance handles a sample spanning both sRGB transfer branches" {
+    let wb: [i32; 2] = [0, 0]
+    assert neutral_balance(9.0, 13.0, 17.0, mut wb) == 1
+    assert wb[0] == 86
+    assert wb[1] == 14
+    assert neutral_balance(0.0, 88.0, 80.0, mut wb) == 0
+    assert neutral_balance(128.0, 127.0, 255.0, mut wb) == 0
+}

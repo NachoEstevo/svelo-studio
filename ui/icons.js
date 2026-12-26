@@ -1,0 +1,47 @@
+const paths = {
+  plus:'M5 12h14M12 5v14',minus:'M5 12h14',x:'M6 6l12 12M6 18 18 6',
+  left:'m15 6-6 6 6 6',right:'m9 6 6 6-6 6', down:'m6 9 6 6 6-6',
+  export:'M12 4v11M7 9l5-5 5 5M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
+  import:'M12 15V4m-5 6 5 5 5-5M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
+  folder:'M3 18V6a2 2 0 0 1 2-2h4l2 3h7a2 2 0 0 1 2 2v1M3 18l2-7h17l-2 8H5q-2 0-2-1Z',
+  undo:'m9 5-5 5 5 5M5 10h9a6 6 0 0 1 6 6v2',
+  redo:'m15 5 5 5-5 5m4-5h-9a6 6 0 0 0-6 6v2',
+  reset:'M3.5 10A8.5 8.5 0 1 1 5 17M3 4v6h6',
+  edit:'M3 6h3m4 0h11M3 12h11m4 0h3M3 18h5m4 0h9M10 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M18 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0M12 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+  crop:'M6 2v14q0 2 2 2h14M2 6h14q2 0 2 2v14',
+  masks:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0',
+  presets:'M15 14a6 6 0 1 1-12 0 6 6 0 1 1 12 0M21 10a6 6 0 1 1-12 0 6 6 0 1 1 12 0',
+  history:'M3 11a9 9 0 1 1 2.2 7M3 5v6h6m3-4v5l3 2',
+  keyboard:'M2 7q0-2 2-2h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2ZM6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M9 15h6',
+  info:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5m0-9v.25',
+  sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M2 12h2m16 0h2M12 2v2m0 16v2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
+  color:'M12 2 6.5 9a7 7 0 1 0 11 0ZM8 14q0 3 3 4',
+  curves:'M3 3v18h18M4 18C15 18 8 6 21 5',
+  mix:'M17.5 8.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 1 1 11 0M13.5 15.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 1 1 11 0M21.5 15.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 1 1 11 0',
+  cube:'M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5m-9 5v10',
+  grade:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 3v18M4 12h8M6 8h6m-6 8h6',
+  detail:'M12 3 2 20h20ZM12 3v17',
+  effects:'M4 4h16v16H4zM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+  picker:'m14 7 4-4a2 2 0 0 1 3 3l-4 4m-6-5 8 8m-6-6-9 9-1 5 5-1 9-9',
+  star:'m12 2.5 3 6.1 6.7 1-4.85 4.7L18 21l-6-3.2L6 21l1.15-6.7-4.85-4.7 6.7-1Z',
+  compare:'M9 4H5q-2 0-2 2v12q0 2 2 2h4m6 0h4q2 0 2-2V6q0-2-2-2h-4M12 2v20',
+  full:'M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5',
+  exit:'M9 3v6H3m18 0h-6V3M3 15h6v6m6 0v-6h6',
+  film:'M3 5h18v14H3zM3 15h18m-12 0v4m6-4v4',
+  spark:'m9 6 2.2 6L17 14l-5.8 2L9 22l-2.2-6L1 14l5.8-2ZM18 1l1.25 3.75L23 6l-3.75 1.25L18 11l-1.25-3.75L13 6l3.75-1.25Z',
+  check:'m4 12 5 5L20 6',trash:'M3 6h18M9 6V3h6v3m-9 0 1 15h10l1-15m-8 4v7m4-7v7',
+  copy:'M9 9h11v12H9zM5 16H3V3h11v2',
+  paste:'M8 5H4v16h16V5h-4M8 3h8v4H8zm0 9h8m-8 4h5',
+  rotate:'M4 11a8 8 0 1 1 6 9M4 5v6h6',
+  flip:'M12 2v20M3 6v12l6-3V9ZM21 6v12l-6-3V9Z',
+  linear:'M3 6h18M3 12h18M3 18h18M12 3v18',radial:'M22 12a10 7 0 1 1-20 0 10 7 0 1 1 20 0M12 12h.1',
+  eye:'M2 12Q12-3 22 12 12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  hide:'M2 3l19 18M4 8l-2 4q6 9 13 7m5-4 2-3q-6-9-13-7',
+  more:'M5 12h.1m7 0h.1m7 0h.1',save:'M4 3h12l4 4v14H4zM8 3v6h7V3M8 21v-7h8v7',
+}
+export function icon(name, size = 18) {
+  return `<svg viewBox="0 0 24 24" class="i i-${name}" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${name==='more'?3:1.75}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`
+}
+export function button(id, title, glyph, label='', cls='', size=18) {
+  return `<button id="${id}" class="${cls}" title="${title}" aria-label="${title}">${glyph?icon(glyph,size):''}${label}</button>`
+}

@@ -1,0 +1,13 @@
+namespace color
+
+@export("rgb_histogram")
+pub fn rgb_histogram(rgba: [u8], mut bins: [u32]) {
+    for i in 0..768 { bins[i] = 0 }
+    for pixel in 0..(rgba.len() / 4) {
+        let p = pixel * 4
+        if rgba[p + 3] == 0 { continue }
+        bins[rgba[p].to_u64()] += 1
+        bins[256 + rgba[p + 1].to_u64()] += 1
+        bins[512 + rgba[p + 2].to_u64()] += 1
+    }
+}

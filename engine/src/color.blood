@@ -1,0 +1,140 @@
+namespace color
+
+@derive(Copy)
+priv struct RGB { r: f32, g: f32, b: f32 }
+
+// Per-channel EV shifts at full travel of the two white balance controls.
+priv const TEMP_R: f32 = 0.55
+priv const TEMP_B: f32 = -0.65
+priv const TINT_RB: f32 = 0.28
+priv const TINT_G: f32 = -0.32
+
+@inline
+priv fn clip(x: f32) -> f32 {
+    if x > 1.0 { 1.0 } else if x < 0.0 { 0.0 } else { x }
+}
+
+@inline
+priv fn luminance(c: RGB) -> f32 {
+    0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+}
+
+@inline
+priv fn ease(x: f32) -> f32 {
+    let t = clip(x)
+    t * t * (3.0 - 2.0 * t)
+}
+
+@inline
+priv fn adjust(c: RGB, gain: f32, lift: f32) -> RGB {
+    RGB { r: c.r * gain + lift, g: c.g * gain + lift, b: c.b * gain + lift }
+}
+
+priv fn linear_srgb(x: f32) -> f32 {
+    if x <= 0.04045 { x / 12.92 } else { ((x + 0.055) / 1.055).pow(2.4) }
+}
+
+// Solve log2(R') = log2(G') = log2(B') before common exposure and tone.
+// Subtracting the red and blue equations cancels their shared tint term.
+@export("neutral_balance")
+pub fn neutral_balance(r: f32, g: f32, b: f32, mut wb: [i32]) -> i32 {
+    let mean = (r + g + b) / 3.0
+    if !mean.is_finite() || mean < 12.0 || mean > 248.0 { return 0 }
+    if r.min(g).min(b) < 1.0 || r.max(g).max(b) > 254.0 { return 0 }
+    let red = linear_srgb(r / 255.0).log2()
+    let green = linear_srgb(g / 255.0).log2()
+    let blue = linear_srgb(b / 255.0).log2()
+    let temp = (blue - red) / (TEMP_R - TEMP_B)
+    let tint = (green - red - TEMP_R * temp) / (TINT_RB - TINT_G)
+    wb[0] = (100.0 * temp.clamp(-1.0, 1.0)).round().to_i32()
+    wb[1] = (100.0 * tint.clamp(-1.0, 1.0)).round().to_i32()
+    1
+}
+
+// Evaluate transfer functions only 33 times per primary. Preserve over-range
+// values through the exposure step so that lowering highlights can recover them.
+priv fn expose(x: f32, gain: f32) -> f32 {
+    if gain == 1.0 { return x }
+    let y = linear_srgb(x) * gain
+    if y <= 0.0031308 { y * 12.92 } else { 1.055 * y.pow(1.0 / 2.4) - 0.055 }
+}
+
+priv fn light(c: RGB, settings: [f32]) -> RGB {
+    let y = luminance(c)
+    // Compose monotone transforms in sequence. Extreme shadow and endpoint
+    // edits must never invert the local brightness order of a gray ramp.
+    let t = y + 0.95 * settings[3] * y * (1.0 - ease(y / 0.60))
+    let high = settings[2] * ease((t - 0.40) / 0.60)
+    t += high * (0.90 - 0.80 * clip(t))
+    if high < 0.0 && y > 1.0 {
+        t += high * 0.75 * (y - 1.0)
+    }
+    t += 0.20 * settings[4] * ease((t - 0.58) / 0.42)
+    t += 0.17 * settings[5] * (1.0 - ease(t / 0.36))
+    let v = clip(t)
+    let contrast = settings[1] * (v - 0.45) * (3.0 * v * (1.0 - v))
+    let target = t + contrast
+    let result = if target < y && y > 0.0 {
+        adjust(c, target / y, 0.0)
+    } else {
+        adjust(c, 1.0, target - y)
+    }
+    RGB { r: clip(result.r), g: clip(result.g), b: clip(result.b) }
+}
+
+priv fn saturation(c: RGB, vibrance: f32, sat: f32) -> RGB {
+    let chroma = c.r.max(c.g).max(c.b) - c.r.min(c.g).min(c.b)
+    let muted = 1.0 - chroma
+    let amount = (sat + 1.0) * (1.0 + vibrance * muted * muted)
+    adjust(c, amount, luminance(c) * (1.0 - amount))
+}
+
+priv fn any_nonzero(values: [f32]) -> bool {
+    for x in values {
+        if x != 0.0 { return true }
+    }
+    false
+}
+
+// Packed parameters are described in index.js. The output is interleaved
+// RGB in sRGB space with red varying fastest, ready for a 3D texture.
+@export("color_lut")
+pub fn color_lut(s: [f32], mut out: [f32]) {
+    let red_gain = (s[0] + TEMP_R * s[6] + TINT_RB * s[7]).exp2()
+    let green_gain = (s[0] + TINT_G * s[7]).exp2()
+    let blue_gain = (s[0] + TEMP_B * s[6] + TINT_RB * s[7]).exp2()
+    let axis: [RGB; 33] = [RGB { r: 0.0, g: 0.0, b: 0.0 }; 33]
+    for i in 0..33 {
+        let x = i.to_f32() / 32.0
+        axis[i] = RGB { r: expose(x, red_gain), g: expose(x, green_gain), b: expose(x, blue_gain) }
+    }
+    let tables: [f32; 4100] = [0.0; 4100]
+    let curves_on = prepare_curves(s[44..s.len()], mut tables)
+    let hsl_on = any_nonzero(s[11..35])
+    let grading_on = any_nonzero(s[35..44])
+    let shadows = grade_vector(s[35..38])
+    let midtones = grade_vector(s[38..41])
+    let highlights = grade_vector(s[41..44])
+    let idx: u64 = 0
+    for b in 0..33 {
+        for g in 0..33 {
+            for r in 0..33 {
+                let c = light(RGB { r: axis[r].r, g: axis[g].g, b: axis[b].b }, s)
+                if curves_on {
+                    c = RGB {
+                        r: curve(tables, 1, curve(tables, 0, c.r)),
+                        g: curve(tables, 2, curve(tables, 0, c.g)),
+                        b: curve(tables, 3, curve(tables, 0, c.b)),
+                    }
+                }
+                if hsl_on { c = mix_bands(c, s[11..35]) }
+                c = saturation(c, s[8], s[9])
+                if grading_on { c = grade(c, shadows, midtones, highlights, s[10]) }
+                out[idx] = clip(c.r)
+                out[idx + 1] = clip(c.g)
+                out[idx + 2] = clip(c.b)
+                idx += 3
+            }
+        }
+    }
+}

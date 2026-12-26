@@ -1,0 +1,68 @@
+namespace color
+
+// Hue in sixths of a turn. Assumes nonzero chroma.
+priv fn hue(c: RGB, hi: f32, chroma: f32) -> f32 {
+    if hi == c.r {
+        let angle = (c.g - c.b) / chroma
+        if angle < 0.0 { angle + 6.0 } else { angle }
+    } else if hi == c.g { (c.b - c.r) / chroma + 2.0 }
+    else { (c.r - c.g) / chroma + 4.0 }
+}
+
+priv fn wheel(angle: f32) -> RGB {
+    let h = if angle >= 6.0 { angle - 6.0 }
+        else if angle < 0.0 { angle + 6.0 } else { angle }
+    RGB {
+        r: clip((h - 3.0).abs() - 1.0),
+        g: clip(2.0 - (h - 2.0).abs()),
+        b: clip(2.0 - (h - 4.0).abs()),
+    }
+}
+
+@inline
+priv fn mix(a: f32, b: f32, t: f32) -> f32 {
+    a + (b - a) * t
+}
+
+// Hue bands crossfade using smooth weights summing to one, including the
+// wrap from magenta back to red. Gray pixels are invariant to band edits.
+priv fn mix_bands(c: RGB, bands: [f32]) -> RGB {
+    let hi = c.r.max(c.g).max(c.b)
+    let lo = c.r.min(c.g).min(c.b)
+    let chroma = hi - lo
+    if chroma <= 0.00001 { return c }
+    let h = hue(c, hi, chroma)
+    let centers: [f32; 9] = [0.0, 0.5, 1.0, 2.0, 3.0, 4.0, 4.5, 5.0, 6.0]
+    let i: u64 = 0
+    while h > centers[i + 1] { i += 1 }
+    let t = ease((h - centers[i]) / (centers[i + 1] - centers[i]))
+    let a = i * 3
+    let b = if i == 7 { 0 } else { a + 3 }
+    let shift = mix(bands[a], bands[b], t)
+    let saturation = mix(bands[a + 1], bands[b + 1], t)
+    let lightness = mix(bands[a + 2], bands[b + 2], t)
+    let base = 0.5 * (hi + lo)
+    let y = clip(base + 0.36 * chroma * lightness)
+    let span = 1.0 - (2.0 * base - 1.0).abs()
+    let sat = clip((1.0 + saturation) * chroma / span)
+    let width = sat * (1.0 - (2.0 * y - 1.0).abs())
+    adjust(wheel(h + shift * 0.75), width, y - 0.5 * width)
+}
+
+priv fn grade_vector(settings: [f32]) -> RGB {
+    let c = wheel(settings[0])
+    let gain = 0.42 * settings[1]
+    adjust(c, gain, 0.25 * settings[2] - gain * luminance(c))
+}
+
+priv fn grade(c: RGB, low: RGB, mid: RGB, high: RGB, balance: f32) -> RGB {
+    let y = luminance(c) + 0.25 * balance
+    let a = 1.0 - ease(y / 0.55)
+    let b = ease((y - 0.45) / 0.55)
+    let m = 1.0 - a - b
+    RGB {
+        r: c.r + a * low.r + m * mid.r + b * high.r,
+        g: c.g + a * low.g + m * mid.g + b * high.g,
+        b: c.b + a * low.b + m * mid.b + b * high.b,
+    }
+}

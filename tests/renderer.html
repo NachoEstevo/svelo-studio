@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../assets/luma.svg">
+<title>Luma · Pruebas de renderizado</title>
+<style>
+  body{margin:36px auto;max-width:880px;padding:0 16px;color:#efeff1;background:#18191c;font:14px/1.6 system-ui}
+  pre{white-space:pre-wrap;overflow-wrap:anywhere}
+  button{border:0;padding:10px 16px;border-radius:6px;background:#c0f880;color:#162008;cursor:pointer}
+  button:disabled{opacity:.6;cursor:default}
+  canvas{max-width:100%}
+</style>
+<h1>Luma · Pruebas de renderizado</h1>
+<button disabled>Medir rendimiento con 24 MP</button>
+<pre></pre>
+<canvas></canvas>
+<script type="module">
+import {createRenderer} from '../render/index.js'
+
+const canvas = document.querySelector('canvas')
+const output = document.querySelector('pre')
+const button = document.querySelector('button')
+const log = msg => { output.textContent += msg+'\n' }
+const same = (a,b) => a.length===b.length && a.every((v,i)=>Math.abs(v-b[i])<=1)
+function check(name, valid) {
+  if (!valid) throw Error(name)
+  log('✓ '+name)
+}
+
+async function verify(renderer) {
+  const source = document.createElement('canvas')
+  source.width = 320
+  source.height = 220
+  const ctx = source.getContext('2d')
+  const swatches = [[108,84,66,255],[215,200,90,255],[80,65,90,255],[24,19,16,255]]
+  swatches.forEach(([r,g,b],i)=>{
+    ctx.fillStyle = 'rgb('+[r,g,b]+')'
+    ctx.fillRect(i%2*160,Math.floor(i/2)*110,160,110)
+  })
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0,0,16,16)
+  ctx.fillStyle = '#000'
+  ctx.fillRect(304,204,16,16)
+  ctx.clearRect(160,110,10,10)
+  ctx.fillStyle = 'rgba(255,0,0,0.4)'
+  ctx.fillRect(160,110,10,10)
+
+  const bitmap = await createImageBitmap(source)
+  renderer.setSource(bitmap)
+  bitmap.close()
+  const sample = (x=.25,y=.25)=>renderer.sample(x,y)
+  renderer.draw()
+  check('Color neutro',same(sample(),swatches[0]))
+  check('Alfa',same(sample(.51,.51),[255,0,0,102]))
+  const bins = renderer.histogram()
+  check('Histograma RGB',bins.length===768 && bins[108]===160*110-16*16)
+  for (const [rotation,quadrant] of [[90,2],[180,3],[270,1]]) {
+    renderer.draw({rotation})
+    check('Rotación '+rotation+'°',same(sample(),swatches[quadrant]))
+  }
+  renderer.draw({flipX:true})
+  check('Espejo horizontal',same(sample(),swatches[1]))
+  renderer.draw({flipY:true})
+  check('Espejo vertical',same(sample(),swatches[2]))
+  const crop = {x:.5,y:.5,w:.5,h:.5}
+  renderer.draw({crop})
+  check('Recorte',same(sample(),swatches[3]) && canvas.width===160)
+  renderer.draw({crop},{uncropped:true})
+  check('Encuadre completo',same(sample(),swatches[0]) && canvas.width===320)
+  renderer.draw({exposure:1},{split:.5})
+  check('Comparación',same(sample(),swatches[0]) && sample(.75)[0]>220)
+  renderer.draw({},{clipping:true})
+  check('Aviso de recorte tonal',sample(0,0)[1]<100 && sample(1,1)[2]===255)
+
+  const radial = {type:'radial',x:.25,y:.25,dx:.20,dy:.20,feather:50,exposure:1}
+  const linear = {type:'linear',x:.5,y:.5,dx:.22,dy:0,feather:100,exposure:1}
+  renderer.draw({masks:[radial]})
+  check('Máscara radial',sample()[0]>120 && same(sample(.75),swatches[1]))
+  renderer.draw({masks:[radial]},{maskOverlay:0})
+  check('Selección',sample()[1]<80)
+  renderer.draw({masks:[linear]})
+  check('Máscara lineal',same(sample(),swatches[0]) && sample(.75)[0]>220)
+  renderer.draw({masks:[{...linear,invert:true}]})
+  check('Invertir',sample()[0]>120 && same(sample(.75),swatches[1]))
+  renderer.draw({masks:[{...linear,enabled:false}]})
+  check('Desactivar',same(sample(.75),swatches[1]))
+  renderer.draw({masks:Array(6).fill(linear)})
+  check('Seis máscaras',same(sample(),swatches[0]) && sample(.75)[0]===255)
+
+  renderer.draw({exposure:-1})
+  const before = sample()
+  const decoded = await createImageBitmap(await renderer.exportImage(source,{},{type:'image/png'}))
+  const copy = document.createElement('canvas')
+  copy.width = decoded.width
+  copy.height = decoded.height
+  const data = copy.getContext('2d',{willReadFrequently:true})
+  data.drawImage(decoded,0,0)
+  check('PNG original',decoded.width===320 && decoded.height===220 && same(data.getImageData(80,55,1,1).data,swatches[0]))
+  check('Alfa PNG',same(data.getImageData(164,114,1,1).data,[255,0,0,102]))
+  check('Conservar la vista previa al exportar',same(sample(),before))
+  decoded.close()
+  for (const type of ['image/jpeg','image/webp']) {
+    if (!copy.toDataURL(type).startsWith('data:'+type)) { log('El navegador no codifica '+type); continue }
+    const encoded = await renderer.exportImage(source,{rotation:90},{type,maxEdge:160})
+    const thumb = await createImageBitmap(encoded)
+    check('Redimensionar '+type,thumb.width===110 && thumb.height===160 && encoded.type===type)
+    thumb.close()
+  }
+
+  source.width = 2600
+  source.height = 2200
+  const gradient = ctx.createLinearGradient(0,0,2600,2200)
+  gradient.addColorStop(0,'red')
+  gradient.addColorStop(.5,'#549179')
+  gradient.addColorStop(1,'blue')
+  ctx.fillStyle = gradient
+  ctx.fillRect(0,0,2600,2200)
+  ctx.fillStyle = 'white'
+  for (let i=0; i<2600; i+=47) ctx.fillRect(i,0,3,2200)
+  const settings = {...effects(),rotation:90,crop:{x:.02,y:.03,w:.96,h:.87},masks:[linear]}
+  renderer.setSource(source)
+  renderer.draw(settings)
+  const big = await createImageBitmap(await renderer.exportImage(source,settings,{type:'image/png'}))
+  check('Tamaño por mosaicos',big.width===canvas.width && big.height===canvas.height)
+  copy.width = big.width
+  copy.height = big.height
+  data.drawImage(big,0,0)
+  const points = [0,1,80,2046,2047,2048,2049,2111]
+  for (const x of points) for (const y of points) {
+    const a = sample((x+.5)/big.width,(y+.5)/big.height)
+    const b = data.getImageData(x,y,1,1).data
+    if (!same(a,b)) throw Error('Diferencia en el mosaico '+x+', '+y)
+  }
+  big.close()
+  check('Unión de mosaicos y bordes',true)
+  const gl = canvas.getContext('webgl2')
+  check('WebGL sin errores',gl.getError()===gl.NO_ERROR)
+}
+
+function effects() {
+  return {
+    exposure:.5,contrast:10,tint:3,sharpen:50,clarity:40,texture:60,vignette:-25,grain:30,
+    denoise:40,dehaze:10,straighten:17.5,flipX:true,
+    masks:[{type:'radial',x:.4,y:.4,dx:.15,dy:.25,exposure:.5}],
+  }
+}
+
+async function benchmark(renderer) {
+  log('\nFoto 1 ampliada a 6000 × 4000 px. Vista previa de 2304 × 1536 px.')
+  const image = new Image()
+  image.src = '../assets/photos/1.jpg'
+  await image.decode()
+  const enlarged = document.createElement('canvas')
+  enlarged.width = 6000
+  enlarged.height = 4000
+  enlarged.getContext('2d').drawImage(image,0,0,6000,4000)
+  const large = await createImageBitmap(enlarged)
+  enlarged.width = 0
+  const preview = await createImageBitmap(large,{resizeWidth:2304,resizeHeight:1536,resizeQuality:'high'})
+  renderer.setSource(preview)
+  preview.close()
+  const opts = effects()
+  log('40 muestras de renderizado con histograma, tras 5 de calentamiento.')
+  for (const [name,settings] of [['Exposición',{}],['Exposición y efectos',opts]]) {
+    const samples = []
+    for (let i=-5; i<40; i++) {
+      settings.exposure = i*.02
+      const start = performance.now()
+      renderer.draw(settings)
+      renderer.histogram()
+      if (i>=0) samples.push(performance.now()-start)
+    }
+    samples.sort((a,b)=>a-b)
+    log(name+' · p50 '+samples[20].toFixed(2)+' ms · p95 '+samples[37].toFixed(2)+' ms')
+  }
+  const start = performance.now()
+  const blob = await renderer.exportImage(large,opts,{type:'image/jpeg',quality:.94})
+  log('Exportación JPEG al 94 % · '+(performance.now()-start).toFixed(2)+' ms')
+  large.close()
+  const decoded = await createImageBitmap(blob)
+  check('JPEG de 6000 × 4000 px',decoded.width===6000 && decoded.height===4000)
+  decoded.close()
+}
+
+try {
+  const renderer = await createRenderer(canvas)
+  await verify(renderer)
+  button.disabled = false
+  button.onclick = async ()=>{
+    button.disabled = true
+    try { await benchmark(renderer) }
+    catch (err) { log('ERROR '+err.message); throw err }
+    finally { button.disabled = false }
+  }
+  if (location.search.includes('stress')) button.click()
+} catch (err) {
+  log('ERROR '+err.message)
+  throw err
+}
+</script>
+</html>

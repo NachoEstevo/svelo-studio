@@ -1,0 +1,69 @@
+.geo-panel {padding-top:6px}
+.geo-panel h3 {font-size:14px;font-weight:630;margin:20px 0 12px;padding-top:18px;border-top:1px solid var(--edge)}
+#crop-size,.geo-count {font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.crop-choice,.create-mask {margin:10px 0 18px}
+.crop-choice>div {flex:1;position:relative}
+.crop-choice select {
+  appearance:none;background:var(--field);color:var(--text);border-radius:7px;border:1px solid #414246;
+  height:37px;width:100%;padding:0 12px;cursor:pointer
+}
+.crop-choice>div svg {position:absolute;right:11px;top:11px;pointer-events:none}
+#swap-aspect {width:39px;height:37px}
+#geo-right svg {transform:scaleX(-1)}
+#geo-flipY svg {transform:rotate(90deg)}
+.geo-tools button {flex:1;min-height:38px}
+#crop-angle {margin:20px 0 8px}
+#crop-reset {width:100%;margin-top:18px;min-height:37px}
+#mask-list {margin:0 0 14px}
+.mask-row {gap:0;margin-bottom:4px;border-radius:7px;overflow:hidden}
+.mask-row.chosen {background:#b8ff7213}
+.mask-row button:first-child {flex:1;justify-content:flex-start;gap:10px;color:var(--text);padding:0 10px;min-height:36px}
+.mask-row.chosen button:first-child {color:var(--lime)}
+.mask-row button:last-child:hover {color:#ff958a}
+.mask-options {margin:16px 0 14px}
+.mask-options label {display:flex;gap:7px;align-items:center;cursor:pointer}
+.mask-options input {width:15px;height:15px;margin:0;cursor:pointer}
+#mask-controls h3 {margin-top:9px}
+
+.geo-area {position:absolute;inset:0;cursor:default;touch-action:none}
+.crop-shade {position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.crop-shade i {position:absolute;box-shadow:0 0 0 200vmax #090a0db0}
+.crop-box {
+  position:absolute;cursor:move;outline:1px solid #fffd;box-shadow:0 0 0 2px #0003;
+  background:linear-gradient(to right,transparent calc(100% - 1px),#fffa 0) left/33.33333% 100%,
+             linear-gradient(to bottom,transparent calc(100% - 1px),#fffa 0) top/100% 33.33333%
+}
+.crop-box i {position:absolute;width:27px;height:27px;transform:translate(-50%,-50%);display:grid;place-items:center}
+.crop-box i::after {content:"";width:14px;height:14px;border:solid white;border-width:3px 0 0 3px;filter:drop-shadow(0 0 2px #0005)}
+.crop-box i:hover::after {border-color:var(--lime)}
+.crop-box [data-drag=nw] {left:0;top:0;cursor:nwse-resize}
+.crop-box [data-drag=ne] {left:100%;top:0;cursor:nesw-resize;rotate:90deg}
+.crop-box [data-drag=se] {left:100%;top:100%;cursor:nwse-resize;rotate:180deg}
+.crop-box [data-drag=sw] {left:0;top:100%;cursor:nesw-resize;rotate:270deg}
+.crop-box i[data-drag] {transform-origin:0 0}
+.crop-box [data-drag=nw]::after,.crop-box [data-drag=ne]::after,
+.crop-box [data-drag=se]::after,.crop-box [data-drag=sw]::after {transform:translate(6px,6px)}
+.crop-box [data-drag=n],.crop-box [data-drag=s] {left:50%;cursor:ns-resize}
+.crop-box [data-drag=w],.crop-box [data-drag=e] {top:50%;cursor:ew-resize}
+.crop-box [data-drag=s] {top:100%}
+.crop-box [data-drag=e] {left:100%}
+.crop-box [data-drag=n]::after,.crop-box [data-drag=s]::after {height:0;width:22px;border-width:3px 0 0}
+.crop-box [data-drag=w]::after,.crop-box [data-drag=e]::after {height:22px;width:0;border-width:0 0 0 3px}
+.masks-area {overflow:hidden}
+.masks-area.has-mask {cursor:crosshair}
+.mask-lines {position:absolute;pointer-events:none;filter:drop-shadow(0 0 1px #000a)}
+.mask-lines.radial,.mask-lines.radial i:first-child {border:1px solid white;border-radius:50%}
+.mask-lines.radial i:first-child {position:absolute;border-style:dashed}
+.mask-lines.linear {width:0;height:0}
+.mask-lines.linear i,.mask-lines.linear::before {position:absolute;top:-100vmax;height:200vmax;border-left:1px solid #fffd}
+.mask-lines.linear::before {content:"";border-left-style:dashed}
+.mask-lines.linear i:first-child {left:calc(-1 * var(--distance))}
+.mask-lines.linear i:last-child {left:var(--distance)}
+.mask-pin {position:absolute;transform:translate(-50%,-50%);width:25px;height:25px;cursor:grab;display:grid;place-items:center}
+.mask-pin::before {content:"";width:9px;height:9px;background:white;border-radius:50%;box-shadow:0 0 0 1px #0008,0 0 5px #0003}
+.mask-pin.center::before {width:10px;height:10px;border:2px solid #fff;background:#2228}
+.mask-pin.center {cursor:pointer}
+.mask-pin.chosen {z-index:1;cursor:move}
+.mask-pin.chosen::before,.mask-pin[data-drag=end]::before,.mask-pin:hover::before {background:var(--lime)}
+.mask-pin[data-drag=left],.mask-pin[data-drag=right] {cursor:ew-resize}
+.mask-pin[data-drag=top],.mask-pin[data-drag=bottom] {cursor:ns-resize}

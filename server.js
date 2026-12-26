@@ -1,0 +1,23 @@
+import {createServer} from 'node:http'
+import {readFile} from 'node:fs/promises'
+import {extname, resolve, sep} from 'node:path'
+import {fileURLToPath} from 'node:url'
+
+const root = fileURLToPath(new URL('.', import.meta.url))
+const types = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css',
+  '.svg':'image/svg+xml', '.jpg':'image/jpeg', '.woff2':'font/woff2', '.wasm':'application/wasm'}
+const port = Number(process.env.PORT || 4173)
+createServer(async (req,res) => {
+  try {
+    const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname)
+    const file = resolve(root, path === '/' ? 'index.html' : '.' + path)
+    const type = types[extname(file)]
+    if (!type || !file.startsWith(root) || file.includes(sep+'.')) throw new Error()
+    const data = await readFile(file)
+    res.writeHead(200, {'Content-Type':type, 'Cache-Control':'no-cache'})
+    res.end(data)
+  } catch {
+    res.writeHead(404)
+    res.end()
+  }
+}).listen(port, '127.0.0.1', () => console.log('Luma  http://127.0.0.1:' + port))
