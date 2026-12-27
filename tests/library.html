@@ -13,6 +13,10 @@
 <script type="module">
 import { decodePhoto, openLibrary } from '../lib/library.js'
 import { cubes } from '../engine/cube.js'
+import { activeProfile, cameraProfiles, prepareProfile } from '../lib/local-profiles.js'
+import { packProject, readProject, restoreProject } from '../lib/project.js'
+import { record } from '../lib/settings.js'
+import { dualDngFixture, profileFixture } from './profile-fixture.js'
 
 const name = 'luma-library-test-' + crypto.getRandomValues(new Uint32Array(4)).join('-')
 const output = document.querySelector('pre')
@@ -124,6 +128,34 @@ async function verify() {
   check('Portrait reopens from the bundled photo',saved.id===portrait.id&&library.photos.length===9&&
     saved.width===pixels.width&&saved.height===pixels.height&&saved.name==='Portrait.jpg')
   pixels.close()
+
+  const raw = new File([dualDngFixture()],'Dual.dng')
+  const camera = await library.add(raw,true)
+  const scene = library.takePreview(camera.id).scene
+  const initial = camera.data.history[0].settings
+  check('New dual DNG defaults to its own profile', initial.cameraProfile === 'embedded' &&
+    activeProfile(scene,initial)?.name === 'Luma Dual')
+  const dcp = new File([profileFixture()],'Local.dcp')
+  const localId = await library.addProfile(dcp,scene.model)
+  check('Loading the same DCP twice reuses its hash', localId === await library.addProfile(dcp,scene.model,localId))
+  const needed = new File([profileFixture({50936:[2,'Different']})],'Required.dcp')
+  const {id,profile} = await prepareProfile(needed,scene.model)
+  cameraProfiles.set(id,profile)
+  record(camera.data,{...initial,cameraProfile:id},'Choose profile')
+  camera.data.cursor=0
+  const project = await readProject(await packProject(camera,raw))
+  await reopen()
+  check('Only committed DCPs persist', cameraProfiles.has(localId) && !cameraProfiles.has(id))
+  const count = library.photos.length
+  const relink = file => restoreProject(library,project,project.original,new Map([[id,file]]))
+  check('A mismatched DCP in the redo branch blocks the project', await relink(dcp).then(()=>false,()=>true))
+  check('Failed restore adds no files', library.photos.length === count && !cameraProfiles.has(id))
+  const reopened = await relink(needed)
+  check('The exact DCP restores with its photo', activeProfile(library.takePreview(reopened.id).scene,
+    reopened.data.history[1].settings)?.name === 'Different')
+  await reopen()
+  check('Relinked DCP and edit history survive reload', cameraProfiles.has(id) &&
+    library.photos.at(-1).data.history[1].settings.cameraProfile === id && !warnings.length)
 
   // A newer schema version forces the same fallback as unavailable storage.
   library.dispose()

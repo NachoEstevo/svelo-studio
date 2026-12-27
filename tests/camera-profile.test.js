@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {cameraMatches,embeddedCameraProfile,parseCameraProfile,readCameraProfile,
+import {cameraMatches,embeddedCameraBasis,embeddedCameraProfile,parseCameraProfile,readCameraProfile,
   validateCameraProfile} from '../lib/camera-profile.js'
 import {dualDngFixture,profileFixture} from './profile-fixture.js'
 import {dngFixture} from './raw-fixture.js'
@@ -84,6 +84,20 @@ test('Missing or unsupported embedded data leaves the normal RAW decode availabl
     assert.throws(()=>parseCameraProfile(profileFixture(overrides)))
     assert.equal(embeddedCameraProfile(dualDngFixture(overrides)),null)
   }
+})
+
+test('DNG camera basis uses one daylight endpoint with analog gain after camera calibration',()=>{
+  const daylight = embeddedCameraProfile(dualDngFixture()).colorMatrices[1]
+  assert.deepEqual(embeddedCameraBasis(dngFixture(),model),daylight)
+  assert.deepEqual(embeddedCameraBasis(dualDngFixture(),model),daylight)
+  const cc = [1,.5,0,0,1,0,0,0,1]
+  const dng = dualDngFixture({50724:[10,cc],50727:[5,[2,1,1]]})
+  const basis = embeddedCameraBasis(dng,model)
+  assert.deepEqual(basis.slice(0,3),daylight.slice(0,3).map((v,i)=>2*v+daylight[i+3]))
+  assert.deepEqual(basis.slice(3),daylight.slice(3))
+  assert.equal(embeddedCameraBasis(dng,'Other'),null)
+  assert.equal(embeddedCameraBasis(profileFixture()),null)
+  assert.equal(embeddedCameraBasis(dualDngFixture({50722:[10,Array(9).fill(0)]})),null)
 })
 
 test('Rejects damaged directory entries, truncated payloads and unbounded files',async()=>{

@@ -1,0 +1,201 @@
+namespace color
+
+// Camera profile matrices stay row-major until scene_plan transposes them.
+// Use double precision for the small white-point solve and Bradford adaptation.
+priv fn matmul(a: [f64], b: [f64], mut out: [f64]) {
+    for r in 0..3 {
+        for j in 0..3 {
+            out[3*r+j] = a[3*r]*b[j] + a[3*r+1]*b[3+j] + a[3*r+2]*b[6+j]
+        }
+    }
+}
+
+priv fn matvec(a: [f64], b: [f64], mut out: [f64]) {
+    for r in 0..3 {
+        out[r] = a[3*r]*b[0] + a[3*r+1]*b[1] + a[3*r+2]*b[2]
+    }
+}
+
+priv fn inverse3(m: [f64], mut out: [f64]) -> bool {
+    for i in 0..3 {
+        let a = (i+1)%3
+        let b = (i+2)%3
+        for j in 0..3 {
+            let c = (j+1)%3
+            let d = (j+2)%3
+            out[3*j+i] = m[3*a+c]*m[3*b+d] - m[3*a+d]*m[3*b+c]
+        }
+    }
+    let det = m[0]*out[0] + m[1]*out[3] + m[2]*out[6]
+    if det.abs() < 0.00000001 { return false }
+    for i in 0..9 { out[i] /= det }
+    true
+}
+
+priv fn bradford(white: [f64], mut out: [f64]) -> bool {
+    let cone: [f64; 9] = [
+        0.8951, 0.2664, -0.1614, -0.7502, 1.7135, 0.0367, 0.0389, -0.0685, 1.0296,
+    ]
+    let d65: [f64; 3] = [0.950455927052, 1.0, 1.08905775076]
+    let src: [f64; 3] = [0.0; 3]
+    let dst: [f64; 3] = [0.0; 3]
+    let back: [f64; 9] = [0.0; 9]
+    matvec(cone, white, mut src)
+    matvec(cone, d65, mut dst)
+    if !inverse3(cone, mut back) { return false }
+    for i in 0..3 {
+        if src[i] < 0.01 { return false }
+        for j in 0..3 { cone[3*i+j] *= dst[i]/src[i] }
+    }
+    matmul(back, cone, mut out)
+    true
+}
+
+priv fn light_weight(k: f64, t1: f64, t2: f64) -> f64 {
+    if t1 == t2 { return 0.0 }
+    ((1.0/k - 1.0/t1)/(1.0/t2 - 1.0/t1)).clamp(0.0, 1.0)
+}
+
+// DNG 1.7.1, chapter 6. The order is AnalogBalance * CameraCalibration *
+// ColorMatrix. Interpolate the two calibrations before multiplying them.
+priv fn camera_basis(s: [f64], k: f64, mut abcc: [f64], mut basis: [f64]) {
+    let w = light_weight(k, s[2], s[3])
+    let body = light_weight(k, s[78], s[79])
+    let cm: [f64; 9] = [0.0; 9]
+    for i in 0..9 {
+        cm[i] = s[12+i]*(1.0-w) + s[21+i]*w
+        abcc[i] = s[48+i/3]*(s[30+i]*(1.0-body) + s[39+i]*body)
+    }
+    matmul(abcc, cm, mut basis)
+}
+
+// Solve a measured camera neutral for the unknown white point. Its
+// correlated temperature selects the matrix that defines the next estimate.
+priv fn find_white(s: [f64], mut xyz: [f64], mut out: [f64]) -> bool {
+    let abcc: [f64; 9] = [0.0; 9]
+    let basis: [f64; 9] = [0.0; 9]
+    let inv: [f64; 9] = [0.0; 9]
+    // Bisection stays bracketed even with a high-gain or reversed pair.
+    let lo: f64 = 40.0
+    let hi: f64 = 500.0
+    for _ in 0..24 {
+        let mired = (lo+hi)*0.5
+        camera_basis(s, 1000000.0/mired, mut abcc, mut basis)
+        if !inverse3(basis, mut inv) { return false }
+        matvec(inv, s[9..12], mut xyz)
+        if xyz[1] <= 0.0 { return false }
+        xyz[0] /= xyz[1]
+        xyz[2] /= xyz[1]
+        xyz[1] = 1.0
+        temperature_of(xyz, mut out)
+        if s[4] == 0.0 { return true }
+        if 1000000.0/out[0] > mired { lo = mired } else { hi = mired }
+    }
+    true
+}
+
+priv fn camera_to_rgb(s: [f64], w: f64, abcc: [f64], basis: [f64], white: [f64], neutral: [f64], mut rgb: [f64]) -> bool {
+    if s[4] == 0.0 {
+        // LibRaw's default matrix already assumes white-balanced camera RGB.
+        for i in 0..9 { rgb[i] = s[69+i]/neutral[i%3] }
+        return true
+    }
+    let inverse: [f64; 9] = [0.0; 9]
+    let transform: [f64; 9] = [0.0; 9]
+    let adaptation: [f64; 9] = [0.0; 9]
+    if s[4] == 2.0 {
+        if !inverse3(abcc, mut inverse) { return false }
+        let reference: [f64; 3] = [0.0; 3]
+        matvec(inverse, neutral, mut reference)
+        let fm: [f64; 9] = [0.0; 9]
+        for i in 0..9 {
+            if reference[i%3] <= 0.0 { return false }
+            fm[i] = (s[51+i]*(1.0-w) + s[60+i]*w)/reference[i%3]
+        }
+        let d50: [f64; 3] = [0.9642, 1.0, 0.8249]
+        if !bradford(d50, mut adaptation) { return false }
+        matmul(fm, inverse, mut transform)
+    } else {
+        if !inverse3(basis, mut transform) { return false }
+        if !bradford(white, mut adaptation) { return false }
+    }
+    let to_rgb: [f64; 9] = [
+        3.2409699419, -1.5373831776, -0.4986107603,
+        -0.9692436363, 1.8759675015, 0.0415550574,
+        0.0556300797, -0.2039769589, 1.0569715142,
+    ]
+    let d65: [f64; 9] = [0.0; 9]
+    matmul(adaptation, transform, mut d65)
+    matmul(to_rgb, d65, mut rgb)
+    true
+}
+
+priv fn try_camera(s: [f64], k: f64, tint: f64, mut out: [f64]) -> bool {
+    let xyz: [f64; 3] = [0.0; 3]
+    if s[0] == 0.0 {
+        if !find_white(s, mut xyz, mut out) { return false }
+    } else {
+        out[0] = k
+        out[1] = tint
+        illuminant(k, tint, mut xyz)
+        if xyz[0] < 0.01 || xyz[2] < 0.01 { return false }
+    }
+    let w = light_weight(out[0], s[2], s[3])
+    out[2] = w
+    let abcc: [f64; 9] = [0.0; 9]
+    let basis: [f64; 9] = [0.0; 9]
+    camera_basis(s, out[0], mut abcc, mut basis)
+    let neutral: [f64; 3] = [0.0; 3]
+    matvec(basis, xyz, mut neutral)
+    if neutral[1] <= 0.0 { return false }
+    for i in 0..3 {
+        // Keep the exact measured neutral for As Shot, even outside the
+        // editable temperature range. Anchor exposure to the green channel.
+        let n = if s[0] == 0.0 { s[9+i]/s[10] } else { neutral[i]/neutral[1] }
+        if n < 0.03125 || n > 32.0 { return false }
+        out[12+i] = n
+    }
+    let m: [f64; 9] = [0.0; 9]
+    if !camera_to_rgb(s, w, abcc, basis, xyz, out[12..15], mut m) { return false }
+    let scale: [f64; 3] = [0.0; 3]
+    matvec(m, out[12..15], mut scale)
+    // Remove the baked-in as-shot channel multipliers and normalize rows
+    // for roundoff in decimal D50 whites. Keep original scene headroom.
+    for r in 0..3 {
+        if scale[r] <= 0.000001 { return false }
+        for j in 0..3 { out[3+3*r+j] = m[3*r+j]*s[5]*(s[6+j]/s[7])/scale[r] }
+    }
+    true
+}
+
+// Large tint offsets at low temperatures can put a white outside the
+// sensor gamut. Approach the boundary from an admissible white, keeping
+// Kelvin fixed whenever possible. Report the actual white to the editor.
+@export("camera_plan")
+pub fn camera_plan(s: [f64], mut out: [f64]) -> bool {
+    if try_camera(s, s[0], s[1], mut out) { return true }
+    if s[0] == 0.0 { return false }
+    let k = s[0]
+    let tint: f64 = 0.0
+    if !try_camera(s, k, tint, mut out) {
+        k = 6504.0
+        tint = 16.0
+        if !try_camera(s, k, tint, mut out) { return false }
+    }
+    let lo: f64 = 0.0
+    let hi: f64 = 1.0
+    for _ in 0..18 {
+        let t = 0.5*(lo+hi)
+        if try_camera(s, k+t*(s[0]-k), tint+t*(s[1]-tint), mut out) {
+            lo = t
+        } else { hi = t }
+    }
+    try_camera(s, k+lo*(s[0]-k), tint+lo*(s[1]-tint), mut out)
+}
+
+test "dual illuminants interpolate by reciprocal temperature, including reversed profiles" {
+    assert (light_weight(4000.0, 3000.0, 6000.0)-0.5).abs() < 0.000001
+    assert light_weight(2000.0, 3000.0, 6000.0) == 0.0
+    assert light_weight(2000.0, 6000.0, 3000.0) == 1.0
+    assert light_weight(8000.0, 6000.0, 3000.0) == 0.0
+}

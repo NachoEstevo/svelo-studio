@@ -3,10 +3,12 @@
 ## Move a photo between devices
 
 1. Press **⌘ S** on macOS or **Ctrl S** on Windows and Linux. You can also click the filename beneath the image and choose **Projects**. The dialog shows the current photo and the browser’s storage estimate when available.
-2. Choose **Save project** for a self-contained `.luma` file. It includes the original file with its source metadata, rating, current edit, undo and redo history and all LUTs referenced by any step. A project containing a RAW file requires a compatible RAW decoder when reopened.
+2. Choose **Save project** for a `.luma` file with the original, source metadata, rating, current edit, undo and redo history and all LUTs referenced by any step. A project containing a RAW file requires a compatible RAW decoder when reopened.
 3. Choose **Save sidecar** for a smaller `.luma-sidecar` without the original image. Keep the exact original beside it. The sidecar still carries referenced LUTs and masks. Recompressing or changing metadata on the original changes its bytes.
 4. Drop a single project file onto the studio, use **Import**, or choose **Projects → Open project or sidecar**. For a sidecar, select the original when prompted. Renaming the original is fine.
-5. Review the filename and number of history steps, optionally add used presets to your preset list, then choose **Open copy**. Opening always adds a separate photo. A matching LUT can be reused. Other tables receive independent identifiers and unique names. Presets are reconstructed from the named steps on this photo only.
+5. If prompted, select each missing camera profile. Review the filename and number of history steps, optionally add used presets to your preset list, then choose **Open copy**. Opening always adds a separate photo. A matching LUT can be reused. Other tables receive independent identifiers and unique names. Presets are reconstructed from the named steps on this photo only.
+
+Keep any external `.dcp` files with the project or sidecar. Both formats link them by name and SHA-256 hash, including profiles used only in undo or redo steps. Luma stores normalized profile data locally in this browser. On another device, relink each missing file using the same bytes. A renamed file works. A different profile with the same name fails verification. An [embedded DNG profile](camera-profile-input.md) travels with its RAW original.
 
 Keep the downloaded file as a backup. Browser edits after a download stay in the local library. Save a new project to update the backup. Opening a project never writes to the original on disk.
 
@@ -14,13 +16,13 @@ Keep the downloaded file as a backup. Browser edits after a download stay in the
 
 Before trying an alternate grade, open **Projects → Local recovery point → Create point**. This keeps one checkpoint for the current photo, including LUTs and full history. **Recover copy** opens the checkpoint as a separate photo even if later edits replaced the redo branch. **Replace point** atomically updates it. Removing the photo or clearing browser data deletes its checkpoint. Download a project for an independent backup.
 
-Renderer version 2 records scene-linear camera development or tagged P3 raster input independently from display preferences. Version 1 projects keep the earlier process. Changing the preview gamut leaves history intact. **Make linear copy** preserves the earlier RAW as a separate photo.
+Renderer version 3 records camera profile selections and Kelvin white balance. The reader still opens version 2 scene-linear and tagged P3 projects and version 1 projects with the earlier process. Older projects retain their existing input transform, even when the original contains a dual-illuminant profile. Changing the preview gamut leaves history intact. **Make linear copy** preserves the earlier RAW as a separate photo.
 
 A project stores a format identifier, a renderer version, a length-prefixed JSON manifest, binary RGB tables and an optional original. Repeated mask bitmaps are stored once. The manifest is limited to 64 MiB. The original and table blocks sit outside that limit. SHA-256 checks on the manifest, tables and original detect truncated or altered transfers. These checks do not identify the file’s author.
 
 The reader checks history structure, source dimensions, curve and color settings, mask links and table dimensions. Missing optional controls in earlier snapshots receive their default settings. An incompatible renderer version stops the import. Keep the application release alongside projects when long-term reproducibility matters.
 
-Originals, history, ratings, thumbnails and LUTs are imported in a single IndexedDB transaction. If it fails, clear space elsewhere and retry from the downloaded file. Editing in memory is temporary when browser storage is unavailable. A thumbnail interrupted by a reload is rebuilt when the photo is opened. Optional preset copies live in separate browser preferences and can be recreated from the retained history.
+Originals, history, ratings, thumbnails, relinked profiles and LUTs are imported in a single IndexedDB transaction. If it fails, clear space elsewhere and retry from the downloaded file. Editing in memory is temporary when browser storage is unavailable. A thumbnail interrupted by a reload is rebuilt when the photo is opened. Optional preset copies live in separate browser preferences and can be recreated from the retained history.
 
 ## Export a shoot
 

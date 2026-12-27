@@ -1,4 +1,5 @@
 // Browser bridge for the Blood color engine in src/.
+import { cameraSolver } from './camera.js'
 import { cubes } from './cube.js'
 
 export const LUT_SIZE = 33
@@ -67,6 +68,7 @@ export async function createEngine(bytes) {
   // Reuse the larger workspace across images. Refresh views after any growth.
   const out = allocate(LUT_FLOATS * 4)
   const grid = allocate(8 * 4)
+  const camera = cameraSolver(wasm,allocate)
   let capacity = 4096
   let input = allocate(capacity)
   function reserve(size) {
@@ -116,7 +118,7 @@ export async function createEngine(bytes) {
     s[7] = clamp(settings.temperature) / 100
     s[8] = clamp(settings.tint) / 100
     for (let i = 0; i < 6; i++) s[9+i] = clamp(settings.calibration?.[i >> 1]?.[i & 1]) / 100
-    const matrix = scene?.matrix ?? unitMatrix
+    const matrix = camera.matrix(scene,settings) ?? unitMatrix
     if (matrix.length !== 9) throw Error('The camera color matrix must have nine entries.')
     for (let i = 0; i < 9; i++) {
       const value = matrix[i]
@@ -129,6 +131,7 @@ export async function createEngine(bytes) {
   }
 
   return {
+    cameraPlan: camera.solve,
     scenePlan(settings = {}, scene = {}) {
       sceneParameters(settings,scene)
       wasm.scene_plan(input, 24, out, 40)

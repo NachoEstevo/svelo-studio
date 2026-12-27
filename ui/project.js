@@ -4,6 +4,7 @@ import { download } from './dialogs.js'
 import { styleFrom } from '../lib/settings.js'
 import { packProject, readProject, restoreProject } from '../lib/project.js'
 import { historyLabel } from '../lib/history.js'
+import { cameraProfiles, profileIds } from '../lib/local-profiles.js'
 
 async function storage(library) {
   const el=$('project-storage')
@@ -54,6 +55,7 @@ export function openProject(ctx, file) {
       ${button('project-sidecar','Save edits without the original','save','Save sidecar','outline')}
     </div>
     <p class="hint">A project includes the original with its metadata, rating, history and LUTs. A sidecar keeps the edits and LUTs and needs the exact original file.</p>
+    ${profileIds(photo.data).size ? '<p class="hint">Keep the original DCP files with this project. Camera profiles are linked by file hash.</p>' : ''}
     <div class="project-actions">
       ${button('project-open','Choose a Luma file','folder','Open project or sidecar','outline')}
       <input id="project-input" type="file" hidden accept=".luma,.luma-sidecar">
@@ -140,22 +142,28 @@ function setupRecovery(ctx,lock) {
 }
 
 function reviewProject(ctx,project) {
-  const {source,data,original,tables}=project
+  const {source,data,original,tables,profiles}=project
+  const missing=profiles.filter(({id})=>!cameraProfiles.has(id))
   const looks=projectLooks(data)
   modal(original?'Open project':'Open sidecar',`
     <p><strong>${escape(source.name)}</strong><br>${source.width} × ${source.height} px · ${data.history.length} history steps · ${tables.length} LUTs</p>
     <p class="hint">Opens a separate copy in your library. Existing photos keep their edits.</p>
-    ${original?'':`<label id="project-pair">Choose the matching original
-      <input type="file" id="project-source"></label>`}
+    <div id="project-pair">
+      ${original?'':`<label>Choose the matching original
+        <input type="file" id="project-source"></label>`}
+      ${missing.length?'<p class="hint">Relink the exact DCP files used in the edit history.</p>':''}
+      ${missing.map(({name,id},i)=>`<label>${escape(name)} · ${id.slice(0,8)}
+        <input type="file" accept=".dcp" id="project-profile-${i}"></label>`).join('')}
+    </div>
     ${looks.length?`<label class="project-looks"><input type="checkbox" id="project-looks">Add used presets to my presets (${looks.length})</label>`:''}
     <p class="error" id="project-error" role="alert"></p>
     <button id="project-restore" class="primary">Open copy</button>`,'project-dialog')
   const restore=$('project-restore'), dialog=$('dialog')
   const sourceInput=$('project-source')
-  if (!original) {
-    restore.disabled=true
-    sourceInput.onchange=()=>{restore.disabled=!sourceInput.files[0]}
-  }
+  const inputs=[...dialog.querySelectorAll('#project-pair input')]
+  const ready=()=>{restore.disabled=inputs.some(el=>!el.files[0])}
+  inputs.forEach(el=>el.onchange=ready)
+  ready()
   restore.onclick=async()=>{
     const copyLooks=$('project-looks')?.checked
     const controls=dialog.querySelectorAll('button,input')
@@ -166,7 +174,8 @@ function reviewProject(ctx,project) {
     restore.textContent='Restoring…'
     $('project-error').textContent=''
     try {
-      const photo=await restoreProject(ctx.library,project,original||sourceInput.files[0])
+      const files=new Map(missing.map(({id},i)=>[id,$('project-profile-'+i).files[0]]))
+      const photo=await restoreProject(ctx.library,project,original||sourceInput.files[0],files)
       dialog.close()
       await ctx.select(photo)
       ctx.gallery()

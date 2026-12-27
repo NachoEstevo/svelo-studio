@@ -5,6 +5,8 @@ import { newEdits, defaults, record } from '../lib/settings.js'
 import { newPoint } from '../lib/points.js'
 import { newMask } from '../lib/geo.js'
 import { readProject, packProject, restoreProject } from '../lib/project.js'
+import { cameraProfiles,prepareProfile } from '../lib/local-profiles.js'
+import { profileFixture } from './profile-fixture.js'
 import { batchJobs, exportNames } from '../lib/project-batch.js'
 import { checksum, zipPhotos } from '../lib/project-zip.js'
 
@@ -118,17 +120,64 @@ test('Scene projects preserve the camera process, tonal controls and P3 sample p
   await assert.rejects(packProject(item,file),/settings/)
 })
 
-test('A version one project keeps the previous rendering process',async()=>{
-  const item=photo()
-  const s=item.data.history[0].settings
-  delete s.rolloff
-  delete s.recovery
-  const bytes=new Uint8Array(await (await packProject(item,file)).arrayBuffer())
-  const manifest=bytes.subarray(44,44+new DataView(bytes.buffer).getUint32(8,true))
-  const json=new TextDecoder().decode(manifest).replace('"renderer":2','"renderer":1')
-  manifest.set(new TextEncoder().encode(json))
+async function rewriteManifest(blob,edit) {
+  const bytes = new Uint8Array(await blob.slice(0,44).arrayBuffer())
+  const view = new DataView(bytes.buffer)
+  const end = 44+view.getUint32(8,true)
+  const data = JSON.parse(await blob.slice(44,end).text())
+  assert.equal(data.renderer,3)
+  edit(data)
+  const manifest = new TextEncoder().encode(JSON.stringify(data))
+  view.setUint32(8,manifest.length,true)
   bytes.set(new Uint8Array(await crypto.subtle.digest('SHA-256',manifest)),12)
-  const restored=await restoreProject(library,await readProject(new Blob([bytes])))
-  assert.equal(restored.data.process,undefined)
-  assert.deepEqual(restored.data.history[0].settings,defaults())
+  return new Blob([bytes,manifest,blob.slice(end)])
+}
+
+test('Version one and two projects preserve the previous process without enabling embedded profiles',async()=>{
+  for (const version of [1,2]) {
+    const item=photo()
+    if (version===2) item.data.process='scene'
+    const legacy=await rewriteManifest(await packProject(item,file),manifest=>{
+      manifest.renderer=version
+      delete manifest.profiles
+      const s=manifest.data.history[0].settings
+      delete s.cameraProfile
+      delete s.kelvin
+      delete s.wbTint
+      if (version===1) {
+        delete s.rolloff
+        delete s.recovery
+      }
+    })
+    const restored=await restoreProject(library,await readProject(legacy))
+    assert.equal(restored.data.process,item.data.process)
+    assert.deepEqual(restored.data.history[0].settings,defaults())
+  }
+})
+
+test('Projects link DCPs by exact hash across all revisions without publishing profile data',async()=>{
+  const item=photo()
+  item.data.process='scene'
+  item.data.history[0].settings.cameraProfile='embedded'
+  const dcp=new Blob([profileFixture()])
+  const {id,profile}=await prepareProfile(dcp,'Luma Generated RGGB')
+  record(item.data,{...defaults(),cameraProfile:id,kelvin:3400,wbTint:-12},'DCP')
+  record(item.data,{...defaults(),cameraProfile:id,kelvin:4500},'White balance')
+  item.data.cursor=0
+  await assert.rejects(packProject(item,file),/DCP/)
+  cameraProfiles.set(id,profile)
+  try {
+    for (const sidecar of [true,false]) {
+      const blob=await packProject(item,file,sidecar)
+      const restored=await readProject(blob)
+      assert.deepEqual(restored.profiles,[{id,name:profile.name}])
+      assert.deepEqual(restored.data,item.data)
+      assert.doesNotMatch(await blob.text(),/colorMatrices|forwardMatrices|Luma Generated RGGB/)
+      assert.equal(blob.size,44+new DataView(await blob.slice(0,44).arrayBuffer()).getUint32(8,true)+(sidecar?0:file.size))
+      for (const profiles of [[],[{id:'0'.repeat(64),name:'Wrong'}],[{id,...profile}]]) {
+        const damaged=await rewriteManifest(blob,manifest=>{manifest.profiles=profiles})
+        await assert.rejects(readProject(damaged),/damaged/)
+      }
+    }
+  } finally { cameraProfiles.delete(id) }
 })
