@@ -4,9 +4,9 @@ For a lab that accepts sRGB, make the main edit first, preview the paper with th
 
 ## Prepare the file
 
-1. **Keep the master.** Keep a wide-gamut original and switch the preview to sRGB for this workflow. If the file is untagged, confirm the source space with the photographer or scanner operator. Assigning a profile changes how existing numbers are interpreted. Conversion changes the numbers to preserve appearance. [Adobe’s profile guide](https://helpx.adobe.com/photoshop/desktop/adjust-color/color-profiles/change-a-documents-color-profile.html)
+1. **Keep the master.** Keep a wide-gamut original. If the file is untagged, confirm the source space with the photographer or scanner operator. Assigning a profile changes how existing numbers are interpreted. Conversion changes the numbers to preserve appearance. [Adobe’s profile guide](https://helpx.adobe.com/photoshop/desktop/adjust-color/color-profiles/change-a-documents-color-profile.html)
 2. **Crop to the print shape.** A 6000 × 4000 image cropped to 5 × 4 can retain 5000 × 4000 pixels, enough for 250 pixels per inch at 20 × 16 inches. Check the lab’s trim preview for faces, signatures and borders.
-3. **Plan the output.** Select sRGB for both preview and export to match the proof input. The [16-bit PNG and RAW guide](raw.md) covers precision and the separate Display P3 export path. A P3 export can contain colors beyond the sRGB proof.
+3. **Plan the output.** For an sRGB order, choose **sRGB · Lab delivery** in the proof input selector and export sRGB. An sRGB photo already uses that input. For a lab that accepts tagged Display P3, a P3 edit can use **Display P3 · Edited photo** with a [16-bit P3 PNG or TIFF](raster.md). The screen setting controls presentation separately.
 
 ## Proof for the exact product
 
@@ -29,6 +29,8 @@ If folds in red fabric merge in the proof, sample a red midtone in [Point Color]
 Export at the size the lab requests. For Bay Photo, use a flattened 8-bit RGB baseline JPEG at maximum quality with sRGB embedded. Check the [file requirements](https://support.bayphoto.com/hc/en-us/articles/40266583579795-How-Should-I-Prepare-My-Files-File-Size-File-Preparation-Guidelines) and select the order settings above. A proof left on screen will never bake the paper simulation into the file.
 
 Order a small test print on the final stock. Include a crop at final print scale to judge sharpening. Check it under consistent light, then under the actual display lighting. [Bay Photo recommends 5000 K and a color rendering index of at least 90](https://support.bayphoto.com/hc/en-us/articles/55725273215891-The-Importance-of-Good-Lighting-When-Previewing-Test-Prints).
+
+Reopen the active proof and choose **Print check sheet**. Record the paper, viewing light, any lab corrections and observations. If you measured patches, add the CIELAB readings under the same measurement conditions. Save the printable HTML file alongside your project before closing the tab.
 
 ## Compare two scans of the same negative
 

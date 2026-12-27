@@ -1,0 +1,117 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Svelo · Soft proofing</title>
+<link rel="icon" href="../assets/svelo.svg">
+<style>body{font:14px/1.6 system-ui;max-width:900px;margin:32px auto;background:#151619;color:#eee}canvas{width:100%}pre{white-space:pre-wrap}</style>
+<h1>Soft proofing</h1>
+<canvas></canvas><pre></pre>
+<details>
+<summary>Optional comparison with lab printer profiles</summary>
+<p>Select one or more local ICC files to measure the difference between displayed RGB and direct Little CMS results.</p>
+<input type="file" multiple accept=".icc,.icm" disabled>
+<pre id="lab"></pre>
+</details>
+<script type="module">
+import {createRenderer} from '../render/index.js'
+import {outputProfile} from '../lib/output-profile.js'
+import {buildProof} from '../lib/proof.js'
+import {readRow} from './read-png.js'
+
+const canvas=document.querySelector('canvas')
+const log=s=>document.querySelector('pre').textContent+=s+'\n'
+function check(message,pass) {
+  if (!pass) throw Error(message)
+  log('✓ '+message)
+}
+const near=(sample,reference,tolerance=1)=>reference.every((x,i)=>Math.abs(x-sample[i])<=tolerance)
+function chart() {
+  const width=128,height=32
+  const raw16=new Uint16Array(width*height*4)
+  // Saturated P3 green, camera fixture green, neutral, saturated red.
+  const colors=[[8192,57343,12288],[22886,59396,22882],[32768,32768,32768],[65535,1402,593]]
+  for (let i=0;i<width*height;i++) raw16.set([...colors[Math.floor(i%width/32)],65535],4*i)
+  return {width,height,raw16,p3:true,raster16:true,colorSpace:'display-p3'}
+}
+let r
+try {
+  r=await createRenderer(canvas)
+  const image=chart()
+  r.setSource(image)
+  const wasm=await WebAssembly.compile(await (await fetch('../assets/proof/lcms.wasm')).arrayBuffer())
+  const wide=await outputProfile('display-p3'),narrow=await outputProfile('srgb')
+  const options={monitor:true,bitDepth:16,inputSpace:'display-p3'}
+  const table=await buildProof(wasm,wide,options)
+  const identity={table,inputSpace:'display-p3'}
+  const display={table:await buildProof(wasm,narrow,options),inputSpace:'display-p3',gamut:true}
+  const delivery={table:await buildProof(wasm,narrow,{...options,inputSpace:'srgb'}),inputSpace:'srgb'}
+  const sample=i=>r.sample((i+.5)/4,.5).slice(0,3)
+  r.display.set('display-p3')
+  r.draw()
+  const clean=[0,1,2,3].map(sample)
+  const before=r.histogram()
+  r.draw({},{proof:identity})
+  check('Deep P3 proof round trip preserves all chart patches',clean.every((s,i)=>near(sample(i),s)))
+  if (r.display.supported) {
+    check('A P3 canvas retains green and red outside sRGB',near(sample(0),[32,223,48])&&
+      near(sample(1),[89,231,89])&&near(sample(3),[255,5,2]))
+    r.draw({},{proof:delivery})
+    check('An sRGB lab proof maps saturated P3 before presentation',!near(sample(0),clean[0],10))
+  } else log('Display P3 unavailable. Testing presentation in sRGB.')
+  r.draw({},{proof:display,split:.5})
+  check('Before remains unproofed with monitor warnings enabled',near(sample(0),clean[0])&&near(sample(1),clean[1]))
+  r.draw({},{proof:display})
+  check('The monitor alarm stays separate from a neutral patch',!near(sample(0),clean[0],30)&&near(sample(2),clean[2],2))
+  check('The paired inspector bypasses a proof',near(r.inspect(.125,.5).after,clean[0]))
+  const after=r.histogram()
+  check('The edited histogram bypasses proofing',before.length===after.length&&before.every((v,i)=>v===after[i]))
+  r.display.set('srgb')
+  r.draw({},{proof:display})
+  check('A narrow screen still tests the original P3 against an sRGB monitor',near(sample(0),[0,222,255]))
+  r.draw({},{proof:identity})
+  const converted=sample(0)
+  r.draw()
+  check('Presentation converts P3 to sRGB after proofing',near(sample(0),converted))
+  const gl=canvas.getContext('webgl2')
+  const edit={exposure:-.5}
+  if (r.highPrecision&&(gl.getExtension('EXT_texture_norm16')||gl.getExtension('OES_texture_float_linear'))) {
+    const exportOptions={type:'image/png',bitDepth:16,colorSpace:'display-p3'}
+    const getRow=async()=>readRow(await r.exportImage(image,edit,exportOptions),image.width,12,true)
+    const expected=await getRow()
+    r.draw(edit,{proof:display})
+    const actual=await getRow()
+    check('Edited P3 export ignores the paper simulation and warnings',expected.every((n,i)=>actual[i]===n))
+  } else {
+    let blocked=false
+    try { await r.exportImage(image,edit,{type:'image/tiff',bitDepth:16}) }
+    catch(error) { blocked=/full precision|16-bit rendering/.test(error.message) }
+    check('A reduced precision preview cannot silently lower 16-bit delivery quality',blocked)
+  }
+  const png=async()=>new Uint8Array(await (await r.exportImage(image,edit,{type:'image/png'})).arrayBuffer())
+  const clear=await png()
+  r.draw(edit,{proof:display})
+  const alarm=await png()
+  check('The sRGB delivery stays identical under a P3 proof',clear.length===alarm.length&&clear.every((v,i)=>v===alarm[i]))
+  check('No WebGL errors',gl.getError()===0)
+  document.body.dataset.result='pass'
+} catch (error) {
+  log('ERROR '+error.message+'\n'+error.stack)
+  document.body.dataset.result='fail'
+} finally { r?.dispose() }
+const files=document.querySelector('input'),lab=document.querySelector('#lab')
+files.disabled=false
+files.onchange=async()=>{
+  if (!files.files.length) return
+  files.disabled=true
+  lab.textContent=''
+  try {
+    const {compareProfiles}=await import('./proof-gpu.js')
+    await compareProfiles(files.files,line=>lab.textContent+=line+'\n')
+    lab.textContent+='Complete.'
+  } catch (error) {
+    lab.textContent+='ERROR '+error.message
+  } finally {
+    files.value=''
+    files.disabled=false
+  }
+}
+</script>
+</html>

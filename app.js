@@ -132,6 +132,7 @@ async function select(photo) {
     photo.data??=newEdits(photo.id)
     if(photo.thumbDirty || first&&photo.data.cursor) ctx.thumb()
     ctx.s={...defaults(),...copySettings(photo.data.history[photo.data.cursor].settings)}
+    ctx.refreshProof?.()
     ctx.pointIndex=ctx.ratio=0
     ctx.maskIndex=ctx.s.sky?.mask??0
     $('filename').textContent=photo.name

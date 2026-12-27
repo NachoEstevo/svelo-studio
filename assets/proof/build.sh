@@ -6,3 +6,4 @@ cd "$(dirname "$0")"
 "$WASI_SDK_PATH/bin/clang" -Oz -flto -mexec-model=reactor -DCMS_NO_PTHREADS=1 \
   -I"$LCMS_PATH/include" "$LCMS_PATH"/src/*.c proof.c -o lcms.wasm \
   -Wl,--export=proof,--export=malloc,--strip-all,--max-memory=201326592,-z,stack-size=1048576
+chmod 644 lcms.wasm

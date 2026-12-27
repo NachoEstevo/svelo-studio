@@ -4,7 +4,7 @@ A blue patch with sRGB values **30, 90, 230** returned **44, 84, 204** through B
 
 The table reports direct ICC simulations from Pillow and Little CMS. Svelo’s [soft proof](proof.md) runs Little CMS locally and samples a lookup table for interactive previews. No photographs or physical prints were measured. To try this comparison on your own photo, open **Soft proofing** from the filename menu. Compare Lustre and Deep Matte using **Perceptual**, with **Black point compensation** on and **Simulate paper white** off. Turn **Gamut warning** off to judge the color itself.
 
-## Results
+## 8-bit sRGB reference
 
 Each patch gets one score, the largest absolute change among its three 8-bit sRGB channels. The median and 95th percentile use nearest ranks across a regular 17 × 17 × 17 grid of 4,913 colors. The last three columns show proof RGB values for individual source colors, scored separately from the grid.
 
@@ -38,4 +38,32 @@ Run the [Svelo comparison](../tests/proof-labs.mjs) with the same files after ve
 node tests/proof-labs.mjs /path/to/profiles
 ```
 
-The editor’s direct WebAssembly transform reproduced the three reference patches in all six combinations of profile and intent, including the Bay Photo Rag control. A second check compared that transform with the corresponding entries in Svelo’s 65³ preview table. All 4,913 grid nodes matched for each combination. Between nodes, WebGL interpolates the table, so a sampled preview pixel can differ from a direct transform.
+The editor’s 8-bit WebAssembly compatibility path reproduced the three reference patches in all six combinations of profile and intent, including the Bay Photo Rag control. A second check compared that transform with the corresponding entries in a 65³ byte table. All 4,913 grid nodes matched for each combination.
+
+## 16-bit Display P3 reference
+
+The interactive proof uses 16-bit input and output samples. These direct results use the same [Display P3 ICC](../lib/output-profile.js) as exported files, with black point compensation enabled and simulated paper white off. The green and red patches extend beyond sRGB. Values are encoded RGB in Display P3, from 0 to 65,535 per channel.
+
+| Lab and finish | Intent | Green 22886,59396,22882 | Red 65535,1402,593 |
+| --- | --- | --- | --- |
+| Bay Photo Lustre | Perceptual | 34911,50914,29974 | 49140,17664,11924 |
+| Bay Photo Glossy | Perceptual | 37187,51709,32159 | 48604,18811,13834 |
+| Bay Photo Deep Matte | Perceptual | 24105,44483,23233 | 50149,21072,18293 |
+| Bay Photo Photo Rag 308 | Perceptual | 32553,52378,24022 | 58938,22387,17239 |
+| Bay Photo Photo Rag 308 | Relative | 31845,52218,24925 | 58244,21510,17625 |
+| WhiteWall Photo Rag 308 | Relative | 33106,51773,23787 | 58870,22469,15098 |
+
+For a native cross-check, set `LCMS_PATH` to the [pinned Little CMS source](https://github.com/mm2/Little-CMS/tree/21c582a594fe5279f90c0b93437c398f93bf62b0). Build the [standalone reference](../tests/proof-reference.c) and pass its executable to the script.
+
+```sh
+clang -O2 -I"$LCMS_PATH/include" tests/proof-reference.c "$LCMS_PATH"/src/*.c -lm -o /tmp/svelo-proof-reference
+node tests/proof-labs.mjs /path/to/profiles /tmp/svelo-proof-reference
+```
+
+Each of the six profile and intent combinations was tested with sRGB and Display P3, each with paper white both on and off. All 354,024 output channels matched between native and WebAssembly builds over 24 runs of 4,917 colors. Each run covered the 17³ grid and four additional colors. This checks the integration against the same color engine. Physical print accuracy requires measured prints.
+
+## Measure the WebGL preview
+
+Serve the app, open [the proof test](../tests/proof.html), expand the optional comparison and select the five local ICC files. For each of the two inputs, the [GPU test](../tests/proof-gpu.js) uses both intents for all five profiles. The reference is the direct 16-bit transform rounded to screen codes. Each patch is scored by the largest absolute error among the three 8-bit channels in a WebGL readback. Browser and operating system display management happen after this readback.
+
+In Chrome 159 and WebKit 26 on the test machine, all 4,913 exact knots per case matched with normalized 16-bit textures. For 4,913 other reproducible colors per case, the worst 99th percentile was one code and the largest individual error was two. With `EXT_texture_norm16` and `OES_texture_float_linear` withheld to exercise half-float fallback, the largest error at a knot was one code and the other results held. These are observations on the tested profiles and GPUs. The test skips P3 readback on browsers without a verified P3 canvas.

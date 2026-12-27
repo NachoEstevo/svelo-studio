@@ -1,7 +1,7 @@
 import {cloneEdits} from '../lib/edit-media.js'
 import {$,modal,notify} from './shell.js'
 import {icon} from './icons.js'
-import {maxProfileSize} from '../lib/proof.js'
+import {maxProfileSize,proofInput} from '../lib/proof.js'
 
 async function simulate(file,options,signal) {
   if (file.size>maxProfileSize||options.display?.size>maxProfileSize) throw Error('Choose an ICC profile up to 32 MB.')
@@ -37,7 +37,7 @@ const checked=on=>on?'checked':''
 
 export function setupProof(ctx) {
   const opener=$('proof')
-  let saved
+  let saved,switching
   const chip=document.createElement('div')
   chip.id='proof-badge'
   chip.hidden=true
@@ -49,18 +49,48 @@ export function setupProof(ctx) {
     <button id="proof-stop" title="Turn off proof" aria-label="Turn off proof">${icon('x',14)}</button>`
   $('stage').append(chip)
   function activate(on) {
-    ctx.proof=on?{table:saved.table,gamut:saved.options.gamut}:null
+    switching?.abort()
+    switching=null
+    ctx.proof=on?{table:saved.table,gamut:saved.options.gamut,inputSpace:saved.options.inputSpace}:null
+    $('proof-gamut-switch').disabled=false
     chip.hidden=!on
     opener.classList.toggle('active',on)
     opener.setAttribute('aria-pressed',on)
     if(on) {
       const name=saved.file.name.replace(/\.(icc|icm)$/i,'')
+      const input=saved.options.inputSpace==='display-p3'?'P3':'sRGB'
+      $('proof-settings').querySelector('span').textContent='Proof · '+input
       $('proof-settings').querySelector('small').textContent=name
       $('proof-settings').title='Soft proof · '+saved.file.name
       $('proof-gamut-switch').title=saved.options.display?'Pink · print only, cyan · display only, gold · both':'Highlight colors outside the print gamut'
       $('proof-gamut-switch').setAttribute('aria-pressed',!!ctx.proof.gamut)
     }
     ctx.draw()
+  }
+  // The proof follows the edited image even if presentation is currently
+  // sRGB. Never display a table built for the previously selected photo.
+  ctx.refreshProof=async()=>{
+    if (!saved||chip.hidden) return
+    const inputSpace=proofInput(ctx.workingP3,saved.options.delivery)
+    if (saved.options.inputSpace===inputSpace) return activate(true)
+    const options={...saved.options,inputSpace}
+    switching?.abort()
+    const controller=switching=new AbortController()
+    ctx.proof=null
+    $('proof-settings').querySelector('span').textContent='Preparing proof…'
+    $('proof-gamut-switch').disabled=true
+    ctx.draw()
+    try {
+      const result=saved.cache.get(inputSpace)??await simulate(saved.file,options,controller.signal)
+      if (controller.signal.aborted) return
+      saved.cache.set(inputSpace,result)
+      saved={...saved,...result,options}
+      activate(true)
+    } catch (error) {
+      if (controller.signal.aborted) return
+      activate(false)
+      notify(error.message,5500)
+    }
   }
   $('proof-stop').onclick=()=>activate(false)
   $('proof-gamut-switch').onclick=()=>{
@@ -73,6 +103,8 @@ export function setupProof(ctx) {
       <p class="hint">Check how a paper may render the edited photo. Use the lab’s ICC profile for your exact finish.</p>
       <input id="proof-file" type="file" accept=".icc,.icm" hidden>
       <button id="proof-choose" type="button" class="outline">${icon('folder',18)}<span></span></button>
+      ${ctx.workingP3?'<label>Proof input<select id="proof-input"><option value="display-p3">Display P3 · Edited photo</option><option value="srgb">sRGB · Lab delivery</option></select></label>':
+        '<div class="proof-input-line">Proof input <strong>sRGB</strong></div>'}
       <label>Rendering intent<select id="proof-intent">
         <option value="1">Relative colorimetric</option><option value="0">Perceptual</option>
       </select></label>
@@ -83,7 +115,7 @@ export function setupProof(ctx) {
       </div>
       <details class="proof-monitor" ${initial.display?'open':''}>
         <summary>Check a monitor profile</summary>
-        <p class="hint">Compare edited sRGB against a display ICC. Pink marks print limits, cyan marks display limits and gold marks both.</p>
+        <p class="hint">Compare the selected proof input with a display ICC. Pink marks print limits, cyan marks display limits and gold marks both.</p>
         <input type="file" hidden id="proof-monitor-file" accept=".icc,.icm">
         <div class="row"><button id="proof-monitor-choose" class="outline" type="button"></button>
         <button id="proof-monitor-clear" type="button">Clear</button></div>
@@ -92,7 +124,8 @@ export function setupProof(ctx) {
         <label><input id="proof-copy" type="checkbox">Create a print copy</label>
         <p class="hint">Adds an independent photo with the current edits to your library.</p>
       </div>
-      <p class="hint">Preview only. Exports keep the original edit and output color space. The profile stays local to this tab.</p>
+      <p class="hint">Preview only. Match the export color space to your lab’s instructions. ICC profiles stay in this tab.</p>
+      ${ctx.proof?'<button type="button" id="proof-record" class="outline">Print check sheet · current proof</button>':''}
       <p role="alert" id="proof-error" class="error"></p>
       <div class="proof-actions">
         ${ctx.proof?'<button type="button" class="outline" id="proof-off">Turn off</button>':''}
@@ -101,6 +134,7 @@ export function setupProof(ctx) {
     </form>`,'proof-dialog')
     const dialog=$('dialog'),form=$('proof-form'),input=$('proof-file')
     const submit=$('proof-submit'),choose=$('proof-choose'),error=$('proof-error')
+    dialog.scrollTop=0
     const controller=new AbortController()
     dialog.addEventListener('close',()=>controller.abort(),{once:true})
     let file=saved?.file,display=initial.display
@@ -123,6 +157,28 @@ export function setupProof(ctx) {
     }
     label()
     $('proof-intent').value=initial.intent
+    if ($('proof-input')) $('proof-input').value=proofInput(ctx.workingP3,initial.delivery)
+    const sheet=$('proof-record')
+    if (sheet) {
+      const syncSheet=()=>{
+        const o=saved.options
+        sheet.hidden=file!==saved.file||display!==o.display||$('proof-paper').checked!==o.paper||
+          $('proof-bpc').checked!==o.bpc||+$('proof-intent').value!==o.intent||
+          ($('proof-input')?.value??'srgb')!==o.inputSpace
+      }
+      form.addEventListener('change',syncSheet)
+      clear.addEventListener('click',syncSheet)
+      sheet.onclick=async()=>{
+        try {
+          const {openPrintCheck}=await import('./proof.sheet.js')
+          if (!form.isConnected||!dialog.open||sheet.hidden||sheet.disabled) return
+          controller.abort()
+          openPrintCheck(ctx,saved,opener.onclick)
+        } catch {
+          error.textContent='Could not load the print check sheet.'
+        }
+      }
+    }
     choose.onclick=()=>input.click()
     input.onchange=()=>{
       if(input.files[0]) file=input.files[0]
@@ -133,7 +189,9 @@ export function setupProof(ctx) {
     form.onsubmit=async e=>{
       e.preventDefault()
       if(!file||submit.disabled) return
-      const options={display,intent:+$('proof-intent').value,bpc:$('proof-bpc').checked,
+      const delivery=ctx.workingP3?$('proof-input').value==='srgb':!!initial.delivery
+      const inputSpace=proofInput(ctx.workingP3,delivery)
+      const options={display,delivery,inputSpace,intent:+$('proof-intent').value,bpc:$('proof-bpc').checked,
         paper:$('proof-paper').checked,gamut:$('proof-gamut').checked}
       const copy=$('proof-copy').checked
       const reuse=file===saved?.file&&['intent','bpc','paper','display'].every(key=>saved.options[key]===options[key])
@@ -141,13 +199,16 @@ export function setupProof(ctx) {
       for(const el of form.elements) el.disabled=true
       submit.textContent='Preparing proof…'
       try {
-        const {table}=reuse?saved:await simulate(file,options,controller.signal)
+        const cache=reuse?saved.cache:new Map()
+        const result=cache.get(inputSpace)??await simulate(file,options,controller.signal)
         if(!dialog.open||!form.isConnected) return
         if(copy) {
           submit.textContent='Creating copy…'
           await proofCopy(ctx)
         }
-        saved={file,table,options}
+        if(controller.signal.aborted) return
+        cache.set(inputSpace,result)
+        saved={file,...result,options,cache}
         activate(true)
         if(form.isConnected) dialog.close()
         if(copy) notify('Print copy created.')

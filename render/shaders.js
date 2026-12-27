@@ -156,8 +156,10 @@ ${skyShader}
 vec3 outputColor(vec3 c) {
     bool inP3=wide;
     if(proofMode!=0) {
-        c=proofColor(wide?srgbOutput(c):c);
-        inP3=false;
+        if(inP3!=proofWide)c=proofWide?p3Output(c):srgbOutput(c);
+        bool warning;
+        c=proofColor(c,warning);
+        inP3=proofWide&&!warning;
     }
     if(toP3==inP3)return c;
     return toP3?p3Output(c):srgbOutput(c);
