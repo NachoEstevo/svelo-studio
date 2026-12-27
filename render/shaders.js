@@ -1,3 +1,4 @@
+import {sceneUniforms,sceneShader} from './scene.js'
 import {opticsShader} from './optics.js'
 import {rangeShader} from './brush.js'
 import {proofShader} from './proof.js'
@@ -33,6 +34,7 @@ uniform vec4 shape[6];        // linear, feather, invert, enabled
 uniform vec4 corrections[6];  // exposure, contrast, saturation, temperature
 uniform float shadows[6];
 out vec4 pixel;
+${sceneUniforms}
 
 ${proofShader}
 float luminance(vec3 color) {
@@ -102,7 +104,7 @@ vec3 detailFilter(vec2 uv, vec3 color) {
         float midtones = 4.0 * center * (1.0 - center);
         color += delta / 16.0 * amount * (band == 0 ? 0.95 : 1.35 * midtones);
     }
-    return clamp(color, 0.0, 1.0);
+    return sceneLinear?color:clamp(color, 0.0, 1.0);
 }
 
 ${opticsShader}
@@ -127,6 +129,17 @@ float opacity(int i, vec2 coord, vec3 source) {
 }
 
 ${pointShader}
+${sceneShader}
+
+vec3 outputColor(vec3 c) {
+    bool inP3=wide;
+    if(proofMode!=0) {
+        c=proofColor(sceneLinear?srgbOutput(c):c);
+        inP3=false;
+    }
+    if(toP3==inP3)return c;
+    return toP3?p3Output(c):srgbOutput(c);
+}
 
 vec3 localGrade(vec3 color, vec4 adjust, float shadow, float weight) {
     float dark = 1.0 - smoothstep(0.04, 0.62, luminance(color));
@@ -151,20 +164,26 @@ void main() {
     vec2 original = opticalPoint(coord);
     vec2 uv = (original * sourceSize - sourceRect.xy) / sourceRect.zw;
     vec4 raw = texture(photo, uv);
+    vec3 reference=raw.rgb;
+    if(sceneLinear&&(frame.x<split||maskCount>0))
+        reference=encodeRGB(renderTone(asShot*raw.rgb,defaultTone));
     if (frame.x < split || raw.a == 0.0) {
-        pixel = raw;
+        if(sceneLinear&&!toP3)reference=srgbOutput(reference);
+        if(!wide&&toP3)reference=p3Output(reference);
+        pixel = deliver(reference,raw.a);
         return;
     }
 
+    float maskAlpha = 0.0;
     vec3 color = opticalColor(uv,raw.rgb,original);
-    // A 33³ lattice places both ends of the domain at texel centers.
-    color = texture(colors, (gridIndex(color) + 0.5) / 33.0).rgb;
-    if (baseOnly) { pixel=vec4(color,raw.a); return; }
+    if(sceneLinear)color=sceneColor(color,raw.rgb,coord,reference,maskAlpha);
+    else color=texture(colors,(gridIndex(color)+.5)/33.).rgb;
+    if (baseOnly) { pixel=deliver(outputColor(color),raw.a); return; }
     if (pointCount>0) {
         float matte;
-        color=pointColor(color,coord,raw.rgb,matte);
+        color=pointColor(color,coord,reference,matte);
         if(rangeView>=0) {
-            pixel=vec4(mix(vec3(luminance(color)*.25),color,matte),raw.a);
+            pixel=deliver(outputColor(mix(vec3(luminance(color)*.25),color,matte)),raw.a);
             return;
         }
     }
@@ -176,8 +195,7 @@ void main() {
         color += (color - luminance(color)) * density;
         color = clamp(color, 0.0, 1.0);
     }
-    float maskAlpha = 0.0;
-    for (int i = 0; i < 6; ++i) {
+    if(!sceneLinear)for (int i = 0; i < 6; ++i) {
         if (i >= maskCount) break;
         float weight = opacity(i, coord, raw.rgb);
         if (i == overlay) maskAlpha = weight;
@@ -195,13 +213,17 @@ void main() {
         grain*=1.+(grainShape.y-.5)*(1.25*textureNoise+.65);
         color += grain * effects.z * 0.17;
     }
-    color=proofColor(color);
+    color=outputColor(color);
+    if(sceneLinear&&rawWarning) {
+        if(peak(raw.rgb/sensorLimit)>=.999) color=vec3(1.,.06,.22);
+        else if(peak(develop*raw.rgb)>1.) color=mix(color,vec3(1.,.57,.02),.8);
+    }
     if (clipping != 0) {
         float peak = max(max(color.r, color.g), color.b);
         if ((clipping & 2) != 0 && peak >= 0.998) color = vec3(1.0, 0.08, 0.04);
         else if ((clipping & 1) != 0 && peak <= 0.002) color = vec3(0.0, 0.28, 1.0);
     }
     color = mix(color, vec3(1.0, 0.0, 0.24), maskAlpha * 0.48);
-    pixel = vec4(color, raw.a);
+    pixel = deliver(color, raw.a);
 }
 `

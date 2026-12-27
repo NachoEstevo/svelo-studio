@@ -1,0 +1,99 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Luma · Linear camera pipeline</title>
+<link rel="icon" href="../assets/luma.svg">
+<style>body{font:14px/1.6 system-ui;max-width:900px;margin:32px auto;background:#151619;color:#eee}canvas{width:100%}pre{white-space:pre-wrap}</style>
+<h1>Scene-linear rendering</h1>
+<canvas></canvas>
+<pre></pre>
+<script type="module">
+import {decodeRaw} from '../lib/raw.js'
+import {dngFixture} from './raw-fixture.js'
+import {createRenderer} from '../render/index.js'
+import {newPoint} from '../lib/points.js'
+import {readRow} from './read-png.js'
+
+const canvas=document.querySelector('canvas')
+const log=s=>document.querySelector('pre').textContent+=s+'\n'
+const check=(name,value)=>{
+  if(!value)throw Error(name)
+  log('✓ '+name)
+}
+const near=(c,ref,tol=1)=>ref.every((x,i)=>Math.abs(x-c[i])<=tol)
+const encode=x=>Math.round(255*(1.055*x**(1/2.4)-.055))
+const rgb=rgba=>rgba.slice(0,3)
+function stops(){
+  const width=400,height=80
+  const raw16=new Uint16Array(width*height*4)
+  const scene={matrix:[4,0,0,0,4,0,0,0,4],clipLevels:[1,1,1]}
+  for(let i=0;i<width*height;i++){
+    const gray=[.18,1.25,2.5,4][Math.floor(i%width/100)]
+    const v=Math.round(gray/4*65535)
+    raw16.set([v,v,v,65535],4*i)
+  }
+  return {width,height,raw16,scene}
+}
+let r
+try{
+  r=await createRenderer(canvas)
+  const source=stops()
+  r.setSource(source)
+  const sample=x=>r.sample(x,.5)
+  r.draw({rolloff:0})
+  check('Hard output white merges both bright patches',sample(.375)[0]===255&&sample(.625)[0]===255)
+  r.draw({exposure:-2,rolloff:0})
+  check('−2 EV separates values 1.25 and 2.50',near(sample(.375),[encode(.3125)])&&near(sample(.625),[encode(.625)]))
+  r.draw({exposure:1})
+  check('One stop doubles 18% gray below the shoulder',near(sample(.125),[encode(.36)]))
+  r.draw()
+  check('Shoulder retains highlight separation',sample(.375)[0]<sample(.625)[0]&&sample(.625)[0]<255)
+  const expected=sample(.375)
+  r.draw({},{rawWarning:true})
+  check('Over-white guide and estimated sensor clipping are separate',near(sample(.875),[255,15,56],2)&&sample(.375)[1]>110&&sample(.375)[2]<70)
+  check('Guide does not contaminate inspector',near(r.inspect(.375,.5).after,rgb(expected)))
+  const mask={type:'radial',x:.625,y:.5,dx:.12,dy:.4,exposure:-2,shadows:0,enabled:true,feather:10}
+  r.draw({rolloff:0,masks:[mask]})
+  check('Local exposure can also recover above-white detail',near(sample(.625),[encode(.625)])&&sample(.375)[0]===255)
+  const settings={exposure:-1.5,whites:-20,highlights:-45,contrast:30,blacks:10,shadows:35,rolloff:60}
+  r.draw(settings)
+  const response=[.18,1.25,2.5,4].map(v=>encode(r.engine.scenePeak(settings,v*2**settings.exposure)))
+  check('All five light controls follow the Blood reference',response.every((v,i)=>near(sample(.125+i*.25),[v,v,v])))
+  r.draw({exposure:-1.5,temperature:80,tint:-40})
+  check('White balance changes channel ratios before tone rendering',sample(.125)[0]>sample(.125)[2])
+  const wide=await decodeRaw(new Blob([dngFixture(1,true)]),'scene')
+  r.setSource(wide.sceneProxy,wide)
+  const green=()=>rgb(r.sample(500/1024,100/128))
+  r.draw({rolloff:0})
+  const narrow=green()
+  const base=r.sampleBase(500/1024,100/128)
+  check('Point Color samples working P3 even on sRGB',near(base,[89,231,89])&&narrow[0]<20)
+  r.display.set('display-p3')
+  r.draw({rolloff:0})
+  if(r.display.supported){
+    check('Native P3 preview preserves a color outside sRGB',near(green(),[89,231,89]))
+    const patch=r.inspect(500/1024,100/128)
+    check('Pinned sample identifies P3 primaries',patch.space==='display-p3'&&near(patch.after,green()))
+    const p={...newPoint(base),space:'display-p3',hue:60,hueRange:3,chromaRange:4}
+    r.draw({points:[p],rolloff:0})
+    check('A narrow sampled P3 range selects its source',!near(green(),base,20))
+  } else log('Display P3 unavailable. Preview remains in sRGB.')
+  if(r.highPrecision){
+    const options={type:'image/png',bitDepth:16,colorSpace:'display-p3'}
+    const row=await readRow(await r.exportImage(wide,{rolloff:0},options),1024,100,true)
+    const patch=row.slice(2000,2003)
+    check('Export from the same linear buffer reaches the reference P3 patch · '+patch,near(patch,[22880,59391,22880],90))
+    r.draw(settings)
+    const after=await readRow(await r.exportImage(wide,settings,options),1024,100,true)
+    if(r.display.supported)check('Edited P3 preview and 16-bit PNG agree within one display code',near(green(),after.slice(2000,2003).map(v=>Math.round(v/257))))
+    const next=await readRow(await r.exportImage(wide,{rolloff:0},{...options,colorSpace:'srgb'}),1024,100)
+    check('sRGB delivery is independent of screen mode',near(narrow,next.slice(2000,2003).map(v=>Math.round(v/257))))
+  }
+  r.display.set('srgb')
+  r.draw({rolloff:0})
+  check('Switching back restores sRGB values',near(green(),narrow))
+  document.body.dataset.result='pass'
+}catch(e){
+  document.body.dataset.result='fail'
+  log('ERROR '+e.message)
+  throw e
+}finally{r?.dispose()}
+</script></html>

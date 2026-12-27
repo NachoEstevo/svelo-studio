@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Luma · Preview gamut</title>
+<link rel="icon" href="../assets/luma.svg">
+<style>
+body{font:15px/1.5 system-ui;color:#eeeff1;background:#17181b;max-width:680px;margin:40px auto;padding:0 14px}
+section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+canvas,i{width:100%;height:100px;display:block}
+pre{white-space:pre-wrap}
+</style>
+<h1>Preview gamut</h1>
+<p>The WebGL patch in the middle should match the CSS reference for the active preview space.</p>
+<section>
+  <span>sRGB</span><span>WebGL</span><span>Display P3</span>
+  <i style="background:rgb(102,178,77)"></i>
+  <canvas width="32" height="32"></canvas>
+  <i style="background:color(display-p3 .4 .698039 .301961)"></i>
+</section>
+<pre></pre>
+<script type="module">
+import {createDisplay} from '../render/display.js'
+const log=s=>document.querySelector('pre').textContent+=s+'\n'
+function check(name,ok) {
+  if(!ok)throw Error(name)
+  log('✓ '+name)
+}
+try {
+  const canvas=document.querySelector('canvas')
+  const gl=canvas.getContext('webgl2',{preserveDrawingBuffer:true,premultipliedAlpha:true,antialias:false,depth:false})
+  const display=createDisplay(gl)
+  const other=document.createElement('canvas')
+  const ctx=other.getContext('2d',{colorSpace:'srgb',willReadFrequently:true})
+  display.onchange=()=>{
+    gl.clearColor(102/255,178/255,77/255,1)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+  }
+  for(const mode of ['auto','display-p3','srgb','display-p3']) {
+    display.set(mode)
+    const wide=display.supported&&(mode==='display-p3'||mode==='auto'&&display.wideScreen)
+    check('Requested '+mode+' · preview '+display.space,display.space===(wide?'display-p3':'srgb'))
+    ctx.drawImage(canvas,0,0)
+    const rgb=ctx.getImageData(10,10,1,1).data.slice(0,3)
+    check('sRGB canvas reads '+rgb,(wide?[71,180,59]:[102,178,77]).every((v,i)=>Math.abs(rgb[i]-v)<=3))
+  }
+  check('No WebGL errors',gl.getError()===gl.NO_ERROR)
+  if(!display.supported)log('Display P3 could not be verified in this browser. Only the fallback was tested.')
+  log('Screen reports P3 · '+display.wideScreen)
+  document.body.dataset.result='pass'
+} catch(e) {
+  log('ERROR '+e.message)
+  document.body.dataset.result='fail'
+  throw e
+}
+</script>
+</html>

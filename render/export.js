@@ -29,7 +29,7 @@ export async function exportImage(gl, pipeline, source, settings, options = {}) 
   if(deep&&!gl.getExtension('EXT_color_buffer_float'))throw Error('16-bit rendering is unavailable on this GPU.')
   const wide=options.colorSpace==='display-p3'
   if(wide&&!deep)throw Error('Display P3 requires a 16-bit PNG export.')
-  if(source.raw16&&wide!==(source.colorSpace==='display-p3'))throw Error('RAW color space does not match the output.')
+  if(source.raw16&&!source.scene&&wide!==(source.colorSpace==='display-p3'))throw Error('RAW color space does not match the output.')
   const png=deep?createPng16(view.width,view.height,options.colorSpace):null
   const output = document.createElement('canvas')
   output.width = deep?1:view.width
@@ -75,7 +75,7 @@ export async function exportImage(gl, pipeline, source, settings, options = {}) 
           } else upload(gl, texture, scratch)
         }
         target.bind(tile.w, tile.h)
-        pipeline.draw(texture, settings, view, { ...rect, width: w, height: h }, tile, { readback: true,wide })
+        pipeline.draw(texture, settings, view, { ...rect, width: w, height: h,scene:source.scene }, tile, { readback: true,wide,toP3:wide })
         const bytes = target.read()
         if(deep)await png.write(tile,bytes)
         else data.putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer), tile.w, tile.h), x, y)

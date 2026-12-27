@@ -13,7 +13,7 @@ export function bindPoints(gl,u,settings,options) {
   if(!count)return
   const refs=[],ranges=[],shift=[],match=[]
   for(const p of points.slice(0,count)){
-    refs.push(...oklch(p.rgb),p.mask)
+    refs.push(...oklch(p.rgb,p.space),p.mask)
     ranges.push(p.hueRange*Math.PI/180,p.chromaRange*.004,p.lightRange*.01,p.softness/100)
     shift.push(p.hue*Math.PI/180,p.chroma*.01,p.lightness*.0035,p.enabled?p.amount*.01:0)
     match.push(p.uniformHue*.01,p.uniformChroma*.01,p.uniformLight*.01)

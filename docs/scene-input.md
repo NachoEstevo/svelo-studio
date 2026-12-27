@@ -14,7 +14,7 @@ The gain ratio is a normalization factor. It does not measure a camera's dynamic
 
 ## Preview and full resolution
 
-The worker uses a [weighted area filter](../lib/raw-upload.js) in linear camera RGB to make a 16-bit preview with a maximum long edge of 2560 pixels. A smaller image reuses the native array. Both buffers move to the editor by ownership transfer. The 8-bit sRGB canvas supplies library thumbnails. The GPU reads the separate linear samples for editing.
+The worker uses a [weighted area filter](../lib/raw-upload.js) in linear camera RGB to make a 16-bit preview with a maximum long edge of 2560 pixels. A smaller image reuses the native array. Both buffers move to the editor by ownership transfer. A separate 8-bit sRGB canvas with a maximum long edge of 1024 pixels supplies library thumbnails. The original width and height remain available in the image metadata. The GPU reads the separate linear samples for editing.
 
 At native zoom the renderer uploads only a window of the original. A resized export and the preview use the same linear filter and globally aligned pixel footprints. GPUs exposing `EXT_texture_norm16` use normalized 16-bit uploads. The fallback stores half-floats, so precision varies by GPU. The output PNG's bit depth alone cannot prove the precision of earlier steps.
 
@@ -32,3 +32,14 @@ These individual [raw.pixls.us](https://raw.pixls.us/) samples were tested local
 | [Fujifilm X-T4 RAF · 3914](https://raw.pixls.us/getfile.php/3914/nice/Fujifilm%20-%20X-T4%20-%2014bit%2014bit%20lossless%20compressed%20%283%3A2%29.RAF) | 6246 × 4170 | 2.189 | −0.053 to 1.319 | 12.86 s |
 
 These checks verify signal retention on specific files. Camera modes, compression and illumination still require separate validation. X-Trans development on the tested RAF remains much slower than the other examples.
+
+### Browser comparison
+
+On the same Mac and Canon CR2, a local comparison timed the full browser worker call from `decodeRaw(file, space)` until the editor received the camera buffers and Canvas2D thumbnail. Four runs per mode used the same file, alternating in pairs. Each decode started a fresh worker. These medians exclude GPU uploads and UI rendering.
+
+| Browser | Previous sRGB decode | Scene-linear decode |
+| --- | ---: | ---: |
+| Chrome 159 | 1520 ms | 1491 ms |
+| WebKit 26 | 1160 ms | 1136 ms |
+
+For this file the 1024 × 684 thumbnail canvas needs about 2.7 MiB of RGBA8 data. A 2560 × 1709 thumbnail would need about 16.7 MiB. The separate 16-bit editing preview keeps its full 2560 × 1709 dimensions. Browser allocation overhead and peak process memory were not measured.

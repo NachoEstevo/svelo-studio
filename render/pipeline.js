@@ -1,3 +1,4 @@
+import {createScene,creativeGrade} from './scene.js'
 import {bindOptics} from './optics.js'
 import {createBrushes} from './brush.js'
 import {uploadRaw} from '../lib/raw-upload.js'
@@ -120,12 +121,15 @@ export function createPipeline(gl, engine) {
   gl.activeTexture(gl.TEXTURE0)
   const brushes=createBrushes(gl,u)
   const proof=createProof(gl,u)
+  const scene=createScene(gl,u,engine)
   let lastColors
 
   function draw(texture, settings, view, input, tile, options = {}) {
-    const key = JSON.stringify(colorKeys.map(name => settings[name]))
-    if (key !== lastColors) {
-      const {data, grid} = engine.renderLut(settings)
+    const grade=input.scene?creativeGrade(settings):settings
+    scene.bind(input.scene,settings,options,!!grade)
+    const key = grade&&JSON.stringify(colorKeys.map(name => grade[name]))
+    if (grade&&key !== lastColors) {
+      const {data, grid} = engine.renderLut(grade)
       gl.uniform3fv(u.gridBreaks, grid.subarray(0, 3))
       gl.uniform4fv(u.gridScale, grid.subarray(4))
       gl.activeTexture(gl.TEXTURE1)
@@ -154,7 +158,7 @@ export function createPipeline(gl, engine) {
     gl.uniform1i(u.overlay, options.maskOverlay ?? -1)
     masks(gl, u, settings.masks)
     brushes.bind(settings.masks||[],ratio)
-    bindPoints(gl,u,settings,options)
+    bindPoints(gl,u,settings,input.scene?{...options,wide:true}:options)
     proof.bind(options.proof)
     gl.uniform2f(u.grainShape,settings.grainSize??1,(settings.roughness??50)/100)
     gl.viewport(0, 0, tile.w, tile.h)
@@ -165,6 +169,7 @@ export function createPipeline(gl, engine) {
   function dispose() {
     brushes.dispose()
     proof.dispose()
+    scene.dispose()
     gl.deleteTexture(lattice)
     gl.deleteProgram(program)
   }

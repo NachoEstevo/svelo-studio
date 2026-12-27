@@ -72,6 +72,6 @@ vec3 opticalColor(vec2 uv,vec3 raw,vec2 original) {
         float alpha=(1.-smoothstep(1.-max(.001,settings.y),1.,r))*settings.z*source.a;
         color=mix(color,repair,alpha);
     }
-    return clamp(color,0.,1.);
+    return sceneLinear?color:clamp(color,0.,1.);
 }
 `

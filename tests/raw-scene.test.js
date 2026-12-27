@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {developRaw} from '../lib/raw-decode.js'
-import {sceneProxy,sceneSettings} from '../lib/raw-scene.js'
+import {renderScene,sceneProxy,sceneSettings} from '../lib/raw-scene.js'
 import {resampleRaw} from '../lib/raw-upload.js'
 import {dngFixture} from './raw-fixture.js'
 
@@ -93,4 +93,17 @@ test('Missing white balance and missing color transforms have distinct handling'
   assert.equal(auto.clipLevels,null)
   assert.equal(sceneSettings({colors:1}).whiteBalanceSource,'monochrome')
   assert.throws(()=>sceneSettings({colors:3,rgbCam:[[1,1,1],[1,1,1],[1,1,1]]}),/matrix/)
+})
+
+test('The library thumbnail uses a smaller buffer than the 16-bit editing preview',()=>{
+  const width=3200,height=32
+  const image={width,height,colors:1,bits:16,toUint16Array:()=>new Uint16Array(width*height).fill(65535)}
+  const transfer=new Uint16Array(65536)
+  transfer[65535]=65535
+  const result=renderScene(image,{},sceneSettings({colors:1}),transfer)
+  assert.equal(result.rgba.length,4*width*height)
+  assert.equal(result.sceneProxy.width,2560)
+  assert.equal(result.previewWidth,1024)
+  assert.equal(result.preview.length,4*result.previewWidth*result.previewHeight)
+  assert.ok(result.preview.every(n=>n===255))
 })
