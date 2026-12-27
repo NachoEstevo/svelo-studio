@@ -1,4 +1,4 @@
-// Datos EXIF publicados por Unsplash. Ver enlaces en sources.md.
+// Camera settings from the Unsplash pages linked in sources.md.
 export const catalog = [
   {
     name: 'Fitz Roy.jpg', iso: 'ISO 64', aperture: 'f/18', shutter: '1 s',
@@ -9,15 +9,15 @@ export const catalog = [
     lens: '', model: '', author: 'Rafael Lopez',
   },
   {
-    name: 'Dunas.jpg', iso: 'ISO 200', aperture: 'f/14', shutter: '1/250 s',
+    name: 'Dunes.jpg', iso: 'ISO 200', aperture: 'f/14', shutter: '1/250 s',
     lens: '160 mm', model: 'Canon EOS 5D Mark III', author: 'Saban Onay',
   },
   {
-    name: 'Bosque de niebla.jpg', iso: 'ISO 160', aperture: 'f/1.4', shutter: '1/2000 s',
+    name: 'Misty Forest.jpg', iso: 'ISO 160', aperture: 'f/1.4', shutter: '1/2000 s',
     lens: '13 mm', model: 'Fujifilm X-T4', author: 'Valentina Kondrasyuk',
   },
   {
-    name: 'Tokio.jpg', iso: 'ISO 1600', aperture: 'f/7.1', shutter: '1/80 s',
+    name: 'Tokyo.jpg', iso: 'ISO 1600', aperture: 'f/7.1', shutter: '1/80 s',
     lens: '85 mm', model: 'Canon EOS 5D Mark IV', author: 'Marek Okon',
   },
   {

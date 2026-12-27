@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="../assets/luma.svg">
+<title>Luma · Library tests</title>
+<style>
+  body{margin:36px auto;max-width:880px;padding:0 16px;color:#efeff1;background:#18191c;font:14px/1.6 system-ui}
+  pre{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<h1>Luma · Library tests</h1>
+<pre></pre>
+<script type="module">
+import { openLibrary } from '../lib/library.js'
+import { cubes } from '../engine/cube.js'
+
+const name = 'luma-library-test-' + crypto.getRandomValues(new Uint32Array(4)).join('-')
+const output = document.querySelector('pre')
+const warnings = []
+let library
+
+function check(label, value) {
+  if (!value) throw Error(label)
+  output.textContent += '✓ ' + label + '\n'
+}
+
+async function reopen() {
+  library?.dispose()
+  library = await openLibrary(message => warnings.push(message), name)
+}
+
+async function verify() {
+  await reopen()
+  check('Eight samples in a fresh isolated library', library.photos.length === 8 && !warnings.length)
+  const demo = library.photos[2]
+  const title = demo.name
+  demo.name = 'Dunas.jpg' // Simulate an older localized record.
+  demo.rating = 3
+  await library.save(demo)
+  const source = await library.original('demo-1')
+  const file = new File([source], demo.name, { type: source.type })
+  const photo = await library.add(file, true)
+  const image = library.takePreview(photo.id)
+  check('One reusable import decode', image?.naturalWidth === 2560 && !library.takePreview(photo.id))
+  const thumbnail = new Image()
+  thumbnail.src = photo.thumb
+  await thumbnail.decode()
+  check('Proportional thumbnail', thumbnail.naturalWidth === 300 && thumbnail.naturalHeight === 200)
+  photo.rating = 5
+  photo.data = { cursor: 1, history: [{ label: 'Original' }, { label: 'Edit', settings: {exposure: 1} }] }
+  await library.save(photo)
+  await library.select(photo.id)
+
+  // Finish an old thumbnail read last so the test catches stale writes.
+  const first = source.slice(0, 8)
+  let finish
+  first.arrayBuffer = () => new Promise(resolve => { finish = resolve })
+  const oldWrite = library.updateThumb(photo, first)
+  const current = await (await fetch(library.photos[1].thumb)).blob()
+  await library.updateThumb(photo, current)
+  finish(new ArrayBuffer(8))
+  check('Late thumbnail writes are ignored', !await oldWrite)
+
+  const cube = { size: 2, data: new Float32Array(24), min: [0,0,0], max: [1,1,1] }
+  const a = await library.storeCube('Classic', cube)
+  const b = await library.storeCube('Classic', cube)
+  check('Duplicate LUT names get distinct titles', cubes.get(a).name !== cubes.get(b).name)
+  const rejected = await library.renameCube(b, ' classic ').then(() => false, () => true)
+  check('Conflicting LUT rename rejected', rejected)
+  await library.renameCube(a, 'Warm')
+  await library.removeCube(b)
+
+  await reopen()
+  const last = library.photos.at(-1)
+  check('Existing sample name updated without losing rating', library.photos[2].name === title && library.photos[2].rating === 3)
+  check('User filename and selection retained', last.name === file.name && library.activeId === photo.id)
+  check('Rating and history restored', last.rating === 5 && last.data.history[last.data.cursor].settings.exposure === 1)
+  check('Original retained', (await library.original(last.id)).size === source.size)
+  check('Newest thumbnail restored', (await (await fetch(last.thumb)).blob()).size === current.size)
+  check('LUT changes retained', cubes.get(a)?.name === 'Warm' && cubes.get(a).data.length === 24 && !cubes.has(b))
+  await library.remove(last.id)
+  await reopen()
+  check('Removal persisted', library.photos.length === 8 && library.activeId !== last.id && library.photos.every(p => p.id !== last.id))
+  for (const p of [...library.photos]) await library.remove(p.id)
+  await reopen()
+  check('Removing the last photo restores all clean samples', library.photos.length === 8 &&
+    library.photos.every(p => p.demo && !p.rating && !p.data) && !warnings.length)
+
+  // A newer schema version forces the same fallback as unavailable storage.
+  library.dispose()
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.open(name, 3)
+    request.onsuccess = () => { request.result.close(); resolve() }
+    request.onerror = () => reject(request.error)
+  })
+  await reopen()
+  const temporary = await library.add(file)
+  check('In-memory fallback warns and preserves access', warnings.length === 1 &&
+    (await library.original(temporary.id)).size === source.size)
+}
+
+try {
+  await verify()
+  document.body.dataset.result = 'pass'
+} catch (error) {
+  document.body.dataset.result = 'fail'
+  output.textContent += 'ERROR ' + error.message
+  throw error
+} finally {
+  library?.dispose()
+  indexedDB.deleteDatabase(name)
+}
+</script>
+</html>
