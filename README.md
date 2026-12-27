@@ -80,7 +80,7 @@ Choose **Masks → Sky → Replace sky**. Drag one of four skies into place or a
 
 ![A split view of the Shinjuku signs before and after removing three overhead wires](docs/images/patch-examples.jpg)
 
-For a new repair, choose **Line** for a straight cable, **Freehand** for a curve or click once for a small spot. Use **[** and **]** to set the width just beyond the edges. **Auto** samples the surroundings. If a wire crosses a repeating pattern, try **Heal** or **Clone** and Alt-click a matching source. Each photo holds up to 16 repairs. [See the controls, tests and limitations](docs/optics.md).
+For a new repair, choose **Line** for a straight cable, **Freehand** for a curve or click once for a small spot. Use **[** and **]** to set the width just beyond the edges. For a 3 px wire, [try 5–6 px](docs/optics.md#choosing-a-brush-width). **Auto** samples the surroundings. If a wire crosses a repeating pattern, try **Heal** or **Clone** and Alt-click a matching source. Each photo holds up to 16 repairs. [See the controls, tests and limitations](docs/optics.md).
 
 ## Deliver a photo
 

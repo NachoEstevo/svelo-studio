@@ -3,7 +3,7 @@ import {wireSignal} from '../lib/wire-signal.js'
 
 // Compare three rendered frames in the same color space. The clean frame
 // supplies ground truth including the detail outside the injected defects.
-export async function measureRepairs(renderer,display,file,wireDetail=true) {
+export async function measureRepairs(renderer,display,file,wireDetail=true,wireWidth=10) {
   const image=await createImageBitmap(file)
   const source=document.createElement('canvas'),copy=document.createElement('canvas')
   const scale=Math.min(1,1280/Math.max(image.width,image.height))
@@ -38,7 +38,7 @@ export async function measureRepairs(renderer,display,file,wireDetail=true) {
       points.push([x,y+.9*Math.sin(t*Math.PI*7)/h])
     }
     c.stroke()
-    add(points,5)
+    add(points,wireWidth/2)
   }
   for(let i=0;i<5;i++) {
     const x=.15+i*.17,y=.34+(i%2)*.29

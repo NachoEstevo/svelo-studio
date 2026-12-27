@@ -7,7 +7,7 @@ Open **Edit → Optics & repair**. All changes are reversible. A photo keeps the
 Try the [Tokyo wire repair example](http://127.0.0.1:4173/?example=patch) with the local development server running. Select a patch and toggle its eye icon to compare the cable with the repaired background.
 
 1. Press **Q** to open **Patch** and leave **Auto** on. Zoom to 100% to check the edges. Hold Space and drag to pan while zoomed in.
-2. Set **Width (px)** a little wider than the mark. Width uses the original photo's pixels. Press **[** to shrink it or **]** to enlarge it. Trace the wire with **Freehand**, drag between its ends with **Line**, or tap a blemish. Release to apply the correction.
+2. Set **Width (px)** a little wider than the mark. Width uses the original photo's pixels. For a wire about 3 px wide, try 5–6 px first. Press **[** to shrink it or **]** to enlarge it. Trace the wire with **Freehand**, drag between its ends with **Line**, or tap a blemish. Release to apply the correction.
 3. Drag the white pin to reposition the patch. Adjust **Feather** to soften the edge and **Opacity** to bring back some of the original. Clear **Pins** to inspect the image or place a second stroke close to the first.
 4. Draw again to add another repair with the same settings. To change the brush without modifying the selected patch, choose **New patch** in the repair menu. Each stroke is one undo step. Use the eye to bypass a repair or the trash button to delete it. **Done** or Escape hides the controls.
 
@@ -61,6 +61,28 @@ The [image test](../tests/patch-scenes.js) adds three curved wires and five dark
 | WebKit 26 | 83.81% | 76.88% | 489 / 489 |
 
 These figures describe synthetic marks on real photos. The smallest whole-frame improvement was 29.70%. Whole-frame error reduction with the previous Auto treatment was 72.04% in Chrome and 72.05% in WebKit. As a separate check, three hand-traced cables in the bundled Tokyo photograph dropped from roughly 32, 38 and 46 levels of local contrast to 4, 4 and 4. There is no wire-free reference for that photograph.
+
+### Choosing a brush width
+
+We repeated the eight repairs on **1,509 photos** including the original 489. The test used 2.7 px wires, a trace offset of up to 0.9 px and a fixed 12 px brush for the five spots. Each row covers 12,072 repairs per browser. The percentages pool absolute RGB errors before dividing. The last column shows the smallest whole-frame error reduction on any single image.
+
+| Brush for wires | Browser | On marks | Whole frame | Worst frame |
+| --- | --- | ---: | ---: | ---: |
+| 4 px | Chrome | 78.30% | 77.19% | 47.31% |
+| 5 px | Chrome | 84.68% | 82.95% | 46.93% |
+| 6 px | Chrome | 85.21% | 82.57% | 41.01% |
+| 6 px | WebKit | 84.91% | 82.63% | 41.38% |
+| 10 px | Chrome | 83.76% | 76.15% | 8.44% |
+| 10 px | WebKit | 83.27% | 76.29% | 9.19% |
+
+All 1,509 photos had lower whole-frame error at 6 px than at 10 px in each browser. A surfer against white water and dark foliage (COCO 39785) had the smallest improvement at both widths. A wider stroke transfers more neighboring texture. A very narrow trace can leave some of the wire. Inspect the result at 100% before committing to a width on a real photo.
+
+To reproduce the test, start Svelo, prepare the [four local COCO sets](masks/README.md) and use a separate Playwright installation. The [runner](../tests/patch-corpus.mjs) also accepts one set at a time and always adds the nine bundled photos. It prints one JSON report to standard output. Set `WIRE_WIDTH` in original pixels, or omit it for 10 px.
+
+```sh
+WIRE_WIDTH=6 node tests/patch-corpus.mjs chrome /path/to/checks /path/to/horizon-checks /path/to/landscape-checks /path/to/object-checks > patch-chrome.json
+WIRE_WIDTH=6 node tests/patch-corpus.mjs webkit /path/to/checks /path/to/horizon-checks /path/to/landscape-checks /path/to/object-checks > patch-webkit.json
+```
 
 ### Thin wires across edges
 
