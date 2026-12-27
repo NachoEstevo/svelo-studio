@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Camera color · Svelo</title>
+<link rel="icon" href="../assets/svelo.svg">
+<style>
+@font-face {font-family:"DM Sans";font-weight:100 1000;font-display:swap;src:url('../assets/fonts/dmsans.woff2') format('woff2')}
+:root {
+  color-scheme:dark;--edge:#333639;--faint:#abb0b6;--accent:#89dfd4;--warm:#ffc68e;
+  font:500 14px/1.45 "DM Sans",sans-serif;font-variant-numeric:tabular-nums;
+  background:#101113;color:#eeeff1;-webkit-font-smoothing:antialiased
+}
+* {box-sizing:border-box}
+body {max-width:1140px;padding:26px clamp(16px,4vw,42px) 42px;margin:auto}
+header,.caption,footer,.patch>div {display:flex;align-items:center;gap:10px}
+header {font-size:19px;font-weight:760;letter-spacing:-.7px;margin-bottom:28px}
+header a {margin-left:auto;font-size:13px;font-weight:570;color:var(--faint);text-decoration:none;letter-spacing:0}
+a:hover {color:white}
+header span {color:var(--faint);font-weight:500}
+h1,h2,p {margin:0}
+h1 {font-size:clamp(28px,4vw,39px);letter-spacing:-1.4px;line-height:1.15}
+h2 {font-size:17px;letter-spacing:-.3px}
+p,footer,label,.caption {font-size:13px;color:var(--faint)}
+#context {margin-top:9px}
+#controls {display:grid;grid-template-columns:1fr 38px 1fr;align-items:start;gap:10px;margin:22px 0}
+select,button {
+  display:block;cursor:pointer;border:1px solid #43464a;border-radius:8px;
+  background:#26282b;color:#eee;font:550 14px "DM Sans",sans-serif;min-width:0;max-width:100%;height:38px
+}
+select {padding:0 9px;width:100%}
+select:hover,button:hover {background:#35373a;border-color:#5f636a}
+select:focus-visible,button:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+button {display:grid;place-items:center;margin-top:23px}
+label {min-width:0}
+label b {display:block;height:23px;font-weight:550}
+label small {display:block;font-size:12px;margin-top:7px}
+.intro {display:grid;grid-template-columns:1fr minmax(270px,38%);gap:20px;align-items:center}
+#summary {display:grid;grid-template-columns:repeat(4,1fr);gap:18px;padding:19px 0;border:solid var(--edge);border-width:1px 0}
+#summary span {display:block;font-size:12px;color:var(--faint)}
+.value {font-size:clamp(16px,2.45vw,28px);font-weight:660;letter-spacing:-.6px}
+.value small {font-weight:440;color:var(--faint);font-size:.78em}
+.caption,footer {justify-content:space-between;flex-wrap:wrap}
+.caption {margin:24px 0 12px}
+.caption h2 {color:#eeeff1}
+#chart {display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+.patch {padding:13px;background:#1c1e20;border:1px solid #2a2c30;border-radius:8px;font-size:13px}
+.patch>div {gap:7px}
+.patch i {display:block;width:14px;height:14px;background:var(--color);border-radius:4px;box-shadow:inset 0 0 0 1px #ffffff24}
+.patch small {color:var(--faint);font-size:12px}
+.patch strong {font-size:16px;font-weight:630}
+.patch>div+div {margin-top:10px}
+.patch[aria-disabled] {background:transparent;border-style:dashed;color:var(--faint)}
+.closer {color:var(--accent)}
+.farther {color:var(--warm)}
+footer {margin-top:15px;font-size:12px;gap:5px}
+details {margin-top:23px;border-top:1px solid var(--edge);padding-top:15px}
+summary {cursor:pointer}
+details p {margin-top:10px;max-width:86ch}
+@media (max-width:980px) {
+  #chart {grid-template-columns:repeat(3,1fr)}
+  .patch {padding:11px}
+}
+@media (max-width:680px) {
+  body {padding-top:18px}
+  header {margin-bottom:22px}
+  .intro,#controls {grid-template-columns:100%;gap:12px}
+  #controls {position:relative;gap:18px;margin-top:16px}
+  button {position:absolute;right:0;top:50%;margin:-13px 0 0;height:34px;width:36px}
+  button svg {transform:rotate(90deg)}
+  label small {margin-right:40px}
+  #summary {grid-template-columns:1fr 1fr;gap:12px}
+  .value {font-size:21px}
+  #chart {grid-template-columns:repeat(2,1fr)}
+  .caption {gap:4px}
+}
+@media (max-width:340px) {.patch {padding:7px}.patch>div {gap:4px}.patch strong {font-size:14px}}
+</style>
+<header>
+  <img src="../assets/svelo.svg" width="31" height="31" alt=""> Svelo <span>/</span> <span>Lab</span>
+  <a href="../">Open studio ↗</a>
+</header>
+<main>
+  <div class="intro">
+    <div>
+      <h1>Camera color</h1>
+      <p id="context"></p>
+    </div>
+    <label><b>Chart source</b><select id="source"></select></label>
+  </div>
+  <div id="controls">
+    <label><b>Reference render</b><select id="before"></select><small id="left"></small></label>
+    <button id="swap" title="Swap renders" aria-label="Swap renders">
+      <svg viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 6h14l-4-4M16 12H2l4 4"/>
+      </svg>
+    </button>
+    <label><b>Comparison render</b><select id="after"></select><small id="right"></small></label>
+  </div>
+  <div id="summary" aria-live="polite"></div>
+  <div class="caption">
+    <h2>Patch error · ΔE00</h2>
+    <div id="counts"></div>
+  </div>
+  <div id="chart"></div>
+  <footer>
+    <span>Lower values are closer to the chart. Color dots identify patches only.</span>
+    <span id="sampling"></span>
+  </footer>
+  <details>
+    <summary>How to read this comparison</summary>
+    <p>Each pair shows error against the same target, first for the reference render and then for the comparison. Teal marks lower error and amber marks higher error. The neutral statistic is the largest a*b* distance from target among the five scored grays.</p>
+    <p>Gray 5 sets exposure and white balance. Fixed white balance uses the nominal light instead. The calibration map uses the selected profile’s matrices. Forced maps change only the color correction table. Each creative option adds one change to the calibrated output. A creative choice can increase error intentionally.</p>
+    <p>RawTherapee and Adobe identify profiles used in Svelo. Apple Core Image develops the same RAW independently. Decoders can differ in crop, white balance, internal color processing and demosaicing.</p>
+    <p>The Canon Mark II pair uses measured chart reflectances and matched flat fields. The Sony pair uses a chart average and nominal lighting. The other photos use catalog values under D50. The simulated mix combines two Canon captures numerically. All figures come from saved measurements and need no access to the original files.</p>
+  </details>
+</main>
+<script type="module">
+import report from '../docs/camera-check/measurements.js'
+
+const byId=id=>document.getElementById(id)
+const source=byId('source'),before=byId('before'),after=byId('after')
+const names=['Dark skin','Light skin','Blue sky','Foliage','Blue flower','Bluish green','Orange','Purple blue',
+  'Moderate red','Purple','Yellow green','Orange yellow','Blue','Green','Red','Yellow','Magenta','Cyan',
+  'White','Neutral 8','Neutral 6.5','Neutral 5','Neutral 3.5','Black']
+const markers=['855d4d','cf9277','7091ad','647f52','9289bb','63bbac','e68440','4b5aba',
+  'ca585e','82507f','a3be4f','ebae35','3e50a8','469557','b33a44','f0cb36','be538d','008dab',
+  'eeeeee','cccccc','9e9e9e','797979','525252','303030']
+const profiles={Base:'Svelo',RT:'RawTherapee',Adobe:'Adobe Standard',Embedded:'Embedded DNG',Camera:'Camera'}
+const stages={matrix:'Matrix',map:'HueSatMap',look:'Color look',tone:'Tone curve',offset:'Exposure offset',
+  noFlat:'Map without flat field',fixedMap:'Map with fixed WB',lowOnly:'Warm map only',highOnly:'Cool map only'}
+const shots=[...report.captures]
+if(report.simulation)shots.push({id:'mix',profiles:{RT:report.simulation},excluded:[22]})
+for(const shot of shots){
+  const name=shot.id==='mix'?'Simulation · A + D55, equal mix':shot.camera+' · '+(shot.light??'Unknown light')
+  source.add(new Option(name,shot.id))
+}
+const number=x=>x.toFixed(2)
+const difference=(a,b)=>b===a?'':b<a?'closer':'farther'
+function pair(a,b){
+  return '<small>'+number(a)+' → </small><strong class="'+difference(a,b)+'">'+number(b)+'</strong>'
+}
+let current,options
+function describe(profile,stage){
+  const {kelvin,tint,ev,weight,low,high,offset}=profile
+  const fixed=stage==='fixedMap'
+  const [k,t]=fixed?[profile.fixedK,profile.fixedTint]:[kelvin,tint]
+  const exposure=fixed?profile.fixedEV:ev
+  const info=[k+' K','Tint '+t,number(exposure)+' EV']
+  if(low&&stage!=='matrix'){
+    const w=stage==='lowOnly'?0:stage==='highOnly'?1:fixed?profile.fixedWeight:weight
+    info.push(number(w*100)+'% at '+high+' K')
+  }
+  if(stage==='offset')info.push(number(offset)+' EV offset')
+  return info.join(' · ')
+}
+function choose(){
+  current=shots.find(x=>x.id===source.value)
+  const {id,card,light,iso,core}=current
+  byId('context').textContent=id==='mix'?'Simulated white from two Canon RAWs · No physical capture':
+    iso+' · '+(card==='measured'?'Measured chart · Flat field available':light?'Average chart · Nominal light':'Catalog colors · D50 reference')
+  options={}
+  for(const [name,profile] of Object.entries(current.profiles)){
+    const label=name==='Camera'?profile.name:profiles[name]
+    for(const [stage,result] of Object.entries(profile.stages)){
+      const title=label+' · '+stages[stage]
+      options[name+'.'+stage]={title,result,info:describe(profile,stage)}
+    }
+  }
+  if(core)options.apple={title:'Apple Core Image',result:core.result,info:core.kelvin+' K · '+number(core.ev)+' EV · Decoder '+core.decoder}
+  for(const select of [before,after]){
+    select.replaceChildren(...Object.entries(options).map(([id,{title}])=>new Option(title,id)))
+  }
+  const map=Object.keys(options).find(name=>name.endsWith('.map'))
+  before.value=map?map.replace('.map','.matrix'):'Base.matrix'
+  after.value=map??(core?'apple':Object.keys(options).at(-1))
+  render()
+}
+function render(){
+  const a=options[before.value],b=options[after.value]
+  byId('left').textContent=a.info
+  byId('right').textContent=b.info
+  byId('summary').innerHTML=Object.entries({median:'Median ΔE00',p95:'95th percentile',maximum:'Peak ΔE00',neutral:'Neutral drift · a*b*'})
+    .map(([key,label])=>'<div><span>'+label+'</span><div class="value">'+pair(a.result[key],b.result[key])+'</div></div>').join('')
+  let closer=0,farther=0
+  byId('chart').innerHTML=names.map((name,i)=>{
+    const x=a.result.errors[i],y=b.result.errors[i],skip=current.excluded.includes(i+1)
+    const label='<div><i style="--color:#'+markers[i]+'"></i>'+name+'</div>'
+    const reason=i===21?'WB anchor':'Clipped'
+    if(skip)return '<div class="patch" aria-disabled="true">'+label+'<div>'+reason+' · Excluded</div></div>'
+    if(y<x)closer++
+    if(y>x)farther++
+    return '<div class="patch">'+label+'<div>'+pair(x,y)+'</div></div>'
+  }).join('')
+  const count=24-current.excluded.length
+  byId('counts').innerHTML='<span class="closer">'+closer+' closer</span> · <span class="farther">'+farther+
+    ' farther</span> · '+(count-closer-farther)+' unchanged'
+  const side=2*report.radius+1
+  byId('sampling').textContent=count+' scored · '+side+' × '+side+' px per patch'
+}
+source.onchange=choose
+before.onchange=after.onchange=render
+byId('swap').onclick=()=>{
+  const previous=before.value
+  before.value=after.value
+  after.value=previous
+  render()
+}
+choose()
+document.body.dataset.result='pass'
+</script>
+</html>

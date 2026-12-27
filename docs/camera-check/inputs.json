@@ -1,0 +1,212 @@
+{
+  "shots": [
+    {
+      "id": "A-5D2",
+      "file": "_MG_0199.dng",
+      "camera": "Canon EOS 5D Mark II",
+      "card": "measured",
+      "light": "A",
+      "view": [740, 493],
+      "centers": [143, 128, 578, 126, 137, 374, 582, 370],
+      "flat": "_MG_0191.dng"
+    },
+    {
+      "id": "D55-5D2",
+      "file": "_MG_0709.dng",
+      "camera": "Canon EOS 5D Mark II",
+      "card": "measured",
+      "light": "D55",
+      "view": [740, 493],
+      "centers": [146, 98, 665, 97, 143, 405, 665, 405],
+      "flat": "_MG_0704.dng"
+    },
+    {
+      "id": "A-A7II",
+      "file": "968.ARW",
+      "camera": "Sony ILCE-7M2",
+      "card": "0411",
+      "light": "A",
+      "view": [740, 494],
+      "centers": [309, 213, 440, 215, 307, 293, 439, 294]
+    },
+    {
+      "id": "D65-A7II",
+      "file": "967.ARW",
+      "camera": "Sony ILCE-7M2",
+      "card": "0411",
+      "light": "D65",
+      "view": [740, 494],
+      "centers": [315, 193, 465, 193, 316, 284, 465, 284]
+    },
+    {
+      "id": "5D",
+      "file": "1346.CR2",
+      "camera": "Canon EOS 5D",
+      "card": "0412",
+      "light": null,
+      "view": [740, 493],
+      "centers": [418, 339, 411, 113, 550, 335, 545, 111]
+    },
+    {
+      "id": "K3II",
+      "file": "1376.DNG",
+      "camera": "Pentax K-3 II",
+      "card": "0616",
+      "light": null,
+      "view": [740, 492],
+      "centers": [457, 382, 459, 94, 630, 382, 633, 94]
+    },
+    {
+      "id": "EM1II",
+      "file": "1993.ORF",
+      "camera": "Olympus E-M1 Mark II",
+      "card": "1214",
+      "light": null,
+      "view": [740, 555],
+      "centers": [215, 338, 452, 340, 215, 479, 450, 482]
+    },
+    {
+      "id": "Coolpix",
+      "file": "2238.NEF",
+      "camera": "Nikon Coolpix A",
+      "card": "0613",
+      "light": null,
+      "view": [740, 490],
+      "centers": [296, 206, 423, 211, 293, 283, 421, 287]
+    }
+  ],
+  "files": {
+    "_MG_0199.dng": {
+      "sha256": "a8816775d6f8bc9e42bd41510ebf94ed63d4cf497bbf38e50a166063f8a0ed8e",
+      "url": "https://www.lumariver.com/lrpd-manual/data/_MG_0199.dng",
+      "source": "Lumariver"
+    },
+    "_MG_0191.dng": {
+      "sha256": "508115c6f422a8778ea5a987b27bcbfc21a5339aa1e041c96612166856ab934e",
+      "url": "https://www.lumariver.com/lrpd-manual/data/_MG_0191.dng",
+      "source": "Lumariver"
+    },
+    "cc24-own.cie": {
+      "sha256": "1ec48f39efb946dd0b40b3ba8192266c2c368eb898a7bcfafe836beb92c69c8c",
+      "url": "https://www.lumariver.com/lrpd-manual/data/cc24-own.cie",
+      "source": "Lumariver"
+    },
+    "_MG_0709.dng": {
+      "sha256": "dde1f047a72a93bf3896c3d9275516e05507a9849c3a53c4a879f1df42286d9a",
+      "url": "https://www.lumariver.com/lrpd-manual/data/_MG_0709.dng",
+      "source": "Lumariver"
+    },
+    "_MG_0704.dng": {
+      "sha256": "fc85e97a94937181e601d6463d6b5ec986cbde0a9bb20afa3b11c20c4534414f",
+      "url": "https://www.lumariver.com/lrpd-manual/data/_MG_0704.dng",
+      "source": "Lumariver"
+    },
+    "968.ARW": {
+      "sha256": "c9a827adf0cd6fd14e47b1d6400c87ecc3e558642831e1ba34e310426ce01fd8",
+      "url": "https://raw.pixls.us/getfile.php/968/nice/Sony%20-%20ILCE-7M2%20-%2012bit%2012bit%20compressed%20%283:2%29.arw",
+      "source": "CC0"
+    },
+    "967.ARW": {
+      "sha256": "891b098c6cad16f01af4cbbe229d89652008b0108ad343079a4fc688b320fa14",
+      "url": "https://raw.pixls.us/getfile.php/967/nice/Sony%20-%20ILCE-7M2%20-%2014bit%2014bit%20compressed%20%283:2%29.arw",
+      "source": "CC0"
+    },
+    "1346.CR2": {
+      "sha256": "b30089172973388d03e192a14a63f750e22914dfc01db5713b6b3bce3c9baeee",
+      "url": "https://raw.pixls.us/getfile.php/1346/nice/Canon%20-%20EOS%205D%20-%20RAW%20%283:2%29.CR2",
+      "source": "CC0"
+    },
+    "1376.DNG": {
+      "sha256": "992c969286dc06b1690128a7b14ea74c5b5a46209b0fbf21e83df00807b050b9",
+      "url": "https://raw.pixls.us/getfile.php/1376/nice/Pentax%20-%20K-3%20II%20-%2014bit%20%283:2%29.dng",
+      "source": "CC0"
+    },
+    "1993.ORF": {
+      "sha256": "0b433019e5fa61548d7eb0eb7bb90894251542c056da72355202382696d0ceb8",
+      "url": "https://raw.pixls.us/getfile.php/1993/nice/Olympus%20-%20E-M1MarkII%20-%2016bit%20%284:3%29.ORF",
+      "source": "CC0"
+    },
+    "2238.NEF": {
+      "sha256": "c5ca0333a7cda8a2fc33fb2157d18dfa89f1844548dc49c2fd2e67f502f72e25",
+      "url": "https://raw.pixls.us/getfile.php/2238/nice/Nikon%20-%20Coolpix%20A%20-%2014bit%2014bit%20compressed%20%28Lossy%20%28type%202%29%29%20%283:2%29.NEF",
+      "source": "CC0"
+    }
+  },
+  "profiles": {
+    "Canon EOS 5D Mark II": {
+      "RT": {
+        "file": "Canon EOS 5D Mark II.dcp",
+        "sha256": "3b1f931b77075362ed486571890ac3fa6dca2a9a7012cff22652d5ea8f789381",
+        "url": "https://raw.githubusercontent.com/RawTherapee/RawTherapee/5.12/rtdata/dcpprofiles/Canon%20EOS%205D%20Mark%20II.dcp"
+      },
+      "Adobe": {
+        "file": "Adobe Standard/Canon EOS 5D Mark II Adobe Standard.dcp",
+        "sha256": "bff70840e338c37672635f0f8d5dab8302bdc542391407c45445dbf9389258df"
+      },
+      "Camera": {
+        "file": "Camera/Canon EOS 5D Mark II/Canon EOS 5D Mark II Camera Standard.dcp",
+        "sha256": "78b959d3a70dea4cdfb01de20e9f107efa6c124341772c29a105efeacb484821"
+      }
+    },
+    "Sony ILCE-7M2": {
+      "RT": {
+        "file": "SONY ILCE-7M2.dcp",
+        "sha256": "03ba406f949ed3386aa07b02033b6d6b59e2ccccbd43a5068d8b86ec66e2032f",
+        "url": "https://raw.githubusercontent.com/RawTherapee/RawTherapee/5.12/rtdata/dcpprofiles/SONY%20ILCE-7M2.dcp"
+      },
+      "Adobe": {
+        "file": "Adobe Standard/Sony ILCE-7M2 Adobe Standard.dcp",
+        "sha256": "ac5f8080ebb6479b38e733a0f5b7b2a7a095ebeb7ceb7bcb296b97ae24d0cc2d"
+      },
+      "Camera": {
+        "file": "Camera/Sony ILCE-7M2/Sony ILCE-7M2 Camera Standard.dcp",
+        "sha256": "0023fdcc24da43ebfa064805651c9ec4e28603ff51d90bcf6653c13506f8a294"
+      }
+    },
+    "Canon EOS 5D": {
+      "Adobe": {
+        "file": "Adobe Standard/Canon EOS 5D Adobe Standard.dcp",
+        "sha256": "c7d915ad9a72cb4d6d4ae0e1ac9d0ec31d8828f95539d83d290236449f913f55"
+      },
+      "Camera": {
+        "file": "Camera/Canon EOS 5D/Canon EOS 5D Camera Standard.dcp",
+        "sha256": "7adc023a58e5ccb4402e30c3bfb24315b0e49ccbe27f14b0fcf4df3bfaac4cd8"
+      }
+    },
+    "Pentax K-3 II": {
+      "Adobe": {
+        "file": "Adobe Standard/PENTAX K-3 II Adobe Standard.dcp",
+        "sha256": "0da4d8df22a9cdd11b50a22ebaf60753852bb5963b0c9a1ea2ece9c5754bd360"
+      },
+      "Camera": {
+        "file": "Camera/Pentax K-3 II/Pentax K-3 II Camera Natural.dcp",
+        "sha256": "49822c2b58b4f15627b741f61ae604c6340326c7a655bf9a6092673fa588dd43"
+      }
+    },
+    "Olympus E-M1 Mark II": {
+      "RT": {
+        "file": "OLYMPUS E-M1MarkII.dcp",
+        "sha256": "27f829109b018c461c7f8358d663fb8c85960b22aefc958eba97e6cd6b428633",
+        "url": "https://raw.githubusercontent.com/RawTherapee/RawTherapee/5.12/rtdata/dcpprofiles/OLYMPUS%20E-M1MarkII.dcp"
+      },
+      "Adobe": {
+        "file": "Adobe Standard/Olympus E-M1 Mark II Adobe Standard.dcp",
+        "sha256": "f1d66030f0bcbd2f22363da8d9db3deba8a705f557e614a0e337177c85cd1ec4"
+      },
+      "Camera": {
+        "file": "Camera/Olympus E-M1 Mark II/Olympus E-M1 Mark II Camera Natural.dcp",
+        "sha256": "31b933dc9a10d64a6d0fba2d8ef5c4aa59b3f26ff6fbf83e700034d6ec71429b"
+      }
+    },
+    "Nikon Coolpix A": {
+      "Adobe": {
+        "file": "Adobe Standard/Nikon Coolpix A Adobe Standard.dcp",
+        "sha256": "78b84e60e9c73946295fd94dfc281860d2979b972648df3e67d2904c06962517"
+      },
+      "Camera": {
+        "file": "Camera/Nikon Coolpix A/Nikon Coolpix A Camera Standard.dcp",
+        "sha256": "e4bc9a96bc08766ef9fffa6abb7b35f354d653d182c34cc9b65de713a3883f16"
+      }
+    }
+  }
+}

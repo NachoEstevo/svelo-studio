@@ -39,7 +39,7 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173/). No package installation or Blood 
 
 Earlier RAW edits retain their original rendering. Choose **Make linear copy** on a legacy RAW to try the new process with the existing history. Keep external DCP files with your projects so another browser can relink them.
 
-[Camera color and Kelvin](docs/white-balance.md) · [Highlight reconstruction](docs/reconstruction.md) · [High ISO comparisons](docs/high-iso.md) · [Fuji timings](docs/fuji.md) · [RAW pipeline](docs/raw.md) · [P3 display check](docs/display.md) · [Nikon sample and credit](docs/scene-input.md#reproduction-and-observations)
+[Camera color and Kelvin](docs/white-balance.md) · [Measured RAW chart results](docs/camera-check/README.md) · [Highlight reconstruction](docs/reconstruction.md) · [High ISO comparisons](docs/high-iso.md) · [Fuji timings](docs/fuji.md) · [RAW pipeline](docs/raw.md) · [P3 display check](docs/display.md) · [Nikon sample and credit](docs/scene-input.md#reproduction-and-observations)
 
 ## Point Color and Skin
 
