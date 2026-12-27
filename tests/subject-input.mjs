@@ -79,6 +79,7 @@ async function exercise(page) {
   await drag(.40,.5,.401,.5)
   await page.mouse.up()
   await rows.nth(2).waitFor()
+  await page.locator('#storage-warning[aria-busy="false"]').waitFor({state:'attached'})
   await page.reload()
   await loc('#hist').waitFor()
   const masks=await page.evaluate(inspectMasks)

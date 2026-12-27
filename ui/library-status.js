@@ -8,8 +8,15 @@ export function setupStorage(ctx) {
   button.setAttribute('aria-live','polite')
   $('stage').append(button)
   const {library}=ctx
+  function confirmLeave(event) {
+    event.preventDefault()
+    event.returnValue=true
+  }
   function refresh() {
     const n=library.unsaved
+    if (n||library.saving) window.addEventListener('beforeunload',confirmLeave)
+    else window.removeEventListener('beforeunload',confirmLeave)
+    button.setAttribute('aria-busy',String(library.saving))
     button.hidden=!n
     if (!n) return
     const state=library.status(ctx.photo)

@@ -98,6 +98,7 @@ for(const browserName of process.argv.length>2?process.argv.slice(2):['chrome','
     console.log(browserName,browser.version(),{pixels,events,draws:frames.length,
       firstMs:medianAnd95(moves.map(f=>f.first)),latestMs:medianAnd95(moves.map(f=>f.last)),
       startMs:starts.map(f=>Number(f.first.toFixed(2)))})
+    await page.locator('#storage-warning[aria-busy="false"]').waitFor({state:'attached'})
     await page.reload()
     await page.locator('#hist').waitFor()
     await page.locator('#masks').click()

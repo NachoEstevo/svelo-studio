@@ -99,6 +99,7 @@ async function exercise(page,chrome) {
   assert.notEqual(twice[0],adjusted[0])
   assert.equal(twice[1],adjusted[1]+1)
   assert.equal(twice.at(-1),'Paint stroke')
+  await page.locator('#storage-warning[aria-busy="false"]').waitFor({state:'attached'})
   await page.reload()
   await loc('#hist').waitFor()
   assert.deepEqual(await snapshot(),twice,'Reload after painting')

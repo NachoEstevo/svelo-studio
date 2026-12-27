@@ -47,11 +47,11 @@ function rating(value) {
   gallery()
 }
 
-function save(persist=true) {
+function save(persist=true,options) {
   const {data}=ctx.photo
   $('undo').disabled=!data.cursor
   $('redo').disabled=data.cursor===data.history.length-1
-  if(persist) library.save(ctx.photo)
+  if(persist) library.save(ctx.photo,options)
 }
 
 function commit(label) {
@@ -148,7 +148,7 @@ async function select(photo) {
     $('file-menu').title=photo.name+' · '+photo.width+' × '+photo.height+' px'
     $('problem').hidden=true
     library.select(photo.id)
-    gallery();save(first)
+    gallery();save(first,{initial:true})
     ctx.refine()
     switchMode(['presets','cube'].includes(ctx.mode)?ctx.mode:'edit')
   }catch(e) {

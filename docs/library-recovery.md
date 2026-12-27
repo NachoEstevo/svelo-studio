@@ -8,6 +8,12 @@ When storage runs out, keep the tab open. Click the amber warning on the photo. 
 
 After freeing storage, try **Projects → Retry saving to library**. This saves the current edit or adds the temporary photo with its original and thumbnail. The warning clears for that photo when the transaction completes. If the browser has no working IndexedDB connection, save a project and keep the original. Browser storage and local recovery points can disappear when the site data is cleared. Neither replaces an external backup.
 
+## Closing or reloading
+
+If your browser asks whether to leave after an edit, choose **Stay**. Svelo requests this warning while it saves edits, Undo, Redo or ratings, and while any photo has unsaved changes. Once every write finishes successfully, you can reload normally. Opening an untouched sample or regenerating a thumbnail alone never requests the warning.
+
+If the amber warning remains, retry the save or download a project before leaving. A download gives you a separate backup. The browser library can still have unsaved changes. Browsers decide whether to show a confirmation and can skip it, especially before you interact with the page. A crash or forced shutdown can still interrupt the latest edit. [HTML Standard on unload prompts](https://html.spec.whatwg.org/multipage/browsing-the-web.html#steps-to-fire-beforeunload)
+
 ## What is protected
 
 Each edit checks the photo’s existence and a separate per-photo revision token in the same IndexedDB transaction as the write. The first write in an older library creates the token. A stale window cannot recreate metadata for a removed photo. Existing projects and the database version are unchanged.
@@ -19,6 +25,8 @@ A [referenced shoot](shoot.md) publishes all copies in one transaction. On brows
 If another tab removes a LUT while you are editing, Svelo protects the table used by your photo. Deleting a LUT checks the saved history of every photo, including undo and redo. A table still in use moves to **Archived LUTs**. If deletion finished first, a subsequent edit using the table still open in this tab saves an archived copy with that revision. Failed or conflicting edits roll both changes back. Reopen **LUTs → Archived LUTs** to restore a table to the active list.
 
 ## Reproduce
+
+With the studio running and a separate Playwright installation, run `node tests/storage-leave.mjs`. Set `PLAYWRIGHT` to the module path if necessary. This [reload check](../tests/storage-leave.mjs) uses disposable Chrome and WebKit contexts. It delays IndexedDB transactions, cancels a real reload prompt after Undo, checks overlapping saves, injects a quota error and verifies that the retried edit survives a normal reload. It also checks that a pending thumbnail or fresh sample leaves navigation uninterrupted.
 
 The following browser checks use randomly named test databases and request deletion on completion. Run them from the local Svelo server in a disposable browser context.
 
