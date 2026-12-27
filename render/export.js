@@ -1,3 +1,5 @@
+import {createPng16} from '../lib/png16.js'
+import {uploadRaw} from '../lib/raw-upload.js'
 import { geometry, sourceBounds, sourceSize } from './geometry.js'
 import { createTarget, createTexture, upload } from './pipeline.js'
 
@@ -21,9 +23,12 @@ export async function exportImage(gl, pipeline, source, settings, options = {}) 
   const w = Math.max(1, Math.round(width * scale))
   const h = Math.max(1, Math.round(height * scale))
 
+  const deep=options.bitDepth===16&&type==='image/png'
+  if(deep&&!gl.getExtension('EXT_color_buffer_float'))throw Error('16-bit rendering is unavailable on this GPU.')
+  const png=deep?createPng16(view.width,view.height):null
   const output = document.createElement('canvas')
-  output.width = view.width
-  output.height = view.height
+  output.width = deep?1:view.width
+  output.height = deep?1:view.height
   const data = output.getContext('2d', { willReadFrequently: true })
   if (!data) throw Error('There isn’t enough memory to export at this size.')
 
@@ -32,32 +37,44 @@ export async function exportImage(gl, pipeline, source, settings, options = {}) 
   const scratch = document.createElement('canvas')
   const ctx = scratch.getContext('2d')
   const texture = createTexture(gl)
-  const target = createTarget(gl)
+  const target = createTarget(gl,deep)
   const halo = settings.clarity ? Math.ceil(Math.min(w, h) * 0.009) + 8 : 5
   const maxSize = gl.getParameter(gl.MAX_TEXTURE_SIZE)
-  const step = Math.min(2048, Math.floor((maxSize - 2 * halo - 4) / Math.SQRT2))
+  const step = Math.min(deep?768:2048, Math.floor((maxSize - 2 * halo - 4) / Math.SQRT2))
   if (step < 1) throw Error('The image exceeds your GPU’s maximum size.')
+  const total=Math.ceil(view.height/step)*Math.ceil(view.width/step)
+  let completed=0
   try {
     for (let y = 0; y < view.height; y += step) {
       for (let x = 0; x < view.width; x += step) {
+        options.signal?.throwIfAborted()
         const tile = { x, y, w: Math.min(step, view.width - x), h: Math.min(step, view.height - y) }
         const rect = sourceBounds(view, tile, w, h, halo)
         if (rect.w > maxSize || rect.h > maxSize) throw Error('The export tile exceeds your GPU’s maximum size.')
-        scratch.width = rect.w
-        scratch.height = rect.h
-        ctx.imageSmoothingQuality = 'high'
-        ctx.drawImage(source, -rect.x, -rect.y, w, h)
-        upload(gl, texture, scratch)
+        if(source.raw16) uploadRaw(gl,texture,source,rect,w,h)
+        else {
+          scratch.width = rect.w
+          scratch.height = rect.h
+          ctx.imageSmoothingQuality = 'high'
+          ctx.drawImage(source, -rect.x, -rect.y, w, h)
+          upload(gl, texture, scratch)
+        }
         target.bind(tile.w, tile.h)
         pipeline.draw(texture, settings, view, { ...rect, width: w, height: h }, tile, { readback: true })
         const bytes = target.read()
-        data.putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer), tile.w, tile.h), x, y)
+        if(deep)await png.write(tile,bytes)
+        else data.putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer), tile.w, tile.h), x, y)
+        options.onProgress?.(++completed/total)
         if (x + step < view.width || y + step < view.height) {
           await new Promise(resolve => setTimeout(resolve, 0))
         }
       }
     }
-    return await encode(output, type, quality)
+    options.signal?.throwIfAborted()
+    return deep?await png.finish():await encode(output, type, quality)
+  } catch(error) {
+    png?.abort()
+    throw error
   } finally {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     target.dispose()

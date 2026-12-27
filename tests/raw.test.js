@@ -1,0 +1,43 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {isRaw} from '../lib/raw.js'
+import {developRaw} from '../lib/raw-decode.js'
+import {dngFixture} from './raw-fixture.js'
+
+test('RAW detection covers original File names and persisted Blob types', () => {
+  assert.equal(isRaw({name:'photo.NEF'}), true)
+  assert.equal(isRaw('photo.Cr3'), true)
+  assert.equal(isRaw({type:'image/x-luma-raw'}), true)
+  assert.equal(isRaw({name:'test.arw.jpg',type:'image/jpeg'}), false)
+  assert.equal(isRaw({type:'image/png'}), false)
+})
+
+test('LibRaw develops a generated RGGB DNG with no preview and retains 16-bit detail', async () => {
+  const {width, height, rgba, preview, info} = await developRaw(dngFixture())
+  assert.deepEqual([width,height], [1024,128])
+  assert.deepEqual([info.model,info.black,info.white],['Luma Generated RGGB',512,15871])
+  assert.ok(rgba instanceof Uint16Array)
+  assert.equal(rgba.length, width*height*4)
+  const steps = new Set()
+  for (let x=4; x<width-4; x++) {
+    const j = (20*width+x)*4
+    const y = x/(width-1)
+    const reference = Math.round(65535*(1.055*y**(1/2.4)-.055))
+    assert.ok(Math.abs(reference-rgba[j]) < 64, 'Neutral wedge must use the sRGB transfer.')
+    assert.equal(preview[j], Math.round(rgba[j]/257))
+    assert.equal(rgba[j+3], 65535)
+    steps.add(rgba[j])
+  }
+  assert.ok(steps.size > 1000)
+  for (const [channel,x] of [100,500,900].entries()) {
+    const j = (100*width+x)*4
+    const rgb = Array.from(preview.subarray(j,j+3))
+    assert.deepEqual(rgb,[0,1,2].map(c => c===channel ? 231 : 89))
+  }
+})
+
+test('LibRaw respects sensor orientation and rejects an invalid file', async () => {
+  const rotated = await developRaw(dngFixture(6))
+  assert.deepEqual([rotated.width,rotated.height],[128,1024])
+  await assert.rejects(() => developRaw(new ArrayBuffer(512)))
+})

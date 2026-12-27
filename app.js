@@ -1,3 +1,4 @@
+import {isRaw,rawAccept} from './lib/raw.js'
 import {setupProof} from './ui/proof.js'
 import {applySettings} from './lib/batch.js'
 import {createRenderer} from './render/index.js'
@@ -124,18 +125,20 @@ async function select(photo) {
 async function add(files) {
   if(!files.length||importing) return
   importing=true
-  let first,failed=0
+  let first,failed=0,failure=''
   for(const file of files) {
     try {
-      if(!/^(image\/(jpeg|png|avif|webp|heic|heif))$/i.test(file.type)&&!/[.](jpe?g|png|webp|avif|heic|heif)$/i.test(file.name)) throw Error()
+      if(!isRaw(file)&&!/^(image\/(jpeg|png|avif|webp|heic|heif))$/i.test(file.type)&&!/[.](jpe?g|png|webp|avif|heic|heif)$/i.test(file.name)) throw Error()
+      if(isRaw(file))notify('Developing '+file.name+'…',3000)
       const photo=await library.add(file,!first)
       if(!first) {first=photo;await select(first)}
       else if(files.length>20) notify('Importing '+file.name,1500)
-    }catch{failed++}
+    }catch(error){failed++;failure=error.message}
   }
   importing=false
   if(first&&files.length>1) gallery()
-  if(failed) notify('Unable to open '+failed+' file(s). Try JPEG, PNG or WebP.',5000)
+  if(failed===1&&failure)notify(failure,5500)
+  else if(failed) notify('Unable to open '+failed+' file(s). Try JPEG, PNG or WebP.',5000)
   else if(files.length>1) notify(files.length+' photos imported')
 }
 
@@ -147,6 +150,7 @@ function showMenu(visible) {
 function wire() {
   dialogs(ctx,library,select)
   setupProof(ctx)
+  $('files').accept+=','+rawAccept
   $('library').onclick=async()=>{
     const {openLibraryGrid}=await import('./ui/library.js')
     openLibraryGrid(ctx)
@@ -250,6 +254,8 @@ async function boot() {
   const [db,renderer]=await Promise.all([openLibrary(message=>notify(message,7000)),createRenderer($('preview'))])
   library=db
   Object.assign(ctx,connectPreview(ctx,renderer,library),{engine:renderer.engine})
+  ctx.highPrecision=renderer.highPrecision
+  ctx.exportImage=renderer.exportImage
   ctx.sampleBase=renderer.sampleBase
   ctx.library=library
   ctx.gallery=gallery

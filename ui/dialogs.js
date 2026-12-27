@@ -11,6 +11,7 @@ function photoInfo(p) {
   modal(p.name,`<img alt="" src="${p.thumb}">`+table([
     ['Size',p.width+' × '+p.height+' px'],['Camera',p.model],['Focal length',p.lens],
     ['Aperture',p.aperture],['Shutter speed',p.shutter],['Sensitivity',p.iso],
+    ['RAW decoder',p.rawVersion&&'LibRaw '+p.rawVersion],['Sensor white',p.white],['Black level',p.black],
     ['Photographer',p.author],['Source',p.demo?'Unsplash':'Local file'],
   ]))
 }
@@ -35,6 +36,7 @@ function exportDialog(ctx) {
       <span id="download-size" class="hint"></span></div></div>
     <label>Filename<input id="base" required maxlength="180" value="${escape(basename)}"></label>
     <label>Format<select id="format"><option value="jpeg">JPEG</option><option value="png">PNG</option>
+      ${ctx.highPrecision?'<option value="png16">PNG · 16-bit</option>':''}
       ${webp?'<option value="webp">WebP</option>':''}</select></label>
     <label id="quality-box"><span class="quality">Quality <span id="percent">94%</span></span>
       <input type="range" id="quality" min="1" max="100" value="94"></label>
@@ -63,7 +65,7 @@ function exportDialog(ctx) {
     return $('edge').value==='-1'?+$('custom').value:+$('edge').value
   }
   function update() {
-    $('quality-box').hidden=$('format').value==='png'
+    $('quality-box').hidden=$('format').value.startsWith('png')
     $('percent').textContent=$('quality').value+'%'
     $('custom-box').hidden=$('edge').value!=='-1'
     $('custom').disabled=$('custom-box').hidden
@@ -73,7 +75,7 @@ function exportDialog(ctx) {
     const isWebP=$('format').value==='webp'
     const density=+ $('ppi').value
     $('output-size').textContent=w+' × '+h+' px'
-    $('download-size').textContent='sRGB · 8-bit'+(isWebP?'':' · Tagged')
+    $('download-size').textContent='sRGB · '+($('format').value==='png16'?'16':'8')+'-bit'+(isWebP?'':' · Tagged')
     $('density').hidden=isWebP
     $('print-size').hidden=isWebP||!density
     if(density) {
@@ -85,9 +87,9 @@ function exportDialog(ctx) {
   form.oninput=update
   form.onsubmit=async e=>{
     e.preventDefault()
-    const format=$('format').value, quality=$('quality').value/100
+    const format=$('format').value.replace('16',''), quality=$('quality').value/100
     const name=($('base').value.trim()||basename)+'.'+(format==='jpeg'?'jpg':format)
-    const options={type:'image/'+format,quality,maxEdge:size()}
+    const options={type:'image/'+format,quality,maxEdge:size(),bitDepth:$('format').value==='png16'?16:8}
     const density=Number($('ppi').value)
     const submit=$('download')
     submit.textContent='Exporting…'
@@ -121,7 +123,7 @@ export function shortcuts(){
 function about(){
   modal('About Luma',`<p>Luma is a local photo editor. The color engine runs on Blood 0.0.24 and WebAssembly. WebGL 2 renders the preview and export.</p>
     <p>Your photos and edits live in this browser. Clearing site data removes your library. Keep your originals and download finished work.</p>
-    <p class="hint">Import JPEG, PNG, WebP and AVIF. HEIC and HEIF depend on your browser. Sample photos courtesy of Unsplash.</p>`)
+    <p class="hint">Import supported camera RAW files, JPEG, PNG, WebP and AVIF. HEIC and HEIF depend on your browser. Sample photos courtesy of Unsplash.</p>`)
 }
 
 export function dialogs(ctx,library,select) {

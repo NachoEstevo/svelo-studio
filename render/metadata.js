@@ -1,3 +1,4 @@
+import {pngChunk} from '../lib/png16.js'
 import { srgb } from '../assets/profiles/srgb.js'
 
 // Read marker headers only. Blob slices keep the compressed image out of JS
@@ -55,22 +56,6 @@ async function jpeg(blob, ppi) {
   }
   parts.push(blob.slice(cursor))
   return new Blob(parts,{type:blob.type})
-}
-
-function pngChunk(name, data) {
-  const bytes = new Uint8Array(data.length + 12)
-  const fields = new DataView(bytes.buffer)
-  fields.setUint32(0, data.length)
-  bytes.set(new TextEncoder().encode(name),4)
-  bytes.set(data,8)
-  // PNG CRC-32 covers the four type bytes and payload, excluding the length.
-  let crc = 0xffffffff
-  for (const byte of bytes.subarray(4,-4)) {
-    crc ^= byte
-    for (let bit=0; bit<8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0)
-  }
-  fields.setUint32(bytes.length-4, ~crc)
-  return bytes
 }
 
 async function png(blob, ppi) {

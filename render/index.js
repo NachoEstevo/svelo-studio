@@ -12,6 +12,7 @@ export async function createRenderer(canvas) {
   if (!gl) throw Error('Enable hardware acceleration in a browser that supports WebGL 2 to edit photos.')
 
   const limit = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE))
+  const highPrecision=!!gl.getExtension('EXT_color_buffer_float')&&typeof CompressionStream!=='undefined'
   const pipeline = createPipeline(gl, engine)
   const texture = createTexture(gl)
   const preview = createTarget(gl)
@@ -132,7 +133,7 @@ export async function createRenderer(canvas) {
   }
 
   return {
-    engine, limit, setSource, draw, histogram, sample, sampleOriginal, inspect, dispose,
+    engine, highPrecision, limit, setSource, draw, histogram, sample, sampleOriginal, inspect, dispose,
     sampleBase: (x,y)=>samplePatch(x,y,false,true),
     exportImage: (original, settings, options) => exportImage(gl, pipeline, original, structuredClone(settings), options),
   }

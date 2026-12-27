@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Luma · Camera RAW</title>
+<link rel="icon" href="../assets/luma.svg">
+<pre>Camera RAW checks
+</pre>
+<script type="module">
+import {decodeRaw,uploadRaw} from '../lib/raw.js'
+import {dngFixture} from './raw-fixture.js'
+import {openLibrary,decodePhoto} from '../lib/library.js'
+import {createPng16} from '../lib/png16.js'
+
+const log = document.querySelector('pre')
+function check(name,value){
+  if(!value) throw Error(name)
+  log.textContent += '✓ '+name+'\n'
+}
+const name = 'luma-test-raw-'+Date.now()
+let library
+try{
+  const file = new File([dngFixture()],'fixture.dng')
+  library = await openLibrary(message=>{throw Error(message)},name)
+  const photo = await library.add(file,true)
+  const image = library.takePreview(photo.id)
+  check('Worker developed an RGGB source',image.raw16 instanceof Uint16Array && image.width === 1024)
+  check('Camera identity and levels',photo.model === 'Luma Generated RGGB' && photo.black === 512 && photo.white === 15871)
+  library.dispose()
+  library = await openLibrary(undefined,name)
+  const original = await library.original(photo.id)
+  const reopened = await decodePhoto(original)
+  check('Reopened original retains precision',reopened.raw16.every((v,i)=>v===image.raw16[i]))
+  const gl = document.createElement('canvas').getContext('webgl2')
+  const texture = gl.createTexture()
+  uploadRaw(gl,texture,image)
+  uploadRaw(gl,texture,image,{x:24,y:0,w:1000,h:120})
+  uploadRaw(gl,texture,image,{x:1,y:1,w:177,h:30},270,32)
+  check('Native, tiled and scaled texture uploads',gl.getError()===gl.NO_ERROR)
+  const png=createPng16(image.width,image.height)
+  await png.write({x:0,y:0,w:image.width,h:image.height},image.raw16)
+  const blob=await png.finish()
+  const header = new Uint8Array(await blob.slice(0,32).arrayBuffer())
+  const bitmap = await createImageBitmap(blob)
+  check('Browser reads 16-bit PNG',header[24]===16 && bitmap.width===1024)
+  bitmap.close()
+  let rejected=false
+  try { await decodeRaw(new Blob([new Uint8Array(4096)])) } catch { rejected=true }
+  check('Bad files do not hang the worker',rejected)
+  document.body.dataset.result='pass'
+} catch(error){
+  log.textContent+='ERROR '+error.message
+  document.body.dataset.result='fail'
+  throw error
+} finally {
+  library?.dispose()
+  indexedDB.deleteDatabase(name)
+}
+</script></html>

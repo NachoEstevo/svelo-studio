@@ -1,3 +1,4 @@
+import {uploadRaw} from '../lib/raw-upload.js'
 import {createProof} from './proof.js'
 import {bindPoints} from './points.js'
 import { fragment, vertex } from './shaders.js'
@@ -28,13 +29,14 @@ export function createTexture(gl, target = gl.TEXTURE_2D) {
 }
 
 export function upload(gl, texture, image) {
+  if(image.raw16)return uploadRaw(gl,texture,image)
   gl.bindTexture(gl.TEXTURE_2D, texture)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
   if (gl.getError() !== gl.NO_ERROR) throw Error('Unable to upload the photo to the GPU.')
 }
 
 // Both downsampled histogram and tiled export use byte RGBA readback targets.
-export function createTarget(gl) {
+export function createTarget(gl, floating=false) {
   const frame = gl.createFramebuffer()
   const buffer = gl.createRenderbuffer()
   let w = 0, h = 0, pixels
@@ -43,18 +45,18 @@ export function createTarget(gl) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
       if (w === width && h === height) return
       gl.bindRenderbuffer(gl.RENDERBUFFER, buffer)
-      gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, width, height)
+      gl.renderbufferStorage(gl.RENDERBUFFER, floating?gl.RGBA32F:gl.RGBA8, width, height)
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, buffer)
       if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
         throw Error('There isn’t enough graphics memory to process this image.')
       }
       w = width
       h = height
-      pixels = new Uint8Array(w * h * 4)
+      pixels = floating ? new Float32Array(w*h*4) : new Uint8Array(w*h*4)
     },
     read() {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, frame)
-      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+      gl.readPixels(0, 0, w, h, gl.RGBA, floating?gl.FLOAT:gl.UNSIGNED_BYTE, pixels)
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       if (gl.getError() !== gl.NO_ERROR || gl.isContextLost()) {
         throw Error('Unable to read the processed image from the GPU.')

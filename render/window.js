@@ -1,3 +1,4 @@
+import {uploadRaw} from '../lib/raw-upload.js'
 import { geometry, sourceBounds, sourceSize } from './geometry.js'
 import { createTexture, upload } from './pipeline.js'
 
@@ -49,6 +50,11 @@ export function createWindow(gl, limit) {
     const rect = result.input
     const saved = previous?.input
     if (!saved || Object.keys(rect).some(key => rect[key] !== saved[key])) {
+      if(source.raw16) {
+        uploadRaw(gl,texture,source,rect,rect.width,rect.height)
+        previous=result
+        return {...result,texture}
+      }
       const scratch = document.createElement('canvas')
       scratch.width = rect.w
       scratch.height = rect.h
