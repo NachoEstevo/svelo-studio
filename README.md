@@ -31,7 +31,7 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173/). No package installation or Blood 
 
 ![Luma with dual-illuminant weights, HueSatMap, channel reconstruction and a 4900 K P3 edit from a Nikon D750](docs/images/scene-linear.jpg)
 
-1. Drop in a supported camera file. **Auto** meters the scene and sets exposure. On a Fujifilm X-Trans RAF you can start editing while **Refining…** is visible. For the tested X-T4 file, the editor was ready in 2.30 seconds in Chrome and 1.80 seconds in WebKit. Export waits for the full-quality result.
+1. Drop in a supported camera file. **Auto** meters the scene and sets exposure. On a Fujifilm X-Trans RAF you can start editing while **Refining…** is visible. On an M4 Pro in Chrome, a 26 MP X-T4 RAF was editable in 1.59 seconds and fully developed in 3.07 seconds. Direct full-quality development fell from 13.35 to 2.30 seconds. Export waits for the full-quality result.
 2. Expand **RAW**. Choose **Camera default**, a compatible profile embedded in a DNG or **DCP** to load a dual-illuminant profile for this camera model. The scale shows the contribution from each light. If the profile contains a supported [HueSatMap](docs/huesat.md), toggle it to compare its color correction with the matrices alone. Reimport older DCPs once to load their tables.
 3. Under **Color**, choose **As shot**, select a lighting preset, set **Temperature** from 2,000 to 25,000 K or use the eyedropper on neutral gray. Fine-tune **Tint**. Available controls depend on the camera metadata.
 4. Turn on **Highlight guide**. Amber indicates values above reference white. Red indicates likely camera clipping. Reduce exposure and inspect at 100%. Try **Reconstruct channels** on partially clipped areas, then adjust **Highlight roll-off** and **Highlight color blend**. Fully clipped areas have no surviving channel to guide recovery.
@@ -134,9 +134,9 @@ npm test
 node tests/color-accuracy.mjs
 ```
 
-The [Blood engine](engine/src/) meters RAW previews, computes the camera and white-balance transforms, builds a 4,096-sample tone response and a separate creative LUT, and computes the RGB histogram. The [GPU renderer](render/) applies it with spatial detail, masks and effects. A bounded window draws high-resolution zooms. The [test report](docs/validation.md) includes browser checks, measurements and reproduction steps.
+The [Blood engine](engine/src/) meters RAW previews, computes the camera and white-balance transforms, blends HueSatMaps, builds a 4,096-sample tone response and a separate creative LUT, and computes the RGB histogram. The [GPU renderer](render/) applies it with spatial detail, masks and effects. A bounded window draws high-resolution zooms. The [test report](docs/validation.md) includes browser checks, measurements and reproduction steps.
 
-The bundled [LibRaw decoder](assets/raw/README.md), [Little CMS proof engine](assets/proof/LICENSE) and [MagicTouch model and runtime](assets/subject/NOTICE) handle camera files, ICC conversions and interactive subject selection. They load from the local server. Luma requires no cloud inference, account or external CDN.
+The bundled [LibRaw decoder](assets/raw/README.md) with [parallel X-Trans support](assets/raw/xtrans/README.md), [Little CMS proof engine](assets/proof/LICENSE) and [MagicTouch model and runtime](assets/subject/NOTICE) handle camera files, ICC conversions and interactive subject selection. They load from the local server. Luma requires no cloud inference, account or external CDN.
 
 ### Research notebook
 

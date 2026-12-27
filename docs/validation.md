@@ -6,11 +6,12 @@ Results from a local Apple M4 Pro on December 26, 2026. The reference run used N
 
 | Command or page | What it verifies |
 | --- | --- |
-| `(cd engine && blood check && blood test --release && blood lint)` | Type check, 14 native tests and lint. The reference build passed with zero findings. |
-| `npm run build` | Rebuilds the 58,319-byte WebAssembly binary with Blood and wasm-ld. The reference rebuild matched the committed file. |
-| `npm test` | 109 Node tests, followed by the compiled engine checks. Includes crop and mask transforms, history, Lab, CIEDE2000, export metadata, 56 global color controls and 96 tone ramps. |
+| `(cd engine && blood check && blood test --release && blood lint)` | Type check, 18 native tests and lint. The reference build passed with zero findings. |
+| `npm run build` | Rebuilds the 66,165-byte WebAssembly binary with Blood and wasm-ld. The reference rebuild matched the committed file. |
+| `npm test` | 126 Node tests, followed by the compiled engine checks. Includes crop and mask transforms, history, Lab, CIEDE2000, export metadata, 56 global color controls and 96 tone ramps. |
 | `node tests/color-accuracy.mjs` | Compares an RGB16F interpolation model to an independent exposure reference. [Results and assumptions](color-accuracy.md). |
 | [Renderer and 24 MP benchmark](http://127.0.0.1:4173/tests/renderer.html?stress) | Geometry, alpha, split view, sample readings, overlays, masks, detail, supported encoders, seams, zoom versus export, and timings. |
+| [Verify X-Trans](http://127.0.0.1:4173/tests/raw-performance.html) | Select **Verify X-Trans** and choose a local RAF. Compare the preview, refined frame, direct development and serial reference at native and Fit resolution. |
 | [HueSatMap](http://127.0.0.1:4173/tests/huesat.html) | Compare GPU output with Blood on dual 2D and 3D tables, white balance, masks, extended highlights, tiled P3 export and the original frame. |
 | [Library checks](http://127.0.0.1:4173/tests/library.html) | Checks include DCP relinking, file retention, LUT naming and archival, thumbnail recovery, undo, history branching and storage fallback. Uses a temporary database. |
 | [Point Color](http://127.0.0.1:4173/tests/points.html) | Skin uniformity, lightness, hue wrap, independent samples, mask scope, monochrome and LUTs. |
@@ -37,13 +38,13 @@ The Canon 5D Mark III [test CR2](scene-input.md#reproduction-and-observations) i
 | Exposure with edits | 4.6 / 5.5 | 3.4 / 4.1 | 5 / 6 | 4 / 4 |
 | Native zoom with edits | 3.4 / 3.6 | 2.3 / 2.7 | 3 / 4 | 2 / 3 |
 
-Each edit loop uses 10 warm-ups and 60 synchronous renders including histogram readback. Additional edits are temperature, contrast, highlights, shadows, saturation, texture, clarity and sharpening. The loop excludes browser layout, presentation, pointer events and the separately throttled RAW meter. The reference run used sRGB presentation for both processes. Decoder differences of a few milliseconds can reflect normal variability. The full X-T4 [RAF decode took about 13 seconds](scene-input.md#reproduction-and-observations). The [interactive editor measurements](fuji.md) include the faster first pass and subsequent refinement.
+Each edit loop uses 10 warm-ups and 60 synchronous renders including histogram readback. Additional edits are temperature, contrast, highlights, shadows, saturation, texture, clarity and sharpening. The loop excludes browser layout, presentation, pointer events and the separately throttled RAW meter. The reference run used sRGB presentation for both processes. Decoder differences of a few milliseconds can reflect normal variability. The separate [X-T4 tests](fuji.md) compare direct three-pass development with the original serial implementation. Parallel development took 2.30 seconds in Chrome and 2.29 seconds in WebKit on the 26 MP RAF.
 
 The Node benchmark measured 1,000 exposure plans at 0.36 ms, a five-control gain table at 0.11 ms and one 65,536-sample light reading at 1.40 ms, all medians. Exposure drags reuse the tone table. In the editor a changed meter reading is calculated on the throttled histogram update. Auto uses the same meter.
 
 ### Color and project checks
 
-- [White balance](white-balance.md) passed a 1,001-point spectral comparison. On a separate read-only sweep of 4,296 local RGB camera profiles, 50 combinations of temperature and tint per profile produced finite transforms. The physical white limit was active for 21,480 of 214,800 combinations. Reproduce the [sweep](../tests/profile-sweep.mjs) with `node tests/profile-sweep.mjs /path/to/camera-profiles`. Eight four-channel profiles were excluded. These are numerical checks, independent of physical camera accuracy.
+- [White balance](white-balance.md) passed a 1,001-point spectral comparison. On a separate read-only sweep of 4,296 local RGB camera profiles, 50 combinations of temperature and tint per profile produced finite transforms. The physical white limit was active for 21,480 of 214,800 combinations. Reproduce the [sweep](../tests/profile-sweep.mjs) with `node tests/profile-sweep.mjs /path/to/camera-profiles`. Eight four-channel profiles were excluded. The [HueSatMap survey](profile-analysis.md#test-the-production-reader) counted 1,115 pairs and four single maps without warnings. These are numerical checks, independent of physical camera accuracy.
 - Canon and Fuji tests used matching external DCP files. Chrome and WebKit rejected an incorrect camera profile, restored a matching project with its Kelvin, tint and reconstruction values and successfully relinked a missing DCP. On the X-T4, two P3 PNG16 exports requested during and after development matched within each browser.
 
 - A signed camera matrix and a synthetic DNG covered both negative and above-white color. The green reference returned P3 16-bit codes 22886, 59396 and 22882 on both browsers with roll-off at zero. The rendered P3 patch and its edited export matched within one display level. Reopening the P3 PNG preserved the out-of-sRGB green within one 8-bit level.
