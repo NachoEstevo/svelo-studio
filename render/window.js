@@ -61,9 +61,12 @@ export function createWindow(gl, limit) {
       scratch.width = rect.w
       scratch.height = rect.h
       scratch.p3=source.p3
-      const ctx = source.p3?p3Context(scratch):scratch.getContext('2d')
+      const native=rect.width===sourceSize(source).width
+      // Match native-size export when color differences affect patch sampling.
+      const ctx=source.p3?p3Context(scratch):scratch.getContext('2d',
+        native&&source instanceof HTMLImageElement?{willReadFrequently:true}:{})
       ctx.imageSmoothingQuality = 'high'
-      if (rect.width === sourceSize(source).width) {
+      if (native) {
         ctx.drawImage(source, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h)
       } else {
         ctx.drawImage(source, -rect.x, -rect.y, rect.width, rect.height)

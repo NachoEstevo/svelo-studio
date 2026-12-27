@@ -27,6 +27,8 @@ A 16-bit original is limited to 512 MiB, 64 million pixels and 65,535 pixels on 
 
 ## Verification
 
+For browser-decoded originals, see [resize and native detail checks](raster-resize.md).
+
 Run `node --test tests/raster16.test.js tests/tiff16.test.js tests/png16.test.js tests/p3-input.test.js`. With the studio running, open [the browser test](../tests/raster.html). It exercises workers, library reload, project restore, batch output, mismatched profiles, conversion between gamuts and four-tile export. Its 65,536-code red ramp checks for reduced interpolation precision.
 
 Local checks in Chrome 159 and WebKit 26 on this Mac produced 60,720 distinct red values in that fixture after +0.25 EV and +3 contrast. All 24 sampled preview pixels per color space agreed with the edited output within one 8-bit display code. Counts vary with the image and the edit.

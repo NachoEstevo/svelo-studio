@@ -91,9 +91,20 @@ export async function exportImage(gl, pipeline, source, settings, options = {}) 
   const table=settings.lutId&&cubes.get(settings.lutId)
   scratch.p3=!!(source.p3||wide&&table&&!table.space)&&!source.raw16
   const inputP3=source.p3||scratch.p3||source.raw16&&!source.scene&&!source.raster16&&wide
-  const ctx = scratch.getContext('2d',scratch.p3?{colorSpace:'display-p3',willReadFrequently:true}:{})
+  // At native size, use the same color decode as direct WebGL uploads and
+  // the zoom window. A one-level difference can change a patch's donor.
+  const image=source instanceof HTMLImageElement
+  const ctx=scratch.getContext('2d',scratch.p3?{colorSpace:'display-p3',willReadFrequently:true}:
+    image&&scale===1?{willReadFrequently:true}:{})
   if(scratch.p3&&ctx?.getContextAttributes?.().colorSpace!=='display-p3') {
     throw Error('Display P3 is unavailable in this browser.')
+  }
+  if (scale<1&&image) {
+    // Chromium can reuse a previous draw's decode scale. Read one native
+    // pixel first so earlier export sizes cannot change the next resize.
+    scratch.width=scratch.height=1
+    ctx.drawImage(source,0,0)
+    ctx.getImageData(0,0,1,1)
   }
   const detailHalo = settings.clarity ? Math.ceil(Math.min(w, h) * 0.009) + 8 :
     source.scene && settings.rawDetail && settings.noiseScale ? 7 : 5
