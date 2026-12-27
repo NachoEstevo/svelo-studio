@@ -113,7 +113,7 @@ vec3 pointColor(vec3 src,vec2 coord,vec3 source,float recovered,out float matte)
         vec4 ref=pointRef[i],edit=pointShift[i];
         float w=rangeWeight(c,ref.xyz,pointRange[i]);
         int mask=int(ref.w);
-        if(mask>=0) w*=mask<maskCount && shape[mask].w>.5 ? opacity(mask,coord,source):0.;
+        if(mask>=0) w*=mask<maskCount && shape[mask].w>.5 ? maskWeights[mask]:0.;
         if(i==rangeView) matte=w;
         if(w*edit.w<=0.)continue;
         vec3 unify=pointMatch[i].xyz;

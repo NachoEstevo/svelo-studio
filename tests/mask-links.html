@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Svelo · Linked masks</title>
+<link rel="icon" href="../assets/svelo.svg">
+<style>body{background:#151619;color:white;font:14px/1.6 system-ui}canvas{display:block;width:min(100%,960px)}</style>
+<pre>Mask composition
+</pre><canvas></canvas>
+<script type="module">
+import {createRenderer} from '../render/index.js'
+import {prepareMasks} from '../render/brush.js'
+import {newMask} from '../lib/geo.js'
+import {newSky,readSky} from '../lib/sky.js'
+import {newPoint,dropMask} from '../lib/points.js'
+import {defaults} from '../lib/settings.js'
+
+const log=document.querySelector('pre'),canvas=document.querySelector('canvas')
+function check(label,ok){
+  if(!ok)throw Error(label)
+  log.textContent+='✓ '+label+'\n'
+}
+const maxDelta=(a,b)=>Math.max(...a.slice(0,3).map((v,i)=>Math.abs(v-b[i])))
+const s=defaults()
+function radial(x=.5,dx=.21){
+  return {...newMask('radial',s.crop),x,dx,dy:.26,feather:1}
+}
+function solid(w,h,style){
+  const c=document.createElement('canvas')
+  c.width=w;c.height=h
+  const paint=c.getContext('2d')
+  paint.fillStyle=style
+  paint.fillRect(0,0,w,h)
+  return c
+}
+let r
+try{
+  r=await createRenderer(canvas)
+  const w=2320,h=546
+  const photo=solid(w,h,'#ba9772')
+  r.setSource(photo)
+  const read=(x=.5,y=.5,opts={})=>{
+    r.draw(s,opts)
+    return Array.from(r.sample(x,y))
+  }
+  const base=read()
+  const delta=(...args)=>maxDelta(read(...args),base)
+  const root=radial(.35),other=radial(.65)
+  s.masks=[root,other]
+  root.exposure=1
+  const full=read(.35)
+  check('Standalone radial affects only the left',delta(.35)>25&&delta(.75)<2)
+  const link={index:1,op:'add'}
+  root.links=[link]
+  check('Add covers both sides without doubling the overlap',maxDelta(read(.65),full)<2&&maxDelta(read(.5),full)<2)
+  link.op='intersect'
+  check('Intersect leaves only the overlap',maxDelta(read(.5),full)<2&&delta(.25)<2&&delta(.7)<2)
+  link.op='subtract'
+  check('Subtract cuts a hole in the first shape',maxDelta(read(.3),full)<2&&delta(.5)<2&&delta(.7)<2)
+  root.invert=true
+  check('Invert applies to the finished shape',delta(.3)<2&&maxDelta(read(.5),full)<2&&maxDelta(read(.1),full)<2)
+  root.invert=false
+  other.density=50
+  const half=read()
+  root.density=50
+  check('Source and owner density multiply',half[0]>base[0]+14&&half[0]<full[0]-14&&read()[0]<half[0]-8)
+  root.density=other.density=100
+  other.enabled=false
+  check('Hidden source contributes geometry alone',delta(.5)<2&&maxDelta(read(.3),full)<2)
+  const third=radial(.53,.055)
+  s.masks.push(third)
+  other.links=[{op:'subtract',index:2}]
+  check('A nested subtraction restores the protected island',maxDelta(read(.5),full)<2&&delta(.455)<2)
+  third.range={low:84,high:100,width:180,softness:5,hue:30}
+  check('Each source keeps its own light restriction',delta(.5)<2)
+  delete third.range
+  root.links.push({op:'intersect',index:2})
+  check('Terms apply in the entered order',delta(.3)<2&&maxDelta(read(.5),full)<2)
+  root.links.reverse()
+  check('Overlay samples the linked selection',delta(.5,.5,{maskOverlay:0})>30&&delta(.7,.5,{maskOverlay:0})<=1)
+  root.exposure=0
+  root.tint=65
+  check('Local tint is confined to the intersection',read()[1]<base[1]-6&&delta(.25)<2)
+  root.tint=0
+  root.highlights=90
+  check('Local highlights change the lit area',delta()>=9&&delta(.25)<2)
+  root.highlights=0
+  const point={...newPoint(base.slice(0,3)),mask:0,hue:105}
+  s.points=[point]
+  check('Point Color follows the nested shape',delta()>12&&delta(.25)<2)
+  s.points=[]
+
+  const field=solid(320,120,'white')
+  const sky=await readSky(await new Promise(done=>field.toBlob(done)))
+  const brush={...newMask('brush',s.crop),bitmap:field.toDataURL()}
+  brush.links=[{op:'subtract',index:0}]
+  s.masks.push(brush)
+  s.sky=newSky(3,sky)
+  await prepareMasks(s)
+  const white=[255,255,255]
+  check('Replacement can exclude a composite selection',delta(.5)<2&&maxDelta(read(.8),white)<2)
+  s.sky.edge=85
+  check('Shift edge respects a nested exclusion',delta(.5)<2&&maxDelta(read(.8),white)<2)
+  check('Before bypasses all links',delta(.8,.5,{split:1})<2)
+  r.draw(s)
+  const saved=await r.exportImage(photo,s,{type:'image/png'})
+  const result=await createImageBitmap(saved)
+  const output=solid(w,h,'black').getContext('2d',{willReadFrequently:true})
+  output.drawImage(result,0,0)
+  result.close()
+  let error=0
+  for(const x of [80,750,1100,1140,1220,1240,1822,2047,2048,2049,2250]){
+    const p=output.getImageData(x,271,1,1).data
+    error=Math.max(error,maxDelta(Array.from(p),r.sample((x+.5)/w,271.5/h)))
+  }
+  check('Tiled export keeps nested geometry across the seam · '+error,error<=2)
+  dropMask(s,2)
+  check('Deleting a dependency turns off the sky',delta(.8)<2&&delta(.5)<2)
+
+  s.sky=null
+  s.masks=Array.from({length:6},()=>radial())
+  for(let i=0;i<6;i++)s.masks[i].links=s.masks.slice(0,i).map((_,index)=>({index,op:'intersect'}))
+  const last=s.masks[5]
+  last.exposure=1
+  check('Six masks and all 15 possible links work',maxDelta(read(),full)<2)
+  s.masks[0].invert=true
+  check('A remote dependency updates all downstream shapes',delta()<2)
+  if(r.highPrecision){
+    const width=400,height=256,raw16=new Uint16Array(width*height*4).fill(15000)
+    for(let i=3;i<raw16.length;i+=4)raw16[i]=65535
+    const raw={width,height,raw16,scene:{matrix:[1,0,0,0,1,0,0,0,1],clipLevels:[1,1,1]}}
+    r.setSource(raw)
+    const original=read()
+    s.masks[0].invert=false
+    check('Linked exposure works in scene-linear light',read()[0]>original[0]+16&&maxDelta(original,read(.1))<=2)
+    last.exposure=0
+    last.highlights=90
+    last.tint=-90
+    check('Tint and highlights work in the RAW pipeline',read()[1]>original[1]+9)
+  }
+  check('WebGL state remains valid',canvas.getContext('webgl2').getError()===0)
+  document.body.dataset.result='pass'
+}catch(e){
+  log.textContent+='ERROR '+e.message
+  document.body.dataset.result='fail'
+  throw e
+}finally{r?.dispose()}
+</script>
+</html>

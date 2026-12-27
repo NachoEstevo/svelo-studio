@@ -88,3 +88,15 @@
 .selection-status{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-left:12px;font-size:12px}
 .selection-status button{font-size:12px}
 .retry-sky{width:100%;margin-bottom:12px;font-size:12px}
+.combine .row{gap:6px;margin:4px 0}
+.combine select{min-width:92px;height:33px;padding:0 6px;border:1px solid var(--edge);border-radius:6px;background:var(--field);font-size:12px}
+.combine select:last-child{flex:1}
+.combine button{width:auto;height:33px;margin:0}
+.combine button:nth-child(2){flex:1;color:var(--accent);justify-content:flex-start}
+.combine button:last-child{width:30px}
+.combine .hint{margin:7px 0 12px}
+.mask-row .source-list{color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.range-picks{margin:4px 0}
+.range-picks button{min-height:33px;gap:6px}
+#surface.range-pick #overlay,#surface.range-pick #overlay *{cursor:crosshair}
+.range-pick #brush-tip{display:none}

@@ -1,3 +1,4 @@
+import {combinePanel,localControls} from './mask-links.js'
 import {movingSky,skyOverlay,skyPanel} from './sky.js'
 import {maskTitle,setupSubject} from './subject.js'
 import {brushPanel,brushOverlay,interceptSubject,rangePanel} from './brush.js'
@@ -113,6 +114,12 @@ function masksPanel(panel,ctx) {
       ${button('dup-'+i,'Duplicate mask '+(i+1),'copy','','',15)}
       ${button('del-'+i,'Delete mask '+(i+1),'trash','','',16)}`
     const [choose,eye,duplicate,remove] = row.children
+    if(m.links?.length){
+      const sources=document.createElement('span')
+      sources.className='source-list'
+      sources.textContent=m.links.map(l=>({add:'+',subtract:'−',intersect:'∩'}[l.op])+(l.index+1)).join(' ')
+      choose.append(sources)
+    }
     choose.onclick = ()=>{ctx.maskIndex=i;ctx.refresh()}
     eye.onclick = ()=>{m.enabled=!m.enabled;save(m.enabled?'Show mask':'Hide mask')}
     duplicate.disabled=masks.length===6
@@ -121,7 +128,8 @@ function masksPanel(panel,ctx) {
       save('Duplicate mask')
     }
     remove.onclick = ()=>{
-      dropMask(ctx.s,i)
+      const hidden=dropMask(ctx.s,i)
+      if(hidden)ctx.notify('Linked adjustments hidden. Review the masks before showing them.',5000)
       if (ctx.maskIndex>i) ctx.maskIndex--
       if (!masks.length) ctx.showMask = false
       save('Delete mask')
@@ -142,13 +150,9 @@ function masksPanel(panel,ctx) {
     if(!movingSky(ctx))brushPanel(controls,ctx,current)
   }
   else slider(controls,ctx,current,'feather',{reset:current.type==='radial'?60:100})
+  combinePanel(controls,ctx,names)
   rangePanel(controls,ctx,current)
-  controls.insertAdjacentHTML('beforeend','<h3>Local adjustments</h3>')
-  for (const key of ['exposure','contrast','shadows','temperature','saturation']) {
-    slider(controls,ctx,current,key,{onInput(){
-      if (ctx.showMask) ctx.showMask = show.checked = false
-    }})
-  }
+  localControls(controls,ctx,current,show)
 }
 
 export function buildGeometry(panel,ctx) {

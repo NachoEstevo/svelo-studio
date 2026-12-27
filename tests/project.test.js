@@ -125,7 +125,7 @@ async function rewriteManifest(blob,edit) {
   const view = new DataView(bytes.buffer)
   const end = 44+view.getUint32(8,true)
   const data = JSON.parse(await blob.slice(44,end).text())
-  assert.equal(data.renderer,15)
+  assert.equal(data.renderer,16)
   edit(data)
   const manifest = new TextEncoder().encode(JSON.stringify(data))
   view.setUint32(8,manifest.length,true)
@@ -405,4 +405,13 @@ test('Signal-aware noise reduction is explicit and reversible',async()=>{
   await assert.rejects(readProject(await rewriteManifest(blob,m=>{m.renderer=14})),/damaged/)
   const bad=await rewriteManifest(blob,m=>m.data.history[1].settings.signalDetail=1)
   await assert.rejects(readProject(bad),/settings/)
+})
+
+test('Version 15 cannot falsely label a linked mask as a stand-alone shape',async()=>{
+  const item=photo(),s=defaults()
+  s.masks=[newMask('radial',s.crop),newMask('linear',s.crop)]
+  s.masks[0].links=[{op:'intersect',index:1}]
+  record(item.data,s,'Intersect')
+  const blob=await packProject(item,file)
+  await assert.rejects(readProject(await rewriteManifest(blob,m=>{m.renderer=15})),/damaged/)
 })

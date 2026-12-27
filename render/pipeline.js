@@ -4,6 +4,7 @@ import {bindRawDetail} from './raw-detail.js'
 import {uploadP3} from './p3.js'
 import {createScene,creativeGrade} from './scene.js'
 import {createOptics} from './optics.js'
+import {bindMasks} from './masks.js'
 import {createBrushes} from './brush.js'
 import {uploadRaw} from '../lib/raw-upload.js'
 import {createProof} from './proof.js'
@@ -76,30 +77,6 @@ export function createTarget(gl, floating=false) {
       gl.deleteRenderbuffer(buffer)
     },
   }
-}
-
-function masks(gl, uniforms, items) {
-  const count = Math.min(items?.length || 0, 6)
-  gl.uniform1i(uniforms.maskCount, count)
-  if (!count) return
-  const limits=[], falloff=[]
-  const positions = [], shape = [], corrections = [], shadows = []
-  for (let i = 0; i < count; ++i) {
-    const m = items[i]
-    positions.push(m.x, m.y, m.dx, m.dy)
-    const r=m.range
-    limits.push(...(r?[r.low/100,r.high/100,r.hue*Math.PI/180,r.width*Math.PI/180]:[0,0,0,0]))
-    falloff.push((r?.softness??50)/100)
-    shape.push(m.type==='brush'?2:+(m.type === 'linear'), (m.feather ?? 100) / 100, +!!m.invert, +(m.enabled !== false))
-    corrections.push(m.exposure || 0, (m.contrast || 0) / 100, (m.saturation || 0) / 100, (m.temperature || 0) / 100)
-    shadows.push((m.shadows || 0) / 100)
-  }
-  gl.uniform4fv(uniforms.limits,limits)
-  gl.uniform1fv(uniforms.falloff,falloff)
-  gl.uniform4fv(uniforms.positions, positions)
-  gl.uniform4fv(uniforms.shape, shape)
-  gl.uniform4fv(uniforms.corrections, corrections)
-  gl.uniform1fv(uniforms.shadows, shadows)
 }
 
 export function createPipeline(gl, engine) {
@@ -178,7 +155,7 @@ export function createPipeline(gl, engine) {
     gl.uniform1i(u.clipping, options.clipping === true ? 3 : options.clipping || 0)
     gl.uniform1f(u.split, options.split || 0)
     gl.uniform1i(u.overlay, options.maskOverlay ?? -1)
-    masks(gl, u, settings.masks)
+    bindMasks(gl, u, settings.masks)
     brushes.bind(settings.masks||[],ratio)
     sky.bind(settings,ratio)
     bindPoints(gl,u,settings,{...options,wide:base.wide})

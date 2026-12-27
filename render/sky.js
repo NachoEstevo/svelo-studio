@@ -115,7 +115,7 @@ uniform vec3 skyGain,skyLight,skyBlend;
 
 float skyMatte(vec2 coord,vec3 reference) {
     int i=skyMask;
-    float alpha=opacity(i,coord,reference);
+    float alpha=maskWeights[i];
     float amount=abs(skyBlend.z);
     if(amount==0.)return alpha;
     vec2 stepUV=(1.+2.*amount)/vec2(textureSize(paint,0).xy);
@@ -123,7 +123,7 @@ float skyMatte(vec2 coord,vec3 reference) {
     for(int k=0;k<8;k++){
         vec2 d=vec2(k%3-1,k/3-1);
         if(k==4)d=vec2(1.);
-        float a=opacity(i,coord+d*stepUV,reference);
+        float a=nearbyMask(i,coord+d*stepUV,reference);
         adjacent=skyBlend.z>0.?max(a,adjacent):min(a,adjacent);
     }
     return mix(alpha,adjacent,amount);
@@ -146,7 +146,7 @@ vec3 replaceSky(vec3 color,vec2 coord,vec3 reference) {
     // them independently to the new sky. Raster local edits run downstream.
     if(sceneLinear)for(int i=0;i<6;i++){
         if(i>=maskCount)break;
-        if(shape[i].w>.5)incoming=localLight(incoming,corrections[i],shadows[i],opacity(i,coord,reference));
+        if(shape[i].w>.5)incoming=localLight(incoming,corrections[i],localTone[i],maskWeights[i]);
     }
     return encodeRGB(clamp(mix(base,incoming,a*skyBlend.x),0.,1.));
 }

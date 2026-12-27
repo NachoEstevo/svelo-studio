@@ -114,8 +114,8 @@ export async function createRenderer(canvas) {
     return count ? rgb.map(v => Math.round(v / count)) : null
   }
 
-  function sampleOriginal(x, y) {
-    return samplePatch(x, y, true)
+  function sampleOriginal(x, y, toP3=false) {
+    return samplePatch(x, y, true,false,toP3)
   }
 
   function inspect(x, y) {

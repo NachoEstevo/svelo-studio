@@ -1,5 +1,6 @@
 import {clamp,drag,$} from './shell.js'
 import {slider,tabs} from './controls.js'
+import {button} from './icons.js'
 import {newMask} from '../lib/geo.js'
 import {prepareMasks} from '../render/brush.js'
 
@@ -35,6 +36,10 @@ export function rangePanel(parent,ctx,m) {
   d.innerHTML='<summary>Limit by light & color</summary>'
   d.open=!!m.range
   parent.append(d)
+  d.insertAdjacentHTML('beforeend',`<div class="row range-picks">
+    ${button('pick-range-hue','Sample the original hue','picker','Pick hue','outline',15)}
+    ${button('pick-range-light','Sample the original lightness','picker','Pick light','outline',15)}
+  </div><p class="hint" role="status" hidden>Click a patch on the photo. Esc to cancel.</p>`)
   const base={low:0,high:100,hue:30,width:180,softness:50}
   const values={...base,...m.range}
   const update=()=>{
@@ -42,6 +47,45 @@ export function rangePanel(parent,ctx,m) {
     else m.range={...values}
   }
   const sync={}
+  for(const key of ['hue','light']){
+    const pick=$('pick-range-'+key)
+    const hint=d.querySelector('[role=status]')
+    function cancel(){
+      pick.classList.remove('active')
+      $('surface').classList.remove('range-pick')
+      hint.hidden=true
+      if(ctx.subjectPick===sample)ctx.subjectPick=null
+      if(ctx.cancelSelection===cancel)ctx.cancelSelection=null
+    }
+    function sample(point){
+      const color=ctx.maskColor(point)
+      if(!color)return ctx.notify('Choose an opaque spot inside the picture.')
+      const [l,c,h]=color
+      if(key==='hue'){
+        if(c<.012)return ctx.notify('Very little color here. Try Pick light instead.')
+        values.hue=Math.round(h*180/Math.PI+360)%360
+        if(values.width===180)values.width=30
+      }else{
+        values.low=clamp(Math.round(l*100)-12,0,100)
+        values.high=clamp(Math.round(l*100)+12,0,100)
+      }
+      cancel()
+      update()
+      Object.values(sync).forEach(fn=>fn())
+      ctx.showMask=$('show-mask').checked=m.enabled
+      ctx.commit(key==='hue'?'Sample mask hue':'Sample mask lightness')
+    }
+    pick.onclick=()=>{
+      const stop=ctx.cancelSelection===cancel
+      ctx.cancelSelection?.()
+      if(stop)return
+      pick.classList.add('active')
+      $('surface').classList.add('range-pick')
+      hint.hidden=false
+      ctx.subjectPick=sample
+      ctx.cancelSelection=cancel
+    }
+  }
   for(const [key,label,max] of [['low','Dark limit',100],['high','Bright limit',100],['hue','Hue center',360],['width','Hue width',180],['softness','Softness',100]]){
     sync[key]=slider(d,ctx,values,key,{name:label,range:[key==='width'?1:0,max],reset:base[key],label:'Mask · '+label,
       onInput(){

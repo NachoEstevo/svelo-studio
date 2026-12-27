@@ -3,6 +3,7 @@ import {cubeShader} from './cube.js'
 import {rawDetailShader} from './raw-detail.js'
 import {sceneUniforms,sceneShader} from './scene.js'
 import {opticsShader} from './optics.js'
+import {maskShader} from './masks.js'
 import {rangeShader} from './brush.js'
 import {proofShader} from './proof.js'
 import {pointShader} from './points.js'
@@ -31,11 +32,6 @@ uniform float split, aspect, clarityRadius;
 uniform vec4 detail;          // denoise, sharpen, texture, clarity
 uniform vec2 grainShape;
 uniform vec3 effects;         // dehaze, vignette, grain
-uniform int maskCount, overlay;
-uniform vec4 positions[6];    // x, y, dx, dy
-uniform vec4 shape[6];        // linear, feather, invert, enabled
-uniform vec4 corrections[6];  // exposure, contrast, saturation, temperature
-uniform float shadows[6];
 out vec4 pixel;
 ${sceneUniforms}
 
@@ -135,24 +131,7 @@ vec3 detailFilter(vec2 uv, vec3 color, out float recovered) {
 
 ${opticsShader}
 ${rangeShader}
-float opacity(int i, vec2 coord, vec3 source) {
-    vec2 offset = coord - positions[i].xy;
-    vec2 extent = positions[i].zw;
-    float feather = max(shape[i].y, 0.001);
-    float weight;
-    if (shape[i].x > 1.5) {
-        weight=texture(paint,vec3(coord,float(i))).a;
-    } else if (shape[i].x > 0.5) {
-        offset.x *= aspect;
-        extent.x *= aspect;
-        float distance = dot(offset, extent) / max(dot(extent, extent), 1e-10);
-        weight = smoothstep(-feather, feather, distance);
-    } else {
-        float radius = length(offset / max(abs(extent), vec2(1e-5)));
-        weight = 1.0 - smoothstep(1.0 - feather, 1.0, radius);
-    }
-    return (shape[i].z > 0.5 ? 1.0 - weight : weight)*restrictRange(i,source);
-}
+${maskShader}
 
 ${pointShader}
 ${sceneShader}
@@ -171,9 +150,12 @@ vec3 outputColor(vec3 c) {
     return toP3?p3Output(c):srgbOutput(c);
 }
 
-vec3 localGrade(vec3 color, vec4 adjust, float shadow, float weight) {
+vec3 localGrade(vec3 color, vec4 adjust, vec4 local, float weight) {
     float dark = 1.0 - smoothstep(0.04, 0.62, luminance(color));
-    color *= exp2((adjust.x + shadow * 1.7 * dark) * weight / 2.2);
+    float ev=adjust.x + local.x * 1.7 * dark;
+    if (local.y != 0.) ev += local.y*1.35*smoothstep(.38,.96,luminance(color));
+    color *= exp2(ev * weight / 2.2);
+    color += local.z * weight * vec3(.05,-.065,.05);
     color += adjust.w * weight * vec3(0.12, 0.014, -0.12);
     color += (color - 0.5) * adjust.y * weight;
     color = mix(vec3(luminance(color)), color, 1.0 + adjust.z * weight);
@@ -204,6 +186,7 @@ void main() {
         return;
     }
 
+    if(maskCount>0)resolveMasks(coord,reference,maskWeights);
     float maskAlpha = 0.0;
     float recovered;
     vec3 color = opticalColor(uv,raw.rgb,original,recovered);
@@ -231,10 +214,10 @@ void main() {
     }
     if(!sceneLinear)for (int i = 0; i < 6; ++i) {
         if (i >= maskCount) break;
-        float weight = opacity(i, coord, raw.rgb);
+        float weight = maskWeights[i];
         if (i == overlay) maskAlpha = weight;
         if (shape[i].w > 0.5 && weight > 0.0) {
-            color = localGrade(color, corrections[i], shadows[i], weight);
+            color = localGrade(color, corrections[i], localTone[i], weight);
         }
     }
     vec2 dist = (frame - 0.5) * 2.0;

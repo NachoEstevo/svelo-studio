@@ -112,11 +112,13 @@ vec3 renderTone(vec3 c,vec4 curve) {
     return fitGamut(c,p3Y(c));
 }
 
-vec3 localLight(vec3 c,vec4 a,float shadow,float w) {
+vec3 localLight(vec3 c,vec4 a,vec4 local,float w) {
     float y=max(p3Y(c),0.);
     float dark=1.-smoothstep(.003,.35,y);
-    float ev=a.x+shadow*1.7*dark+a.y*clamp(log2(max(y,.0001)/.18),-4.,4.)*.35;
-    c*=exp2((vec3(ev)+a.w*vec3(.55,0.,-.65))*w);
+    float ev=a.x+local.x*1.7*dark+a.y*clamp(log2(max(y,.0001)/.18),-4.,4.)*.35;
+    if(local.y!=0.)ev+=local.y*1.35*smoothstep(.10,.86,y);
+    vec3 tint=local.z*vec3(.23,-.28,.23);
+    c*=exp2((vec3(ev)+a.w*vec3(.55,0.,-.65)+tint)*w);
     return mix(vec3(p3Y(c)),c,1.+a.z*w);
 }
 
@@ -166,9 +168,9 @@ vec3 sceneColor(vec3 camera,vec3 raw,vec2 coord,vec3 original,out float maskAlph
     c=blendHighlights(c,raw,rawAdjust.z);
     for(int i=0;i<6;i++){
         if(i>=maskCount)break;
-        float w=opacity(i,coord,original);
+        float w=maskWeights[i];
         if(i==overlay)maskAlpha=w;
-        if(shape[i].w>.5&&w>0.)c=localLight(c,corrections[i],shadows[i],w);
+        if(shape[i].w>.5&&w>0.)c=localLight(c,corrections[i],localTone[i],w);
     }
     if(rawAdjust.x!=0.||rawAdjust.y!=0.){
         float muted=1.-clamp((peak(c)-min(c.x,min(c.y,c.z)))/max(.02,peak(c)),0.,1.);

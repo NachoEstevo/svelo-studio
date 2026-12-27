@@ -48,7 +48,7 @@ Earlier RAW edits retain their original rendering. Choose **Make linear copy** o
 ![Point Color in Skin mode with a sampled cheek, three uniformity controls and a subject selection button](docs/images/skin.jpg)
 
 1. Press **D**, choose **Skin** and click **Try a sample portrait** or use your own photo. Sample a cheek in even light. Svelo uses the person's own color as the reference. It starts at 45% hue uniformity, 24% chroma uniformity and zero lightness uniformity to keep natural shading. No blur is applied.
-2. Click **Limit to subject**. Press **O** to switch between the selected range and the result. For spill onto hair or clothing, open **Refine range** or edit the generated mask with **M**. Try **Amount** to blend the whole adjustment.
+2. Click **Limit to face** or **Limit to subject**. Press **O** to switch between the selected range and the result. For spill onto hair or clothing, open **Refine range** or edit the generated mask with **M**. Try **Amount** to blend the whole adjustment.
 3. On a color RAW with **Detail → Adaptive** luminance reduction, try **Recover texture** at 100%. It follows the Skin sample, Amount and mask. [See the stage-light tests](docs/portrait-raw.md#recover-texture).
 4. For arbitrary colors, choose **Color** and adjust hue, chroma and lightness independently. Add up to six samples. The eyedropper next to a hex value replaces a reference. You can also pin a patch with **I** and choose **Edit this color**.
 
@@ -58,7 +58,13 @@ Earlier RAW edits retain their original rendering. Choose **Make linear copy** o
 | [Isolate the sky](docs/images/sky.jpg) | [Shape a radial mask](docs/images/masks.jpg) |
 | ![Sky selection on a landscape](docs/images/sky.jpg) | ![Radial mask on dunes](docs/images/masks.jpg) |
 
-**Masks** supports up to six gradients or brush masks. [Subject, People and Sky](docs/subject.md) create editable brush masks. Click an object or a single face, or select hair, skin, clothing and other portrait regions. Paint, erase or intersect with pen pressure. Restrict the result by hue and lightness. Review edges at 100%, especially around hair and foliage.
+## Masks
+
+Press **M** and choose [Subject, People or Sky](docs/subject.md). Click an object or a face, or select hair, skin, clothing and other portrait regions. The arrow next to **Sky** also offers **Water** and **Vegetation**. Every selection becomes an editable brush mask.
+
+[Combine up to six masks](docs/masks/combine.md). Add, subtract or intersect other selections, sample hue and light from the original or refine with a pressure-sensitive brush. Try intersecting **Water** with a linear gradient to adjust just the distant reflections. **O** toggles the overlay. [See real-photo comparisons](docs/masks/results.md) for common misses.
+
+![Adjust a band of water with a linked linear gradient](docs/images/mask-combine.jpg)
 
 ### [Replace a sky](docs/sky.md)
 
@@ -104,7 +110,7 @@ You can rename LUTs. Removing a referenced LUT archives it so existing edits and
 | Keys | Action |
 | --- | --- |
 | E · D · R · M · P · L · H | Edit · Point Color · Crop · Masks · Presets · LUTs · History |
-| O in Point Color | Toggle the selected range |
+| O in Point Color or Masks | Toggle the selected range or mask overlay |
 | I or Shift-click in Edit | Pin a color sample |
 | C · hold `\` · J | Split comparison · Original · Clipping warnings |
 | F · G · B | Focus · Filmstrip · Library |
