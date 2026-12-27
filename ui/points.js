@@ -1,3 +1,4 @@
+import {selectionView} from './selection-view.js'
 import {sampleColor} from './display.js'
 import {maskTitle} from './subject.js'
 import {autoMask} from '../lib/subject.js'
@@ -141,6 +142,7 @@ export function pointPanel(panel,ctx) {
   $('replace-point').onclick=()=>{ctx.sampling='replace';ctx.showRange=false;ctx.refresh()}
   $('toggle-point').onclick=()=>{p.enabled=!p.enabled;change(p.enabled?'Enable sample':'Disable sample')}
   $('remove-point').onclick=()=>{points.splice(ctx.pointIndex,1);ctx.showRange=false;change('Delete sample')}
+  selectionView(ctx,$('show-range'))
   $('show-range').onchange=e=>{ctx.showRange=e.target.checked;ctx.draw()}
   $('point-scope').value=p.mask
   $('point-scope').onchange=e=>{p.mask=Number(e.target.value);change('Limit sample to mask')}

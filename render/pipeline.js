@@ -154,6 +154,7 @@ export function createPipeline(gl, engine) {
     gl.uniform1i(u.readback, !!options.readback)
     gl.uniform1i(u.clipping, options.clipping === true ? 3 : options.clipping || 0)
     gl.uniform1f(u.split, options.split || 0)
+    gl.uniform1i(u.selectionStyle,options.selectionStyle||0)
     gl.uniform1i(u.overlay, options.maskOverlay ?? -1)
     bindMasks(gl, u, settings.masks)
     brushes.bind(settings.masks||[],ratio,options.exporting)

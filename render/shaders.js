@@ -26,7 +26,7 @@ uniform vec4 sourceRect, tile, crop;
 uniform vec2 sourceSize, outputSize;
 uniform mat2 inverseTransform;
 uniform bool readback, preciseGrade;
-uniform int clipping;
+uniform int clipping, selectionStyle;
 uniform vec2 sharpening;     // radius in image pixels, edge masking
 uniform float split, aspect, clarityRadius;
 uniform vec4 detail;          // denoise, sharpen, texture, clarity
@@ -187,6 +187,10 @@ void main() {
     }
 
     if(maskCount>0)resolveMasks(coord,reference,maskWeights);
+    if(overlay>=0&&overlay<maskCount&&selectionStyle==2){
+        pixel=deliver(vec3(maskWeights[overlay]),raw.a);
+        return;
+    }
     float maskAlpha = 0.0;
     float recovered;
     vec3 color = opticalColor(uv,raw.rgb,original,recovered);
@@ -200,7 +204,11 @@ void main() {
         float matte;
         color=pointColor(color,coord,reference,recovered,matte);
         if(rangeView>=0) {
-            pixel=deliver(outputColor(mix(vec3(luminance(color)*.25),color,matte)),raw.a);
+            vec3 preview;
+            if(selectionStyle==2)preview=vec3(matte);
+            else if(selectionStyle==1)preview=mix(outputColor(color),vec3(0.,.96,.87),matte*.55);
+            else preview=outputColor(mix(vec3(luminance(color)*.25),color,matte));
+            pixel=deliver(preview,raw.a);
             return;
         }
     }
@@ -240,7 +248,8 @@ void main() {
         if ((clipping & 2) != 0 && peak >= 0.998) color = vec3(1.0, 0.08, 0.04);
         else if ((clipping & 1) != 0 && peak <= 0.002) color = vec3(0.0, 0.28, 1.0);
     }
-    color = mix(color, vec3(1.0, 0.0, 0.24), maskAlpha * 0.48);
+    if(selectionStyle==1)color=mix(color,vec3(0.,.96,.87),maskAlpha*.55);
+    else color=mix(color,vec3(1.,0.,.24),maskAlpha*.48);
     pixel = deliver(color, raw.a);
 }
 `

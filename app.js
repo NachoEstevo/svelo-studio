@@ -1,3 +1,4 @@
+import {toggleSelectionView} from './ui/selection-view.js'
 import {copySettings} from './lib/edit-media.js'
 import {addBitmapMask,resizeBrush} from './ui/brush.js'
 import {prepareMasks} from './render/brush.js'
@@ -239,8 +240,7 @@ function keyDown(e) {
   else if(mod||e.altKey) return
   else if(key==='q'&&!e.repeat)togglePatch(ctx)
   else if(/^[0-5]$/.test(key)) rating(+key)
-  else if(key==='o'&&ctx.mode==='masks') $('show-mask')?.click()
-  else if(key==='o'&&ctx.mode==='point') $('show-range')?.click()
+  else if(key==='o'&&!e.repeat)toggleSelectionView(e.shiftKey)
   else if(key==='i') $('inspect')?.click()
   else if(key==='j') toggleClip()
   else if(key==='\\'&&!ctx.before){ctx.before=true;$('before').hidden=false;ctx.draw()}

@@ -12,7 +12,8 @@ Try it on **Bow Lake**. Open **Masks** with **M**, expand the arrow next to **Sk
 
 ## Refine a selection
 
-- **O** toggles the overlay. Zoom to 100% to check hair, trees and wires. Hold Space and drag to pan. In a brush mask, hold Alt to erase. **Intersect** in the brush controls affects the current stroke. **Combine masks** keeps a live link to a separate layer.
+- **O** toggles the preview. Click the swatch beside **Show overlay** or press **Shift O** to change it. Choose **Aqua overlay** over a red shirt or sunset. Use **White on black** to see missed areas and edge spill. White means full coverage, gray means partial coverage. The same menu beside **Show range** in Point Color includes an isolated color view. The preview stays out of exports, history and saved edits.
+- Zoom to 100% to check hair, trees and wires. Hold Space and drag to pan. In a brush mask, hold Alt to erase. **Intersect** in the brush controls affects the current stroke. **Combine masks** keeps a live link to a separate layer.
 - Press **[** or **]** to resize a [pressure-sensitive brush](painting.md). **Size (%)** runs from 0.2% to 100% of the original short side. A stroke has a minimum diameter of two mask pixels on the 1,536-pixel grid. Use a narrow, firm brush at native zoom beside fine edges.
 - Choose **Limit by light & color → Pick hue** to sample a 5 × 5 patch. Use **Hue width** to widen or narrow the selection. Use **Pick light** to set both brightness limits around a sample. Both pickers use the original image in its own primaries. A grade or sky replacement cannot move the sampled range. **Clear range** leaves the underlying shape intact.
 - **Mask density** fades the selection, including its contribution to another mask. Local adjustments include exposure, contrast, highlights, shadows, temperature, tint and saturation. RAW adjustments act before tone rendering. Point Color and sky replacement use the same combined selection.

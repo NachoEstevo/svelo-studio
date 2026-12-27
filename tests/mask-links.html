@@ -77,6 +77,14 @@ try{
   check('Terms apply in the entered order',delta(.3)<2&&maxDelta(read(.5),full)<2)
   root.links.reverse()
   check('Overlay samples the linked selection',delta(.5,.5,{maskOverlay:0})>30&&delta(.7,.5,{maskOverlay:0})<=1)
+  const matte={maskOverlay:0,selectionStyle:2}
+  check('White on black displays the final connected region',read(.5,.5,matte)[1]===255&&read(.7,.5,matte)[1]===0)
+  root.density=50
+  check('Matte measures density rather than rendered brightness',maxDelta(read(.5,.5,matte),[128,128,128])<2)
+  root.density=100
+  const aqua=read(.5,.5,{maskOverlay:0,selectionStyle:1})
+  check('Aqua preview on a warm subject',aqua[1]>aqua[0]&&aqua[2]>aqua[0])
+  check('Original bypasses a monochrome preview',delta(.5,.5,{...matte,split:1})<2)
   root.exposure=0
   root.tint=65
   check('Local tint is confined to the intersection',read()[1]<base[1]-6&&delta(.25)<2)
@@ -87,6 +95,9 @@ try{
   const point={...newPoint(base.slice(0,3)),mask:0,hue:105}
   s.points=[point]
   check('Point Color follows the nested shape',delta()>12&&delta(.25)<2)
+  const range={rangeView:0,selectionStyle:2}
+  check('Point Color preview combines hue and mask',read(.5,.5,range)[0]>250&&read(.25,.5,range)[0]===0)
+  check('A view choice alone never changes the picture',maxDelta(read(),read(.5,.5,{selectionStyle:2}))===0)
   s.points=[]
 
   const field=solid(320,120,'white')

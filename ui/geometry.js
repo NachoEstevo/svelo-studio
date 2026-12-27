@@ -1,3 +1,4 @@
+import {selectionView} from './selection-view.js'
 import {combinePanel,localControls} from './mask-links.js'
 import {movingSky,skyOverlay,skyPanel} from './sky.js'
 import {maskTitle,setupSubject} from './subject.js'
@@ -144,6 +145,7 @@ function masksPanel(panel,ctx) {
   </div>`
   const [invert,show] = controls.querySelectorAll('input')
   invert.onchange = ()=>{current.invert=invert.checked;ctx.commit('Invert mask')}
+  selectionView(ctx,show)
   show.onchange = ()=>{ctx.showMask=show.checked;ctx.draw()}
   if(current.type==='brush'){
     skyPanel(controls,ctx,current)
