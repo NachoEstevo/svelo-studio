@@ -1,7 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="#89dfd4">
-  <title>Svelo</title>
-  <path id="ribbon" d="
-    M53.8 11.4 C36 7 16 17 4.26 43.42 A30 30 0 0 1 53.8 11.4 Z
-    M7.1 48.73 Q24 10 56.64 14.89 L44 24 C30 23 21 36 16.6 57.74 A30 30 0 0 1 7.1 48.73 Z"/>
-  <use href="#ribbon" transform="rotate(180 32 32)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Svelo · Seta</title>
+  <defs>
+    <linearGradient id="front" x2=".92" y2=".32">
+      <stop stop-color="#4aaea8"/>
+      <stop offset=".33" stop-color="#d5f8ee"/>
+      <stop offset=".63" stop-color="#6fd4c5"/>
+      <stop offset="1" stop-color="#0a7975"/>
+    </linearGradient>
+    <linearGradient id="top" x1=".16" x2=".92" y1=".65" y2=".41">
+      <stop stop-color="#2b9998"/>
+      <stop offset=".43" stop-color="#a0e4db"/>
+      <stop offset=".8" stop-color="#74c7bc"/>
+      <stop offset="1" stop-color="#d2fff4"/>
+    </linearGradient>
+    <linearGradient id="turn" x1=".15" y1=".9" x2=".85" y2=".35">
+      <stop stop-color="#baf6ef"/>
+      <stop offset=".25" stop-color="#118889"/>
+      <stop offset="1" stop-color="#03535d"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#top)" d="M5 20C4 9 29-3 48 2l11 12C45 12 17 19 9 29Z"/>
+  <path fill="url(#turn)" d="M59 44C60 55 35 67 16 62L5 50c14 2 42-5 50-15Z"/>
+  <path fill="url(#front)" d="M5 18C8 30 59 11 59 24v22C56 34 5 53 5 40Z"/>
+  <path fill="#ecfffa" opacity=".7" d="M6 50c8 2 16 1 23-1-8 3-14 4-19 4l7 9Zm52-36-9-9 5 8c-6 0-13 1-19 3 9-2 18-2 23-2Z"/>
 </svg>

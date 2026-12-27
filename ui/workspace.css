@@ -51,7 +51,7 @@ button .i{transition:transform .15s ease}
 .slider input[type=range]{border-radius:4px}
 #panel>section.open .section-body{animation:reveal .18s ease-out}
 @keyframes reveal{from{opacity:.65;transform:translateY(-3px)}to{opacity:1;transform:none}}
-.brand:before{content:"";background:var(--accent);mask:url('../assets/svelo.svg') center/contain no-repeat;width:32px;aspect-ratio:1}
+.brand:before{content:"";background:url('../assets/seta.png') center/contain no-repeat;width:32px;aspect-ratio:1}
 #panel-title h2{letter-spacing:-.5px}
 #panel-title #auto{border-color:#47494d;gap:6px;padding:0 12px;border-radius:18px;font-weight:600}
 .i-meter{stroke-width:1.9}

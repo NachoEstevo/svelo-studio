@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 const types = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css',
-  '.svg':'image/svg+xml', '.jpg':'image/jpeg', '.woff2':'font/woff2', '.wasm':'application/wasm',
+  '.svg':'image/svg+xml', '.png':'image/png', '.jpg':'image/jpeg', '.woff2':'font/woff2', '.wasm':'application/wasm',
   '.tflite':'application/octet-stream'}
 const port = Number(process.env.PORT || 4173)
 createServer(async (req,res) => {

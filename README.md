@@ -1,5 +1,5 @@
 <div align="center">
-  <h1><a href="assets/svelo.svg"><img src="docs/images/svelo.png" width="260" alt="Svelo"></a></h1>
+  <h1><a href="docs/brand/README.md"><img src="docs/images/svelo.png" width="260" alt="Svelo"></a></h1>
   <p><strong>A local photo studio for the browser.</strong><br>
   Shape light, measure color and carry a look across a shoot.</p>
   <p><a href="#start-editing">Get started</a> · <a href="#develop-a-raw">RAW</a> · <a href="#point-color-and-skin">Point Color</a> · <a href="#looks-and-luts">LUTs</a> · <a href="docs/color-science.md">Color science</a> · <a href="docs/ROADMAP.md">Roadmap</a></p>
