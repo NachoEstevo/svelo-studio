@@ -73,6 +73,21 @@ test('The SDR spline is natural and sampled once across exposure and white balan
   assert.ok(engine.scenePlan(settings,narrow).profile.curve.every(x=>x>=0&&x<=1))
 })
 
+test('An 8192-knot DCP fits shared spline storage and leaves adjacent engine buffers intact',()=>{
+  const points=n=>Array.from({length:n},(_,i)=>i/(n-1)).flatMap(x=>[x,x*x])
+  const previous=engine.renderLut({saturation:33})
+  const scene=source({50940:[11,points(8192)]})
+  assert.equal(scene.embeddedProfile.toneCurve.length,16384)
+  const s={...camera,profileTone:true}
+  assert.ok(engine.scenePlan(s,scene).profile.curve.every(x=>x>=0&&x<=1))
+  matches(engine.profileSample([.75,.75,.75],s,scene),[.5625,.5625,.5625],1e-6)
+  assert.deepEqual(engine.renderLut({saturation:33}),previous)
+  const oversized=source({50940:[11,points(8193)]})
+  assert.equal(oversized.embeddedProfile.toneCurve,null)
+  assert.match(oversized.embeddedProfile.lookWarning,/tone curve/)
+  assert.equal(engine.scenePlan(s,oversized).profile,null)
+})
+
 test('ProPhoto look precedes the hue-preserving tone curve, with no interpolation between lights',()=>{
   const scene=source(lookTags({dims:[1,2,1],sample:()=>[120,.5,1]}))
   const p=engine.scenePlan(all,scene).profile

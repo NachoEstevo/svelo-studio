@@ -1,18 +1,20 @@
 import {mapWorkspace} from './hue-sat.js'
+import {maxProfileKnots} from '../lib/profile-look.js'
 
 export const PROFILE_SAMPLES = 16384
 
 // A look table is independent of the illuminant. Reuse the tone response
 // through white balance and slider changes, including edits to Svelo curves.
-export function profileWorkspace(wasm,allocate,scratch) {
+export function profileWorkspace(wasm,allocate,scratch,scratchBytes) {
   const prepare = mapWorkspace(wasm,allocate)
   let basis,matrices,table,loaded,response
   function tone(points) {
     if (points === loaded) return response
     if (!table) table = allocate(PROFILE_SAMPLES*4)
-    // Up to 4096 pairs plus two doubles of spline workspace per knot fit
-    // comfortably in the shared 33³ output buffer after copying the plan.
-    if (!(points instanceof Float32Array) || points.length > 8192 || points.length < 4 || points.length%2) {
+    // Each knot requires two floats and two doubles of spline workspace.
+    // Reuse the 33³ output buffer after copying the scene plan.
+    if (!(points instanceof Float32Array) || points.length > 2*maxProfileKnots || points.length < 4 ||
+      points.length%2 || points.byteLength + 8*points.length > scratchBytes) {
       throw Error('Invalid profile curve size.')
     }
     new Float32Array(wasm.memory.buffer,scratch,points.length).set(points)

@@ -73,7 +73,7 @@ export async function createEngine(bytes) {
   const grid = allocate(8 * 4)
   const camera = cameraSolver(wasm,allocate)
   const prepareMap = mapWorkspace(wasm,allocate)
-  const profile = profileWorkspace(wasm,allocate,out)
+  const profile = profileWorkspace(wasm,allocate,out,LUT_FLOATS*4)
   let capacity = 4096
   let input = allocate(capacity)
   function reserve(size) {

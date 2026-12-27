@@ -44,7 +44,7 @@ test('A broken optional stage never discards other stages, calibration or camera
     exposureOffset:[{51109:[4,[2]]},{51109:[10,[1,2]]},{51109:[10,[-11]]},{51109:[5,[-1]]}],
     toneCurve:[{50940:[10,[0,0,1,1]]},...[[],[0,0],[0,0,1],[0,.2,1,1],[0,0,.5,.4,.5,.7,1,1],
       [0,0,.4,NaN,1,1],[0,0,.4,1.1,1,1],[0,0,.5,.2,1,.9],[0,0,.3,.2,.4,1],
-      [0,0,Infinity,1],Array(8194).fill(0)].map(points=>({50940:[11,points]}))],
+      [0,0,Infinity,1],Array(16386).fill(0)].map(points=>({50940:[11,points]}))],
     lookTable:[{50981:null},{50982:null},{51108:[4,[2]]},{50981:[4,[2,1,4]]},{50982:[11,[0,1,1]]},
       lookTags({sample:()=>[0,65,1]}),lookTags({sample:()=>[0,1,1.1]}),lookTags({sample:()=>[0,NaN,1]})],
   }

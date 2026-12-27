@@ -23,7 +23,7 @@ The switches travel in the photo’s project history. Copying settings and apply
 
 The [reader](../lib/profile-look.js) checks each stage separately. A malformed stage leaves the others available. HDR tables and curves are skipped. Svelo accepts one look table within the [camera map grid limits](camera-profile-input.md#huesatmap). The creative table allows saturation multipliers through 64 because one measured SDR table exceeded 52. Output saturation remains bounded to the unit interval.
 
-An SDR curve must contain 2–4,096 pairs of finite float32 coordinates in the unit square. The first pair is black and the input coordinates increase strictly. DNG specifies a final point at (1, 1). In 101 local files the last input lay between 0.961 and 0.993 with output 1. Svelo accepts a full-white endpoint from 0.95 through 1 and holds that value through the remaining interval. It accepts signed or unsigned rational offsets within ±10 EV, with a nonzero denominator.
+An SDR curve must contain 2–8,192 pairs of finite float32 coordinates in the unit square. The upper limit accommodates dense curves in RawTherapee 5.12 profiles. The first pair is black and the input coordinates increase strictly. DNG specifies a final point at (1, 1). In 101 local files the last input lay between 0.961 and 0.993 with output 1. Svelo accepts a full-white endpoint from 0.95 through 1 and holds that value through the remaining interval. It accepts signed or unsigned rational offsets within ±10 EV, with a nonzero denominator.
 
 ## Verification
 
