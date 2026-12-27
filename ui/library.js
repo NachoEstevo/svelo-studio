@@ -4,6 +4,7 @@ import { openBatch } from './batch.js'
 import { defaults, styleFrom } from '../lib/settings.js'
 import {sameEdit} from '../lib/edit-media.js'
 import {statusLabel} from './library-status.js'
+import {openFolder} from './folders.js'
 
 const initial = defaults()
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
@@ -113,6 +114,7 @@ export function openLibraryGrid(ctx,unsaved=false) {
   modal('Photo library', controls(), 'library-dialog')
   $('dialog-heading').insertAdjacentHTML('afterend', `<span id="library-count" aria-live="polite"></span>
     ${button('library-shoot','Save a shoot with linked originals','save','Save shoot','outline',16)}
+    ${button('library-folder','Open folder','folder','<span>Open folder</span>','outline',16)}
     ${button('library-import','Import photos','plus','Import','outline',16)}`)
   const grid = $('library-grid')
   const search = $('library-search')
@@ -144,6 +146,7 @@ export function openLibraryGrid(ctx,unsaved=false) {
     selectAll.indeterminate = shown > 0 && shown < total
     const hidden = selected.size - shown
     $('library-shoot').hidden=selected.size<2
+    $('library-folder').hidden=selected.size>=2
     $('library-import').hidden=selected.size>=2
     clear.hidden = batch.disabled = !selected.size
     apply.disabled = selected.size === Number(selected.has(ctx.photo))
@@ -195,6 +198,7 @@ export function openLibraryGrid(ctx,unsaved=false) {
     $('import').click()
   }
   $('library-import').onclick = importPhotos
+  $('library-folder').onclick = event => { if (event.isTrusted) openFolder(ctx) }
   $('library-source').onclick = e => {
     if (!e.target.dataset.source) return
     source = e.target.dataset.source

@@ -1,0 +1,8 @@
+#browser-storage summary{cursor:pointer;font-weight:600}
+#storage-state{float:right;font-weight:500;color:var(--muted)}
+#storage-state[data-state=persistent]{color:var(--accent)}
+#storage-state:is([data-state=failed],[data-state=disconnected]){color:#ffcc85}
+#storage-space{display:block;font-weight:500;margin-top:5px}
+#browser-storage p{margin-top:9px}
+#storage-persist{border-radius:20px;margin-top:10px;padding:0 14px}
+#dialog #project-storage{margin-top:12px}

@@ -1,25 +1,15 @@
 import { $, escape, modal, notify } from './shell.js'
 import { button } from './icons.js'
 import { download } from './dialogs.js'
+import { storagePanel, setupBrowserStorage } from './storage.js'
 import { styleFrom } from '../lib/settings.js'
 import { packProject, readProject, restoreProject } from '../lib/project.js'
 import { historyLabel } from '../lib/history.js'
 import { profileNeedsFile, profileIds } from '../lib/local-profiles.js'
 
-async function storage(library,photo) {
-  const el=$('project-storage')
-  const status=library.status(photo)
-  if (status) {
-    el.textContent=status==='conflict'?'Another tab changed or removed this photo. Save a separate project before reloading.':
-      (status==='temporary'?'This photo is':'These edits are')+' only in this tab. Save a project before closing.'
-    el.classList.add('storage-alert')
-    return
-  }
-  try {
-    const {usage,quota}=await navigator.storage.estimate()
-    const format=n=>n>=2**30?(n/2**30).toFixed(1)+' GiB':Math.ceil(n/2**20)+' MiB'
-    if (Number.isFinite(usage) && quota) el.textContent='Browser storage · '+format(usage)+' of '+format(quota)+' used'
-  } catch { /* Some private browsing modes withhold quota estimates. */ }
+function storageWarning(status) {
+  if (status==='conflict') return 'Another tab changed or removed this photo. Save a separate project before reloading.'
+  return (status==='temporary'?'This photo is':'These edits are')+' only in this tab. Save a project before closing.'
 }
 
 // Keep preset snapshots from this photo's own history. Never include unrelated
@@ -49,11 +39,15 @@ function addLooks(looks) {
 
 export function openProject(ctx, file) {
   const {photo,library}=ctx
+  const status=library.status(photo)
   const steps=photo.data.history.length
   modal('Projects',`
     <div class="project-preview"><img src="${escape(photo.thumb)}" alt="">
       <div><strong>${escape(photo.name)}</strong><p class="hint">${photo.width} × ${photo.height} px · ${steps} history step${steps===1?'':'s'}</p></div>
     </div>
+    ${status?`<p id="project-storage" class="hint storage-alert">${storageWarning(status)}</p>`:''}
+    ${status&&status!=='conflict'&&library.canRetry?
+      '<button id="storage-retry" class="outline">Retry saving to library</button>':''}
     <div class="project-actions">
       ${button('project-save','Save portable project','save','Save project','primary')}
       ${button('project-sidecar','Save edits without the original','save','Save sidecar','outline')}
@@ -73,17 +67,15 @@ export function openProject(ctx, file) {
         <button id="recovery-open" class="outline" hidden>Recover copy</button>
       </div>
     </details>
-    <p id="project-storage" class="hint">Library stored in this browser</p>
-    ${library.status(photo)&&library.status(photo)!=='conflict'&&library.canRetry?
-      '<button id="storage-retry" class="outline">Retry saving to library</button>':''}
+    ${storagePanel}
     <p class="error" id="project-error" role="alert"></p>`,'project-dialog')
-  storage(library,photo)
+  const refreshSpace=setupBrowserStorage(library.canRetry)
   const error=$('project-error'), input=$('project-input')
   const lock=async (task,control,message)=>{
     const previous=control.innerHTML
     error.textContent=''
     control.textContent=message
-    const controls=document.querySelectorAll('.project-dialog button:not(#close)')
+    const controls=document.querySelectorAll('.project-dialog button:not(#close,#storage-persist)')
     controls.forEach(b=>b.disabled=true)
     try {return await task()}
     catch (e) {error.textContent=e.message}
@@ -124,11 +116,11 @@ export function openProject(ctx, file) {
   $('project-open').onclick=()=>input.click()
   $('project-library').onclick=()=>$('library').click()
   input.onchange=()=>{if (input.files[0]) read(input.files[0]); input.value=''}
-  setupRecovery(ctx,lock)
+  setupRecovery(ctx,lock,refreshSpace)
   if (file) read(file)
 }
 
-function setupRecovery(ctx,lock) {
+function setupRecovery(ctx,lock,refreshSpace) {
   const {photo,library}=ctx
   const details=$('recovery-point'),date=$('recovery-date'),actions=$('recovery-actions')
   const save=$('recovery-save'),open=$('recovery-open')
@@ -136,7 +128,7 @@ function setupRecovery(ctx,lock) {
   function display(value) {
     checkpoint=value
     date.textContent=(value?'Saved '+new Date(value.date).toLocaleString('en')+'. ':'')+
-      'This copy stays in this browser until you replace it or remove the photo.'
+      'This copy shares the browser library. Removing the photo or clearing site data also removes the copy.'
     save.textContent=value?'Replace point':'Create point'
     open.hidden=!value
     actions.hidden=false
@@ -150,7 +142,7 @@ function setupRecovery(ctx,lock) {
     const sidecar=await packProject(photo,await library.original(photo.id),true)
     if (!save.isConnected || !$('dialog').open) return
     const saved=await library.recovery(photo.id,sidecar)
-    storage(library,photo)
+    if (save.isConnected) refreshSpace()
     return saved
   },save,'Saving…').then(saved=>{if (saved && save.isConnected) display(saved)})
   open.onclick=()=>lock(async()=>{

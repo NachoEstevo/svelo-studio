@@ -1,0 +1,38 @@
+#library-folder{border-radius:20px;min-height:34px;padding:0 14px 0 11px}
+#folder-dialog{width:min(500px,95vw);max-height:92dvh;overscroll-behavior:contain;scrollbar-width:thin}
+#folder-dialog>.row:first-child{margin-bottom:10px}
+#folder-close{margin-right:-7px}
+#folder-help,#folder-size,#folder-list small,#folder-pages{font-size:12px;color:var(--muted)}
+#folder-source,#folder-source strong,#folder-dialog label{display:flex;align-items:center;gap:9px;min-width:0}
+#folder-source{padding:6px 0;margin:10px 0;border-block:1px solid var(--edge);gap:3px}
+#folder-source strong{flex:1}
+#folder-source strong .i,#folder-rescan{color:var(--accent)}
+#folder-source button,#folder-pages button{font-size:12px}
+#folder-pickers button{flex:1;min-height:35px;border-radius:19px}
+#folder-status:not(:empty),#folder-error:not(:empty){margin:12px 0 0;font-size:12px}
+#folder-status{color:var(--accent)}
+#folder-review{margin-top:14px}
+#folder-dialog label{cursor:pointer;padding:4px 6px}
+#folder-review>.row{font-size:12.5px;padding-right:6px;margin:0}
+#folder-review input{flex:none;border-color:#81838a}
+#folder-list{
+  margin-top:6px;padding:4px 0;max-height:clamp(90px,calc(88dvh - 360px),320px);
+  overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;border-block:1px solid var(--edge)
+}
+#folder-list label{gap:12px;min-height:38px;border-radius:6px}
+#folder-list label:hover{background:#ffffff08}
+#folder-list label span{min-width:0;flex:1}
+#folder-list strong{font-weight:550;color:var(--text)}
+#folder-list strong,#folder-list small,#folder-name{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#folder-list label>small{flex:none}
+#folder-dialog .project-actions{margin-bottom:0}
+@media(max-width:550px){
+  #library-folder{padding:0;width:34px;min-height:32px;flex:none}
+  #library-folder span{display:none}
+  #folder-dialog{padding:17px 15px}
+  #folder-dialog .project-actions button{font-size:12px;padding:0 7px}
+  #folder-help{margin-bottom:8px}
+}
+@media(max-width:420px){
+  .library-dialog #library-count{font-size:0}
+}

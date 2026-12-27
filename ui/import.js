@@ -1,7 +1,9 @@
 import {isRaw} from '../lib/raw.js'
+import {isPhotoFile} from '../lib/photo-file.js'
 import {$,notify} from './shell.js'
 
 let importing=false
+export const importInProgress=()=>importing
 export async function addPhotos(files,ctx) {
   if(!files.length||importing) return
   if(files.length===1&&/\.(?:(?:svelo|luma)(?:-sidecar)?|svelo-shoot)$/i.test(files[0].name)) {
@@ -15,7 +17,7 @@ export async function addPhotos(files,ctx) {
   for(const file of files) {
     index++
     try {
-      if(!isRaw(file)&&!/^(image\/(jpeg|png|tiff|avif|webp|heic|heif))$/i.test(file.type)&&!/[.](jpe?g|png|tiff?|webp|avif|heic|heif)$/i.test(file.name)) throw Error()
+      if(!isPhotoFile(file)) throw Error()
       if(files.length>1||isRaw(file)||/\.(png|tiff?)$/i.test(file.name)){
         status.hidden=false
         stop.hidden=index===files.length
