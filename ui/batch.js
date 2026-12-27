@@ -2,7 +2,7 @@ import { $, escape } from './shell.js'
 import { button } from './icons.js'
 import { download } from './dialogs.js'
 import { batchJobs, exportNames, runBatch } from '../lib/project-batch.js'
-import { zipPhotos } from '../lib/project-zip.js'
+import { createBatchArchive } from '../lib/batch-archive.js'
 
 function fields(photos,highPrecision) {
   const webp=document.createElement('canvas').toDataURL('image/webp').startsWith('data:image/webp')
@@ -72,6 +72,7 @@ function queue(ctx,dialog,jobs,options) {
     ${button('batch-close','Close batch export','x')}</div>
     <div id="batch-summary" role="status"></div>
     <progress id="batch-progress" max="${jobs.length}" value="0"></progress>
+    <p id="batch-mode" class="hint"></p>
     <ol class="batch-list batch-results">${jobs.map(job=>`
       <li><img alt="" loading="lazy" src="${escape(job.photo.thumb)}">
         <div><span title="${escape(job.name)}">${escape(job.name)}</span><small>Waiting</small></div>
@@ -83,38 +84,82 @@ function queue(ctx,dialog,jobs,options) {
       <button class="primary" id="batch-zip" disabled>Download ZIP</button>
     </div>`
   const close=$('batch-close'), cancel=$('batch-cancel'), retry=$('batch-retry'), zip=$('batch-zip')
+  const progress=$('batch-progress'), summary=$('batch-summary'), mode=$('batch-mode'), error=$('batch-error')
   const rows=new Map()
+  let controller,archive=createBatchArchive(),part=1,used=false,limit=''
+  let total=0,ready=0
   dialog.querySelectorAll('li').forEach((row,i)=>{
     const job=jobs[i]
-    rows.set(job,row)
-    row.querySelector('button').onclick=()=>download(job.blob,job.name)
+    rows.set(job,{row,progress:0,ready:0})
+    row.querySelector('button').onclick=()=>{
+      download(job.blob,job.name)
+      used=true
+    }
   })
-  const progress=$('batch-progress'), summary=$('batch-summary')
-  let controller
+
   function update(job) {
-    const row=rows.get(job)
-    row.querySelector('button').disabled=!job.blob
-    row.querySelector('small').textContent=job.status+(job.error?' · '+job.error:
-      job.blob?' · '+(job.blob.size/1048576).toFixed(2)+' MiB':' · '+Math.floor(job.progress*100)+'%')
-    progress.value=jobs.reduce((sum,item)=>sum+item.progress,0)
-    summary.textContent=jobs.filter(j=>j.blob).length+' of '+jobs.length+' ready'
+    const state=rows.get(job)
+    const done=Number(!!(job.saved||job.blob))
+    ready+=done-state.ready
+    total+=job.progress-state.progress
+    state.ready=done
+    state.progress=job.progress
+    state.row.querySelector('button').disabled=!job.blob
+    state.row.querySelector('button').hidden=!!job.saved
+    const size=job.blob?.size
+    const detail=job.error||(!done?Math.floor(job.progress*100)+'%':size?(size/1048576).toFixed(2)+' MiB':'')
+    state.row.querySelector('small').textContent=job.status+(detail?' · '+detail:'')
+    progress.value=total
+    summary.textContent=ready+' of '+jobs.length+' ready'
+    mode.textContent=archive.streaming?'Writing ZIP to local browser storage.':
+      'Local streaming unavailable. Each ZIP can hold up to '+Math.round(archive.limit/1048576)+' MiB.'
+  }
+
+  function release(file) {
+    // Object URLs for a download stay valid for one minute. Give the browser
+    // that interval to finish reading its backing file before removing it.
+    if (used&&file.streaming) setTimeout(()=>file.remove(),65000)
+    else file.remove()
   }
   async function start() {
     controller=new AbortController()
     close.disabled=zip.disabled=retry.hidden=true
     cancel.disabled=cancel.hidden=false
     cancel.textContent='Cancel'
-    await runBatch(ctx,jobs,options,controller.signal,update)
-    const ready=jobs.filter(j=>j.blob).length
-    summary.textContent=ready+' of '+jobs.length+' ready'+(controller.signal.aborted?' · Stopped':ready<jobs.length?' · Some files failed':'')
+    error.textContent=''
+    if (limit) {
+      for (const job of jobs) if (job.blob) {
+        job.saved=true
+        job.status='In ZIP '+part
+        delete job.blob
+        update(job)
+      }
+      await archive.remove()
+      archive=createBatchArchive()
+      part++
+      used=false
+      limit=''
+    }
+    try {
+      const result=await runBatch(ctx,jobs,options,controller.signal,update,archive)
+      limit=result.limit
+      if (limit) error.textContent=limit+' Download this ZIP. When it finishes, choose Next ZIP to continue.'
+    } catch (cause) {error.textContent=cause.message}
+    if (!dialog.open) return release(archive)
+    const stopped=controller.signal.aborted
+    summary.textContent=ready+' of '+jobs.length+' ready'+(stopped?' · Stopped':limit?' · ZIP '+part:
+      ready<jobs.length?' · Some files failed':'')
+    if (archive.streaming) mode.textContent=archive.count?'ZIP stored locally until you close this dialog.':''
     close.disabled=false
-    zip.disabled=!ready
+    zip.disabled=!archive.count
     cancel.hidden=true
     retry.hidden=ready===jobs.length
-    retry.textContent=controller.signal.aborted?'Resume':'Retry failed'
+    retry.disabled=!!limit
+    retry.textContent=limit?'Next ZIP':stopped?'Resume':'Retry failed'
     controller=null
   }
   close.onclick=()=>dialog.close()
+  dialog.addEventListener('close',()=>controller?controller.abort():release(archive),{once:true})
   dialog.oncancel=e=>{
     if (controller) {e.preventDefault();cancel.click()}
   }
@@ -126,9 +171,11 @@ function queue(ctx,dialog,jobs,options) {
   retry.onclick=start
   zip.onclick=()=>{
     try {
-      const done=jobs.filter(j=>j.blob)
-      download(zipPhotos(done),'Svelo-'+done.length+'.zip')
-    } catch (error) { $('batch-error').textContent=error.message }
+      const suffix=limit||part>1?'-part-'+part:''
+      download(archive.download(),'Svelo-'+archive.count+suffix+'.zip')
+      used=true
+      if (limit) retry.disabled=false
+    } catch (cause) {error.textContent=cause.message}
   }
   start()
 }

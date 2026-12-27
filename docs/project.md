@@ -48,7 +48,7 @@ Press **B** and select photos using the checkboxes. **Select all** toggles the c
 - **Cancel** stops scheduling work. A running decode or browser encoder can take time to return. **Resume** continues unfinished files. **Retry failed** leaves successful outputs intact.
 - Choose **Download ZIP** for all ready images or **Save** on a row for one file. A partial ZIP includes the completed files only. Keep this dialog open until you download the results. Closing it releases the temporary output list.
 
-Encoded images remain as browser-managed blobs until the export dialog closes. Use smaller groups if storage or memory is limited. The ZIP stores already-compressed images directly and is limited to under 4 GiB and 65,534 entries. Individual downloads remain available when a selection exceeds those limits.
+Svelo [streams large ZIPs](batch-zip.md) in 1 MiB blocks into temporary browser storage when available. ZIP64 supports archives over 4 GiB. Each image must be smaller than 4 GiB. A browser with limited storage can deliver the selection in separate complete ZIPs. Download each part before choosing **Next ZIP**.
 
 ## Verification
 

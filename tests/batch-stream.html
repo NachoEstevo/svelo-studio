@@ -1,0 +1,84 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Svelo · Local batch ZIP checks</title>
+<link rel="icon" href="../assets/svelo.svg">
+<style>body{font:14px/1.6 system-ui;max-width:850px;margin:32px auto;background:#151619;color:#eee}pre{white-space:pre-wrap}</style>
+<h1>Local batch ZIP checks</h1>
+<pre></pre>
+<script type="module">
+import {batchJobs,runBatch} from '../lib/project-batch.js'
+import {createBatchArchive} from '../lib/batch-archive.js'
+import {checksum} from '../lib/project-zip.js'
+
+const log=line=>document.querySelector('pre').textContent+=line+'\n'
+function check(label,ok) {
+  if (!ok) throw Error(label)
+  log('✓ '+label)
+}
+
+async function verify(archive,jobs) {
+  const done=jobs.filter(job=>job.blob)
+  const zip=archive.download()
+  const end=new DataView(await zip.slice(-22).arrayBuffer())
+  check(done.length+' complete '+(done.length===1?'photo':'photos')+' in a readable ZIP',end.getUint32(0,true)===0x06054b50&&
+    end.getUint16(10,true)===done.length&&archive.count===done.length)
+  const dir=new DataView(await zip.slice(end.getUint32(16,true),-22).arrayBuffer())
+  let position=0
+  for (let i=0;i<done.length;i++) {
+    const offset=dir.getUint32(position+42,true), crc=dir.getUint32(position+16,true)
+    const length=dir.getUint16(position+28,true), size=dir.getUint32(position+20,true)
+    const name=new TextDecoder().decode(new Uint8Array(dir.buffer,position+46,length))
+    const row=done.find(job=>job.name===name)
+    const head=new DataView(await zip.slice(offset,offset+30).arrayBuffer())
+    const data=zip.slice(offset+30+length,offset+30+length+size)
+    check('Header, CRC, file slice and payload agree for '+name,
+      row?.blob.size===size&&head.getUint32(0,true)===0x04034b50&&head.getUint32(14,true)===crc&&
+      crc===row.crc&&await checksum(data)===crc&&await checksum(row.blob)===crc)
+    position+=46+length
+  }
+}
+
+const MiB=1048576
+const payload=Uint8Array.from({length:MiB},(_,i)=>(i*23+197)&255)
+const photo={id:'batch-fixture',name:'Día 旅.png',width:3200,height:2100}
+const jobs=batchJobs(Array(4).fill(photo),'{n}-{name}','png')
+let calls=0
+const ctx={photo,fullSource:()=>({}),exportImage:async()=>{
+  calls++
+  if (calls===4) throw Error('Injected read failure')
+  return new Blob([Uint8Array.of(calls),...Array(calls===2?16:2).fill(payload)])
+}}
+const archive=createBatchArchive()
+const fallback=createBatchArchive(null,3*MiB)
+try {
+  const stop=new AbortController()
+  let interrupted=false
+  await runBatch(ctx,jobs,{},stop.signal,job=>{
+    if (job===jobs[1]&&job.status==='Packing'&&(!archive.streaming||job.progress>.9&&!interrupted)) {
+      interrupted=true
+      stop.abort()
+    }
+  },archive)
+  log(archive.streaming?'Local file streaming enabled':'Bounded fallback enabled')
+  check('Cancellation retains the first photo only',interrupted&&jobs[1].status==='Stopped'&&calls===2)
+  await verify(archive,jobs)
+  const run=()=>runBatch(ctx,jobs,{},new AbortController().signal,()=>{},archive)
+  await run()
+  check('One failed read leaves other entries intact',calls===5&&jobs[2].status==='Failed')
+  await verify(archive,jobs)
+  await run()
+  check('Retry touches only the failed photo',calls===6&&jobs.every(job=>job.status==='Ready'))
+  await verify(archive,jobs)
+  const small=batchJobs([photo,photo],'{n}-limit','png')
+  const {limit}=await runBatch(ctx,small,{},new AbortController().signal,()=>{},fallback)
+  check('Fallback stops before exceeding the cap',!fallback.streaming&&limit&&small[1].status==='Waiting'&&
+    fallback.download().size<=fallback.limit)
+  await verify(fallback,small)
+  document.body.dataset.result='pass'
+} catch (error) {
+  log('ERROR '+error.message)
+  document.body.dataset.result='fail'
+  console.error(error)
+} finally {
+  await Promise.all([archive.remove(),fallback.remove()])
+}
+</script></html>
