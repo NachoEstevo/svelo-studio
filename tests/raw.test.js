@@ -41,3 +41,36 @@ test('LibRaw respects sensor orientation and rejects an invalid file', async () 
   assert.deepEqual([rotated.width,rotated.height],[128,1024])
   await assert.rejects(() => developRaw(new ArrayBuffer(512)))
 })
+
+function decodedRGB(data, x){
+  const i = (100*1024 + x)*4
+  return Array.from(data.subarray(i,i+3),v=>{
+    const c=v/65535
+    return c<=.04045?c/12.92:((c+.055)/1.055)**2.4
+  })
+}
+
+test('Display P3 output agrees with independent D65 primary conversion for in-gamut patches', async()=>{
+  const {rgba} = await developRaw(dngFixture(),'display-p3')
+  // Linear sRGB → XYZ → Display P3 with the chromaticities from CSS Color 4.
+  const matrix = [[.82246197,.17753803,0],[.0331942,.9668058,0],[.01708263,.07239744,.91051993]]
+  for(const [index,x] of [100,500,900].entries()){
+    const actual = decodedRGB(rgba,x)
+    for(const [i,row] of matrix.entries()){
+      const expected = .1 + .7*row[index]
+      assert.ok(Math.abs(actual[i]-expected)<.00015)
+    }
+  }
+})
+
+test('Redeveloping the wide camera mosaic preserves colors lost in the sRGB rendition',async()=>{
+  const camera=dngFixture(1,true)
+  const narrow=await developRaw(camera)
+  const wide=await developRaw(camera,'display-p3')
+  assert.equal(decodedRGB(narrow.rgba,500)[0],0)
+  const rgb=decodedRGB(wide.rgba,500)
+  assert.ok(rgb.every((n,i)=>Math.abs(n-[.1,.8,.1][i])<.0001))
+  const redInLinearSRGB=1.22494*rgb[0]-.22494*rgb[1]
+  assert.ok(redInLinearSRGB < -.05)
+  await assert.rejects(developRaw(camera,'unknown'),/color space/)
+})

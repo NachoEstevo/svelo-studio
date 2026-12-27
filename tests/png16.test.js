@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
 import {inflateSync,crc32} from 'node:zlib'
 import {createPng16} from '../lib/png16.js'
 import {tagOutput} from '../render/metadata.js'
@@ -54,4 +55,51 @@ test('16-bit PNG rounds float output once and refuses incomplete frames',async()
   await assert.rejects(png.write({x:1,y:0,w:1,h:1},new Uint16Array(4)),/order/)
   await png.write({x:0,y:0,w:1,h:1},Float32Array.of(-1,.5,1.05,.25))
   assert.deepEqual(await decode(await png.finish()),[0,32768,65535,16384])
+})
+
+
+async function headers(blob) {
+  const bytes=Buffer.from(await blob.arrayBuffer()), tags=new Map()
+  for (let i=8;i<bytes.length;) {
+    const length=bytes.readUInt32BE(i)
+    const name=bytes.toString('ascii',i+4,i+8)
+    if(name==='IDAT') break
+    assert.equal(tags.has(name),false)
+    tags.set(name,bytes.subarray(i+8,i+8+length))
+    i+=length+12
+  }
+  return tags
+}
+
+test('Display P3 PNG preserves the exact ICC profile and encoded samples through density changes',async()=>{
+  const png=createPng16(2,1,'display-p3')
+  const pixels=Uint16Array.of(61037,803,37,65535,201,41230,56000,32001)
+  await png.write({x:0,y:0,w:2,h:1},pixels)
+  const blob=await png.finish()
+  const initial=await headers(blob)
+  assert.deepEqual([...initial.keys()],['IHDR','iCCP'])
+  const iccp=initial.get('iCCP')
+  const end=iccp.indexOf(0)
+  assert.equal(iccp.toString('ascii',0,end),'Display P3')
+  assert.equal(iccp[end+1],0)
+  const profile=inflateSync(iccp.subarray(end+2))
+  assert.equal(profile.length,480)
+  assert.equal(createHash('sha256').update(profile).digest('hex'),
+    'cb51de38e482ee974c0c76b9689e16aad04bad16e226fed2f30c842d15ff3a3d')
+  assert.equal(await tagOutput(blob,0),blob)
+  const tagged=await tagOutput(await tagOutput(blob,300),360)
+  const final=await headers(tagged)
+  assert.deepEqual([...final.keys()],['IHDR','pHYs','iCCP'])
+  assert.equal(final.get('pHYs').readUInt32BE(0),14173)
+  assert.equal(final.get('pHYs').readUInt32BE(4),14173)
+  assert.equal(final.get('pHYs')[8],1)
+  assert.deepEqual(final.get('iCCP'),iccp)
+  assert.deepEqual(await decode(tagged),[...pixels])
+})
+
+test('Default PNG uses sRGB and gamma with no simultaneous ICC profile',async()=>{
+  const png=createPng16(1,1)
+  await png.write({x:0,y:0,w:1,h:1},Uint16Array.of(1,2,3,4))
+  assert.deepEqual([...(await headers(await png.finish())).keys()],['IHDR','sRGB','gAMA'])
+  assert.throws(()=>createPng16(1,1,'DCI-P3'),/color space/)
 })

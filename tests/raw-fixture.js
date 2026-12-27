@@ -1,6 +1,11 @@
 // Synthetic uncompressed RGGB mosaic with no thumbnail. The top contains a
 // linear wedge, the bottom three chromatic patches. All data is generated here.
-export function dngFixture(orientation = 1) {
+export function dngFixture(orientation = 1, wide = false) {
+  // XYZ D65 to the hypothetical camera primaries. The wide fixture puts its
+  // green patch beyond sRGB and within Display P3.
+  const matrix = wide
+    ? [2.493497,-0.931384,-0.402711,-0.829489,1.762664,0.023625,0.035846,-0.076172,0.956885]
+    : [3.24045,-1.53714,-0.49853,-0.96927,1.87601,0.04156,0.05564,-0.20403,1.05723]
   const width = 1024, height = 128, origin = 1024
   const black = 512, white = 15871
   const buffer = new ArrayBuffer(origin + 2 * width * height)
@@ -14,7 +19,7 @@ export function dngFixture(orientation = 1) {
     [33421,3,[2,2]], [33422,1,[0,1,1,2]],
     [50706,1,[1,4,0,0]], [50707,1,[1,1,0,0]], [50708,2,'Luma Generated RGGB'],
     [50710,1,[0,1,2]], [50711,3,[1]], [50713,3,[1,1]], [50714,3,[black]], [50717,4,[white]],
-    [50721,10,[3.24045,-1.53714,-0.49853,-0.96927,1.87601,0.04156,0.05564,-0.20403,1.05723]],
+    [50721,10,matrix],
     [50728,5,[1,1,1]], [50778,3,[21]], [50829,4,[0,0,height,width]],
   ]
   word(0, 0x4949)

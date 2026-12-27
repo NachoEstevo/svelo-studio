@@ -27,7 +27,10 @@ export async function exportImage(gl, pipeline, source, settings, options = {}) 
 
   const deep=options.bitDepth===16&&type==='image/png'
   if(deep&&!gl.getExtension('EXT_color_buffer_float'))throw Error('16-bit rendering is unavailable on this GPU.')
-  const png=deep?createPng16(view.width,view.height):null
+  const wide=options.colorSpace==='display-p3'
+  if(wide&&!deep)throw Error('Display P3 requires a 16-bit PNG export.')
+  if(source.raw16&&wide!==(source.colorSpace==='display-p3'))throw Error('RAW color space does not match the output.')
+  const png=deep?createPng16(view.width,view.height,options.colorSpace):null
   const output = document.createElement('canvas')
   output.width = deep?1:view.width
   output.height = deep?1:view.height
@@ -37,7 +40,11 @@ export async function exportImage(gl, pipeline, source, settings, options = {}) 
   // The input can exceed MAX_TEXTURE_SIZE. Upload overlapping tiles and render
   // into a separate target to leave the live preview and its histogram untouched.
   const scratch = document.createElement('canvas')
-  const ctx = scratch.getContext('2d')
+  const ctx = scratch.getContext('2d',wide?{colorSpace:'display-p3',willReadFrequently:true}:{})
+  if(wide&&!source.raw16&&ctx.getContextAttributes?.().colorSpace!=='display-p3') {
+    png.abort()
+    throw Error('Display P3 is unavailable in this browser.')
+  }
   const texture = createTexture(gl)
   const target = createTarget(gl,deep)
   const halo = settings.clarity ? Math.ceil(Math.min(w, h) * 0.009) + 8 : 5
@@ -59,10 +66,16 @@ export async function exportImage(gl, pipeline, source, settings, options = {}) 
           scratch.height = rect.h
           ctx.imageSmoothingQuality = 'high'
           ctx.drawImage(source, -rect.x, -rect.y, w, h)
-          upload(gl, texture, scratch)
+          if(wide) {
+            // Read P3 bytes explicitly. Browser WebGL uploads from a canvas may convert to sRGB.
+            const sourcePixels=ctx.getImageData(0,0,rect.w,rect.h,{colorSpace:'display-p3'})
+            if(sourcePixels.colorSpace!=='display-p3')throw Error('Display P3 readback unavailable.')
+            gl.bindTexture(gl.TEXTURE_2D,texture)
+            gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,rect.w,rect.h,0,gl.RGBA,gl.UNSIGNED_BYTE,sourcePixels.data)
+          } else upload(gl, texture, scratch)
         }
         target.bind(tile.w, tile.h)
-        pipeline.draw(texture, settings, view, { ...rect, width: w, height: h }, tile, { readback: true })
+        pipeline.draw(texture, settings, view, { ...rect, width: w, height: h }, tile, { readback: true,wide })
         const bytes = target.read()
         if(deep)await png.write(tile,bytes)
         else data.putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer), tile.w, tile.h), x, y)

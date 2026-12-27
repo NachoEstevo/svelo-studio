@@ -1,0 +1,2 @@
+# Keep the upstream browser runtime byte-identical to the npm artifact.
+tflite_web_api_cc_simd.js linguist-vendored -whitespace

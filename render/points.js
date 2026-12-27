@@ -3,6 +3,7 @@ import {maxPoints,oklch} from '../lib/points.js'
 export function bindPoints(gl,u,settings,options) {
   const points=settings.points||[]
   const count=Math.min(maxPoints,points.length)
+  gl.uniform1i(u.wide,!!options.wide)
   gl.uniform1i(u.pointCount,count)
   gl.uniform1i(u.rangeView,options.rangeView??-1)
   gl.uniform1i(u.baseOnly,!!options.baseOnly)
@@ -25,7 +26,7 @@ export function bindPoints(gl,u,settings,options) {
 
 export const pointShader=`
 uniform int pointCount, rangeView;
-uniform bool baseOnly;
+uniform bool baseOnly,wide;
 uniform vec3 mono;
 uniform vec4 pointRef[6], pointRange[6], pointShift[6];
 uniform vec3 pointMatch[6];
@@ -37,10 +38,17 @@ vec3 encodeRGB(vec3 c) {
     return mix(1.055*pow(max(c,0.0),vec3(1./2.4))-.055,c*12.92,lessThanEqual(c,vec3(.0031308)));
 }
 vec3 polarLab(vec3 c) {
-    vec3 cone=pow(linearize(c)*mat3(
+    vec3 rgb=linearize(c);
+    // P3 and sRGB share D65 and the transfer curve. Transform the linear
+    // primaries for OKLab only. Keep negative coordinates until gamut fitting.
+    if(wide) rgb=rgb*mat3(
+        1.22494018,-.22494018,0.,
+        -.04205695,1.04205695,0.,
+        -.01963755,-.07863605,1.09827360);
+    vec3 cone=pow(max(vec3(0.),rgb*mat3(
         .4122214708,.5363325363,.0514459929,
         .2119034982,.6806995451,.1073969566,
-        .0883024619,.2817188376,.6299787005),vec3(1./3.));
+        .0883024619,.2817188376,.6299787005)),vec3(1./3.));
     vec3 lab=cone*mat3(
         .2104542553,.793617785,-.0040720468,
         1.9779984951,-2.428592205,.4505937099,
@@ -53,10 +61,15 @@ vec3 linearLab(float l,vec2 ab) {
         1.,.3963377774,.2158037573,
         1.,-.1055613458,-.0638541728,
         1.,-.0894841775,-1.2914855480);
-    return (c*c*c)*mat3(
+    vec3 rgb=(c*c*c)*mat3(
         4.0767416621,-3.3077115913,.2309699292,
         -1.2684380046,2.6097574011,-.3413193965,
         -.0041960863,-.7034186147,1.707614701);
+    if(!wide)return rgb;
+    return rgb*mat3(
+        .82246197,.17753803,0.,
+        .03319420,.96680580,0.,
+        .01708263,.07239744,.91051993);
 }
 bool insideRGB(vec3 c) {
     return min(min(c.r,c.g),c.b)>=-.00001 && max(max(c.r,c.g),c.b)<=1.00001;
