@@ -12,7 +12,8 @@ form{display:flex;align-items:center;flex-wrap:wrap;gap:8px}canvas{width:100%}pr
 <h1>Measure RAW performance</h1>
 <p>Choose one local camera file and run each mode on the same machine. The test renders 60 frames per edit after 10 warm-ups. Measurements include the histogram readback. The photo stays out of the library.</p>
 <form><input type="file" aria-label="Camera file" required>
-<select aria-label="Process"><option value="scene">Scene linear</option><option value="srgb">Legacy RAW</option></select>
+<select aria-label="Process"><option value="scene">Scene linear · full</option>
+<option value="preview">Scene linear · interactive</option><option value="srgb">Legacy RAW</option></select>
 <button>Measure</button></form>
 <pre role="status"></pre>
 <canvas></canvas>
@@ -39,14 +40,16 @@ function preview(image){
 
 async function measure(renderer,file,process) {
   const start=now()
-  const image=await decodeRaw(file,process)
+  const interactive=process==='preview'
+  const image=await decodeRaw(file,interactive?'scene':process,{preview:interactive})
   const decode=now()-start
   const small=preview(image)
   renderer.setSource(small,image===small?null:image)
   renderer.draw()
   renderer.histogram()
   const first=now()-start
-  log(image.naturalWidth+' × '+image.naturalHeight+' → '+small.width+' × '+small.height+' · '+process)
+  const mode=image.rawPreview?'X-Trans preview':process==='srgb'?'Legacy RAW':'Scene linear · full'
+  log(image.naturalWidth+' × '+image.naturalHeight+' → '+small.width+' × '+small.height+' · '+mode)
   log('Decode '+decode.toFixed(1)+' ms · first render including decode '+first.toFixed(1)+' ms')
   const effects={contrast:14,highlights:-40,shadows:30,saturation:15,texture:20,clarity:10,sharpen:20,temperature:3}
   const zoom={viewport:{x:.4,y:.4,w:1280/image.naturalWidth,h:800/image.naturalHeight}}
