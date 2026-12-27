@@ -12,7 +12,7 @@ import {createRenderer} from './render/index.js'
 import {openLibrary,loadPhoto} from './lib/library.js'
 import {defaults,newEdits,record,styleFrom,applyStyle} from './lib/settings.js'
 import {connectPreview} from './lib/preview.js'
-import {$,activate,escape,mount,modes,tools,notify} from './ui/shell.js'
+import {$,activate,cancelDrag,escape,mount,modes,tools,notify} from './ui/shell.js'
 import {buildPanel,togglePatch} from './ui/panel.js'
 import {viewport} from './ui/view.js'
 import {dialogs,shortcuts as showShortcuts} from './ui/dialogs.js'
@@ -63,8 +63,10 @@ function commit(label) {
 }
 
 function jump(index) {
+  if(cancelDrag())return
   const data=ctx.photo.data
   if(!data.history[index]) return
+  ctx.pointAnchor=ctx.sampling=null
   const previousSky=ctx.s.sky
   data.cursor=index
   ctx.s={...defaults(),...copySettings(data.history[index].settings)}
@@ -77,6 +79,7 @@ function jump(index) {
 }
 
 function refresh(reset=false) {
+  cancelDrag()
   ctx.cancelSelection?.()
   buildPanel(ctx,reset)
   ctx.view.rebuild()
@@ -84,6 +87,7 @@ function refresh(reset=false) {
 }
 
 function switchMode(mode) {
+  cancelDrag()
   ctx.opticTool=ctx.subjectPick=null
   ctx.healIndex=0
   ctx.mode=mode
@@ -120,6 +124,7 @@ async function select(photo) {
     else hideSamples=false
   }
   if(!photo||photo===ctx.photo&&$('busy').hidden) return
+  cancelDrag()
   loading?.abort()
   loading=new AbortController()
   const {signal}=loading
@@ -229,6 +234,10 @@ function keyDown(e) {
   const mod=e.metaKey||e.ctrlKey
   if(e.target.matches('select,input[type=range]')&&key.startsWith('arrow')) return
   if(e.target.matches('select')&&/^[0-9]$/.test(key)) return
+  if((key==='escape'||mod&&['y','z'].includes(key))&&cancelDrag()){
+    e.preventDefault()
+    return
+  }
   const shortcuts=mod?{z:e.shiftKey?'redo':'undo',y:'redo',e:'export',o:'import',c:'copy',v:'paste'}:
     {...tools,b:'library',f:'full',c:'compare',g:'film','+':'plus','=':'plus','-':'minus','?':'keys'}
   if(Object.hasOwn(shortcuts,key)){

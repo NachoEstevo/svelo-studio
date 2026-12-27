@@ -48,6 +48,7 @@ export function toneCurve(parent,ctx) {
   const nearest=(points,[x,y])=>points.findIndex(([u,v])=>Math.hypot(x-u,(y-v)*.75)<.046)
   drag(canvas,e=>{
     const points=ctx.s.curves[channel]
+    const start=points.map(point=>point.slice())
     const [x,y]=position(e)
     let index=nearest(points,[x,y])
     if(index===-1) {
@@ -69,7 +70,11 @@ export function toneCurve(parent,ctx) {
         points[index]=[u,v]
         paint();ctx.draw()
       },
-      end(){ctx.commit('Tone curve · '+primaries[channel][0])}
+      end(cancelled){
+        if(!cancelled)return ctx.commit('Tone curve · '+primaries[channel][0])
+        points.splice(0,points.length,...start)
+        paint();ctx.draw()
+      }
     }
   })
   canvas.ondblclick=e=>{
@@ -127,8 +132,13 @@ export function grade(parent,ctx) {
       point();sync.forEach(f=>f());ctx.draw()
     }
     drag(wheel,e=>{
+      const start=values.slice()
       update(e)
-      return {move:update,end:()=>ctx.commit('Color grading · '+ranges[i])}
+      return {move:update,end(cancelled){
+        if(!cancelled)return ctx.commit('Color grading · '+ranges[i])
+        values.splice(0,values.length,...start)
+        point();sync.forEach(f=>f());ctx.draw()
+      }}
     })
     wheel.ondblclick=()=>{values.fill(0);point();sync.forEach(f=>f());ctx.commit('Reset grading · '+ranges[i])}
     point()

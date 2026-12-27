@@ -133,7 +133,7 @@ export function skyOverlay(area,ctx) {
     if(!ctx.s.masks[sky.mask].enabled){ctx.notify('Show the mask to move the sky.');return}
     const layout=skyPosition(sky,orientedRatio(ctx.photo,ctx.s))
     if(!layout)return
-    const {x,y}=sky
+    const {x,y}=sky,overlay=ctx.showMask
     const {width,height}=area.getBoundingClientRect()
     ctx.showMask=$('show-mask').checked=false
     ctx.draw()
@@ -143,7 +143,14 @@ export function skyOverlay(area,ctx) {
         document.querySelector('.sky-tools')?.sync?.()
         ctx.draw()
       },
-      end(){if(ctx.s.sky===sky)ctx.commit('Move sky')},
+      end(cancelled){
+        if(ctx.s.sky!==sky)return
+        if(!cancelled)return ctx.commit('Move sky')
+        Object.assign(sky,{x,y})
+        ctx.showMask=$('show-mask').checked=overlay
+        document.querySelector('.sky-tools')?.sync?.()
+        ctx.draw()
+      },
     }
   })
   return ()=>{}

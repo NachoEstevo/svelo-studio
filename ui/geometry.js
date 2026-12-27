@@ -191,7 +191,10 @@ function cropOverlay(area,ctx) {
         s.crop = dragCrop(start,handle,x,y,ratio,Math.min(.1,30/width),Math.min(.1,30/height))
         ctx.draw()
       },
-      end(){ctx.commit(handle==='move'?'Move crop':'Crop')},
+      end(cancelled){
+        if(cancelled){s.crop=start;ctx.draw()}
+        else ctx.commit(handle==='move'?'Move crop':'Crop')
+      },
     }
   })
   return ()=>{
@@ -256,7 +259,10 @@ function maskOverlay(area,ctx) {
         }
         ctx.draw()
       },
-      end(){ctx.commit(action==='move'?'Move mask':'Reshape mask')},
+      end(cancelled){
+        if(cancelled){Object.assign(m,start);ctx.draw()}
+        else ctx.commit(action==='move'?'Move mask':'Reshape mask')
+      },
     }
   })
   return ()=>{

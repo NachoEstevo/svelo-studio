@@ -1,6 +1,6 @@
 import {opticalDrag,showOptics} from './optics.js'
 import {addSample} from './points.js'
-import {$,clamp,drag} from './shell.js'
+import {$,clamp,drag,cancelDrag} from './shell.js'
 import {setupGeometryOverlay} from './geometry.js'
 import {sampleRGB} from './histogram.js'
 import {sampleColor} from './display.js'
@@ -85,6 +85,7 @@ export function viewport(ctx,renderer) {
   }
 
   function rebuild() {
+    cancelDrag()
     align=null
     overlay.className=''
     overlay.replaceChildren()
@@ -157,7 +158,8 @@ export function viewport(ctx,renderer) {
         if(!zoom) return
         panX=start[0]+dx;panY=start[1]+dy;layout()
       },
-      end(){
+      end(cancelled){
+        if(cancelled){panX=start[0];panY=start[1];layout();return}
         if(!moved) setZoom(zoom?0:100,e.clientX-rect.left-rect.width/2,e.clientY-rect.top-rect.height/2)
       }
     }

@@ -156,7 +156,8 @@ function guidedDrag(ctx,type,start,rect) {
   let current=start
   return {
     move(e) {current=across(e,rect);showOptics(ctx,[start,current])},
-    end() {
+    end(cancelled) {
+      if(cancelled)return showOptics(ctx)
       const value=guide(dimensions(ctx),type,start,current)
       if(value===null) {ctx.notify('Trace a longer line away from the image center.');showOptics(ctx);return}
       ctx.s.optics[type]=clamp(Math.round(value),-100,100)
@@ -200,6 +201,7 @@ export function opticalDrag(ctx,e,rect) {
     return
   }
   const hit=!(patch&&ctx.hidePatchPins)&&nearest(ctx,view,rect,start)
+  const previous=ctx.healIndex
   if(hit) ctx.healIndex=hit.index
   else {
     if(list.length===limit) {ctx.notify('Up to 16 repairs per photo.');return}
@@ -226,8 +228,16 @@ export function opticalDrag(ctx,e,rect) {
       showOptics(ctx)
       ctx.draw()
     },
-    end() {
+    end(cancelled) {
       if(list!==ctx.s.heals)return
+      if(cancelled){
+        if(hit)Object.assign(repair,before)
+        else list.pop()
+        ctx.healIndex=previous
+        showOptics(ctx)
+        ctx.draw()
+        return
+      }
       ctx.commit(patch?'Move patch':hit?'Move repair':'Add repair')
       ctx.refresh()
     },

@@ -109,6 +109,14 @@ export function rangePanel(parent,ctx,m) {
   }
   for(const [key,label,max] of [['low','Dark limit',100],['high','Bright limit',100],['hue','Hue center',360],['width','Hue width',180],['softness','Softness',100]]){
     sync[key]=slider(d,ctx,values,key,{name:label,range:[key==='width'?1:0,max],reset:base[key],label:'Mask · '+label,
+      rollback(){
+        const before={...values}
+        return ()=>{
+          Object.assign(values,before)
+          update()
+          Object.values(sync).forEach(fn=>fn())
+        }
+      },
       onInput(){
         if(key==='low'&&values.high<values.low){values.high=values.low;sync.high()}
         if(key==='high'&&values.high<values.low){values.low=values.high;sync.low()}
@@ -150,9 +158,6 @@ export function brushOverlay(area,ctx,m){
     position(e)
     const stroke={...brush,mode,points:[sample(e,area.getBoundingClientRect())]}
     const settings=ctx.s,overlay=ctx.showMask
-    let canceled=false
-    function cancel(){canceled=true}
-    area.addEventListener('pointercancel',cancel,{once:true})
     m.strokes.push(stroke)
     ctx.showMask=true
     const show=$('show-mask')
@@ -171,8 +176,7 @@ export function brushOverlay(area,ctx,m){
         }
         if(count!==stroke.points.length)ctx.draw()
       },
-      end(){
-        area.removeEventListener('pointercancel',cancel)
+      end(canceled){
         if(ctx.s!==settings||stroke!==m.strokes.at(-1))return
         if(canceled){
           m.strokes.pop()

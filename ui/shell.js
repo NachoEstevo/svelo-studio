@@ -117,18 +117,42 @@ export function modal(title, html, cls='') {
   if(!dialog.open) dialog.showModal()
 }
 
+// Retiring a panel can remove its controls before lostpointercapture.
+// Finish the gesture once, while its original settings are still active.
+let interrupt
+export function cancelDrag() {
+  if(!interrupt)return false
+  interrupt()
+  return true
+}
+
+export function trackDrag(cancel) {
+  cancelDrag()
+  interrupt=cancel
+  window.addEventListener('blur',cancel)
+  return ()=>{
+    window.removeEventListener('blur',cancel)
+    if(interrupt===cancel)interrupt=null
+  }
+}
+
 export function drag(node, start) {
   node.onpointerdown = e => {
-    if(e.button !== 0||!e.isPrimary) return
-    const handlers = start(e)
-    if(!handlers) return
+    if(e.button!==0||!e.isPrimary||interrupt)return
+    const handlers=start(e)
+    if(!handlers)return
     e.preventDefault()
-    node.setPointerCapture(e.pointerId)
-    node.onpointermove = ev => { if(ev.pointerId === e.pointerId) handlers.move(ev) }
-    node.onlostpointercapture = ev => {
-      if(ev.pointerId !== e.pointerId) return
-      node.onpointermove = node.onlostpointercapture = null
-      handlers.end?.()
+    const id=e.pointerId
+    node.setPointerCapture(id)
+    const stop=trackDrag(()=>finish(true))
+    function finish(cancelled) {
+      stop()
+      node.onpointermove=node.onpointerup=node.onpointercancel=node.onlostpointercapture=null
+      if(node.hasPointerCapture(id))node.releasePointerCapture(id)
+      handlers.end?.(cancelled)
     }
+    node.onpointermove=ev=>{if(ev.pointerId===id)handlers.move(ev)}
+    node.onpointerup=ev=>{if(ev.pointerId===id)finish(false)}
+    node.onpointercancel=node.onlostpointercapture=ev=>{if(ev.pointerId===id)finish(true)}
   }
 }

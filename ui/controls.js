@@ -1,4 +1,4 @@
-import {clamp} from './shell.js'
+import {clamp,trackDrag,cancelDrag} from './shell.js'
 
 const limits = {
   exposure:[-5,5,.01], straighten:[-45,45,.1], grain:[0,100], sharpen:[0,100],radius:[.5,3,.1],masking:[0,100],
@@ -68,8 +68,40 @@ export function slider(parent,ctx,target,key,opts={}) {
     const amount=key==='kelvin'?10:step
     update(target[key]+direction*amount*(e.shiftKey?10:1),true)
   }
-  range.oninput=()=>update(fromTrack(),false)
-  range.onchange=()=>update(fromTrack(),true)
+  // WebKit can remove a slider without a change event if a shortcut
+  // replaces the panel mid-drag. Restore it before detaching the control.
+  let cancelled=false
+  range.onpointerdown=e=>{
+    if(e.button!==0||!e.isPrimary)return
+    cancelDrag()
+    const initial=target[key],restore=opts.rollback?.()
+    cancelled=false
+    const stop=trackDrag(cancel)
+    function finish(ev){
+      if(ev.pointerId!==e.pointerId)return
+      if(ev.type==='pointercancel')cancel()
+      else clear()
+    }
+    function clear(){
+      stop()
+      window.removeEventListener('pointerup',finish,true)
+      window.removeEventListener('pointercancel',finish,true)
+    }
+    function cancel(){
+      clear()
+      cancelled=true
+      target[key]=initial
+      if(restore)restore()
+      else opts.onInput?.(initial)
+      sync()
+      ctx.draw()
+    }
+    window.addEventListener('pointerup',finish,true)
+    window.addEventListener('pointercancel',finish,true)
+  }
+  range.addEventListener('keydown',()=>{cancelled=false})
+  range.oninput=()=>cancelled?sync():update(fromTrack(),false)
+  range.onchange=()=>cancelled?sync():update(fromTrack(),true)
   field.onfocus=()=>{field.value=target[key];field.select()}
   field.onkeydown=e=>{
     if(e.key==='Enter') field.blur()

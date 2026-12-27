@@ -48,7 +48,11 @@ export function patchPanel(area,ctx,current,update) {
   const width={width:pixels(target.radius)}
   const controls=current?ctx:{draw(){},commit(){}}
   slider(choose,controls,width,'width',{name:'Width (px)',brushWidth:active,range:[1,Math.max(1,Math.floor(100*px))],
-    label:'Patch · Width',reset:pixels(defaults.radius),onInput:value=>{
+    label:'Patch · Width',reset:pixels(defaults.radius),rollback(){
+      // The displayed width rounds to a whole pixel. Keep the exact radius.
+      const r=target.radius,last=preset(ctx).radius
+      return ()=>{target.radius=r;preset(ctx).radius=last;update()}
+    },onInput:value=>{
       target.radius=preset(ctx).radius=Math.min(100,value/px)
       update()
     }})
@@ -122,10 +126,7 @@ export function paintPatch(ctx,view,e,rect,current) {
   const line=ctx.patchLine
   const start=[e.clientX,e.clientY]
   const draft=document.querySelector('#optical-overlay .patch-draft')
-  const surface=e.currentTarget
-  let pending,canceled=false
-  function cancel(){canceled=true}
-  surface.addEventListener('pointercancel',cancel,{once:true})
+  let pending
   function stroke(){
     return patchPins(points,width,height,r)
   }
@@ -155,15 +156,13 @@ export function paintPatch(ctx,view,e,rect,current) {
       }
       if(!pending)pending=requestAnimationFrame(preview)
     },
-    end() {
+    end(canceled) {
       cancelAnimationFrame(pending)
-      surface.removeEventListener('pointercancel',cancel)
       if(settings!==ctx.s || ctx.opticTool!=='patch')return
-      if(!canceled) {
-        const patch={...stroke(),mode,radius,feather,opacity,match,enabled:true,wireDetail:true}
-        ctx.healIndex=settings.heals.push(patch)-1
-        ctx.commit('Add patch')
-      }
+      if(canceled){draft?.removeAttribute('d');return}
+      const patch={...stroke(),mode,radius,feather,opacity,match,enabled:true,wireDetail:true}
+      ctx.healIndex=settings.heals.push(patch)-1
+      ctx.commit('Add patch')
       ctx.refresh()
     },
   }
