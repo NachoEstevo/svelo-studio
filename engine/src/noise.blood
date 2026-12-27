@@ -1,0 +1,135 @@
+namespace color
+
+// Statistics in native, white-balanced camera codes, before the profile
+// transform, tone mapping and exposure. The sampling unit is an 8×8 patch.
+@derive(Copy)
+priv struct Noise { luma: f32, chroma: f32 }
+
+@inline
+priv fn residual(r: f32, g: f32, b: f32) -> Noise {
+    let y = (r + 2.0*g + b) * 0.25
+    Noise { luma: y*y, chroma: ((r-y)*(r-y) + (b-y)*(b-y)) * 0.5 }
+}
+
+// A large eigenvalue ratio of the gradient structure tensor indicates
+// a coherent edge or weave, irrespective of its orientation.
+priv fn directional(y: [f32]) -> bool {
+    let xx: f32 = 0.0
+    let xy: f32 = 0.0
+    let yy: f32 = 0.0
+    for j in 1..7 {
+        for k in 1..7 {
+            let i = 8*j+k
+            let dx = y[i+1]-y[i-1]
+            let dy = y[i+8]-y[i-8]
+            xx += dx*dx
+            xy += dx*dy
+            yy += dy*dy
+        }
+    }
+    (xx-yy)*(xx-yy) + 4.0*xy*xy > 0.55*(xx+yy)*(xx+yy) + 1.0
+}
+
+// Second differences cancel linear shading. Use sites two pixels apart
+// to reduce the influence of correlated neighbors after demosaicing.
+// The variance gain for independent noise is 1² + (-2)² + 1² = 6.
+priv fn patch_noise(rgba: [u16], limit: [f32]) -> Noise {
+    let skip = Noise { luma: -1.0, chroma: -1.0 }
+    let pix: [RGB; 64] = [RGB { r: 0.0, g: 0.0, b: 0.0 }; 64]
+    let light: [f32; 64] = [0.0; 64]
+    let red_min: f32 = 65535.0
+    let blue_min: f32 = 65535.0
+    let red_max: f32 = -65535.0
+    let blue_max: f32 = -65535.0
+    let lo: f32 = 65535.0
+    let hi: f32 = 0.0
+    for i in 0..64 {
+        let r = rgba[i*4].to_f32()
+        let g = rgba[i*4+1].to_f32()
+        let b = rgba[i*4+2].to_f32()
+        if r >= limit[0] || g >= limit[1] || b >= limit[2] || r.min(g).min(b) == 0.0 { return skip }
+        let y = (r + 2.0*g + b) * 0.25
+        light[i] = y
+        red_min = red_min.min(r-y)
+        blue_min = blue_min.min(b-y)
+        red_max = red_max.max(r-y)
+        blue_max = blue_max.max(b-y)
+        lo = lo.min(y)
+        hi = hi.max(y)
+        pix[i] = RGB { r: r, g: g, b: b }
+    }
+    if directional(light) { return skip }
+    let y2: f32 = 0.0
+    let c2: f32 = 0.0
+    let max_energy: f32 = 0.0
+    for d in 0..2 {
+        let step: u64 = if d == 0 { 1 } else { 8 }
+        for j in 0..8 {
+            for k in 0..4 {
+                let i = if d == 0 { j*8+k } else { k*8+j }
+                let a = pix[i]
+                let b = pix[i+step*2]
+                let c = pix[i+step*4]
+                let e = residual(a.r+c.r-2.0*b.r, a.g+c.g-2.0*b.g, a.b+c.b-2.0*b.b)
+                y2 += e.luma
+                c2 += e.chroma
+                max_energy = max_energy.max(e.luma + e.chroma)
+            }
+        }
+    }
+    // Reject isolated defects, strong one-directional lines, broad edges
+    // and periodic texture aliased by the two-pixel difference.
+    let scale: f32 = 1.0 / (64.0 * 6.0)
+    let luma = y2*scale
+    let chroma = c2*scale
+    let range = (red_max-red_min).max(blue_max-blue_min)
+    if max_energy > (y2+c2)*0.25 || range*range > 160.0*chroma + 4.0 ||
+        (hi-lo)*(hi-lo) > 80.0*luma + 4.0 || luma+chroma > 10000000.0 { return skip }
+    Noise { luma: luma, chroma: chroma }
+}
+
+// Keep the actual variances in each bin so low noise does not get rounded
+// to zero. A lower-middle quantile limits residual scene detail.
+priv fn add_noise(value: f32, mut counts: [u32], mut sums: [f32]) {
+    let bin: u64 = if value < 1.0 { 0 } else { ((1.0 + value).log2() * 16.0).min(511.0).to_u64() }
+    counts[bin] += 1
+    sums[bin] += value
+}
+
+priv fn sigma(counts: [u32], sums: [f32], total: u64) -> f32 {
+    // Sub-code variation in one band can be pure rounding of another.
+    // Estimate each band separately from its measurable patches. Require
+    // at least a quarter of usable patches so isolated texture cannot
+    // drive the estimate on an otherwise uniform frame.
+    let measured = total - counts[0].to_u64()
+    if measured * 4 < total || measured == 0 { return 0.0 }
+    let n: u64 = 0
+    for i in 1..512 {
+        n += counts[i].to_u64()
+        if n > measured*2/5 { return (sums[i]/counts[i].to_f32()).sqrt() / 65535.0 }
+    }
+    0.0
+}
+
+@export("raw_noise")
+pub fn raw_noise(rgba: [u16], levels: [f32], mut out: [f32]) {
+    let limit: [f32; 3] = [0.0; 3]
+    for c in 0..3 { limit[c] = levels[c] * 0.999 * 65535.0 }
+    let y_count: [u32; 512] = [0; 512]
+    let y_sums: [f32; 512] = [0.0; 512]
+    let c_count: [u32; 512] = [0; 512]
+    let c_sums: [f32; 512] = [0.0; 512]
+    let valid: u64 = 0
+    for i in 0..(rgba.len()/256) {
+        let variance = patch_noise(rgba[i*256..(i+1)*256], limit)
+        if variance.luma < 0.0 { continue }
+        add_noise(variance.luma, mut y_count, mut y_sums)
+        add_noise(variance.chroma, mut c_count, mut c_sums)
+        valid += 1
+    }
+    out[0] = sigma(y_count, y_sums, valid)
+    out[1] = sigma(c_count, c_sums, valid)
+    // Confidence denotes coverage of 128 usable patches, not certainty
+    // about the physical sensor. Tiny and fully clipped inputs stay bounded.
+    out[2] = (valid.to_f32() / 128.0).min(1.0)
+}

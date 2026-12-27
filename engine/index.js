@@ -1,4 +1,5 @@
 // Browser bridge for the Blood color engine in src/.
+import { noiseSamples } from './noise.js'
 import { mapWorkspace } from './hue-sat.js'
 import { cameraSolver } from './camera.js'
 import { cubes } from './cube.js'
@@ -161,6 +162,15 @@ export async function createEngine(bytes) {
     scenePeak(settings, peak) {
       sceneControls(settings)
       return wasm.scene_peak(input, 6, peak)
+    },
+    rawNoise(source) {
+      const {limits,pack,length} = noiseSamples(source)
+      reserve(12+length*2)
+      new Float32Array(wasm.memory.buffer,input,3).set(limits)
+      pack(new Uint16Array(wasm.memory.buffer,input+12,length))
+      wasm.raw_noise(input+12,length,input,3,out,3)
+      const [luma,chroma,confidence] = new Float32Array(wasm.memory.buffer,out,3)
+      return {luma,chroma,confidence}
     },
     sceneMeter({width,height,raw16,scene}, settings = {}) {
       const pixels = width * height

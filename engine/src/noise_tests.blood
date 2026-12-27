@@ -1,0 +1,21 @@
+namespace color
+
+test "RAW noise skips clipped patches and detects a flat field" {
+    let samples: [u16; 512] = [23456; 512]
+    let levels: [f32; 3] = [1.0, 0.5, 1.0]
+    let result: [f32; 3] = [1.0; 3]
+    samples[1] = 32768
+    raw_noise(samples, levels, mut result)
+    assert result[0] == 0.0 && result[1] == 0.0
+    assert result[2] == 1.0 / 128.0
+    samples[256] = 0
+    raw_noise(samples, levels, mut result)
+    assert result[2] == 0.0
+}
+
+test "RAW luma and chroma residuals preserve their independent channels" {
+    let gray = residual(28.0,28.0,28.0)
+    assert gray.luma == 784.0 && gray.chroma == 0.0
+    let tint = residual(28.0,0.0,-28.0)
+    assert tint.luma == 0.0 && tint.chroma == 784.0
+}
