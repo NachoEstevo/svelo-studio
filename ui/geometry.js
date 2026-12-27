@@ -1,3 +1,4 @@
+import {dropMask} from '../lib/points.js'
 import {dragCrop, fitCrop, newMask, orientedRatio, transform} from '../lib/geo.js'
 import {full} from '../lib/settings.js'
 import {dimensions} from '../render/geometry.js'
@@ -106,7 +107,7 @@ function masksPanel(panel,ctx) {
     choose.onclick = ()=>{ctx.maskIndex=i;ctx.refresh()}
     eye.onclick = ()=>{m.enabled=!m.enabled;save(m.enabled?'Show mask':'Hide mask')}
     remove.onclick = ()=>{
-      masks.splice(i,1)
+      dropMask(ctx.s,i)
       if (ctx.maskIndex>i) ctx.maskIndex--
       if (!masks.length) ctx.showMask = false
       save('Delete mask')

@@ -1,7 +1,7 @@
 import {applySettings} from './lib/batch.js'
 import {createRenderer} from './render/index.js'
 import {openLibrary} from './lib/library.js'
-import {defaults,newEdits,record,styleFrom} from './lib/settings.js'
+import {defaults,newEdits,record,styleFrom,applyStyle} from './lib/settings.js'
 import {connectPreview,decode} from './lib/preview.js'
 import {$,activate,escape,mount,modes,tools,notify} from './ui/shell.js'
 import {buildPanel} from './ui/panel.js'
@@ -68,6 +68,9 @@ function refresh(reset=false) {
 
 function switchMode(mode) {
   ctx.mode=mode
+  ctx.sampling=null
+  ctx.skin=ctx.showRange=false
+  $('point-pin').hidden=true
   ctx.picking=ctx.inspecting=false
   ctx.probe=null
   ctx.compare=false
@@ -103,7 +106,7 @@ async function select(photo) {
     photo.data??=newEdits(photo.id)
     if(photo.thumbDirty || first&&photo.data.cursor) ctx.thumb()
     ctx.s={...defaults(),...structuredClone(photo.data.history[photo.data.cursor].settings)}
-    ctx.maskIndex=ctx.ratio=0
+    ctx.pointIndex=ctx.maskIndex=ctx.ratio=0
     $('filename').textContent=photo.name
     $('preview').setAttribute('aria-label',photo.name)
     $('file-menu').title=photo.name+' · '+photo.width+' × '+photo.height+' px'
@@ -188,7 +191,7 @@ function wire() {
   }
   $('paste').disabled=true
   $('paste').onclick=()=>{
-    Object.assign(ctx.s,structuredClone(clipboard))
+    applyStyle(ctx.s,clipboard)
     commit('Paste settings');refresh()
   }
   window.onkeydown=keyDown
@@ -213,6 +216,7 @@ function keyDown(e) {
     else $(shortcuts[key]).click()
   }else if(mod||e.altKey) return
   else if(/^[0-5]$/.test(key)) rating(+key)
+  else if(key==='o'&&ctx.mode==='point') $('show-range')?.click()
   else if(key==='i') $('inspect')?.click()
   else if(key==='j') toggleClip()
   else if(key==='\\'&&!ctx.before){ctx.before=true;$('before').hidden=false;ctx.draw()}
@@ -223,6 +227,7 @@ function keyDown(e) {
   }
   else if(key==='escape') {
     if(!$('menu').hidden) showMenu(false)
+    else if(ctx.sampling&&$('cancel-point')) $('cancel-point').click()
     else if(ctx.inspecting) $('inspect').click()
     else if(ctx.picking) ctx.pick(false)
     else if(ctx.probe) $('close-inspector').click()
@@ -243,6 +248,7 @@ async function boot() {
   const [db,renderer]=await Promise.all([openLibrary(message=>notify(message,7000)),createRenderer($('preview'))])
   library=db
   Object.assign(ctx,connectPreview(ctx,renderer,library),{engine:renderer.engine})
+  ctx.sampleBase=renderer.sampleBase
   ctx.library=library
   ctx.gallery=gallery
   ctx.applySettings=photos=>applySettings(ctx,renderer,photos)

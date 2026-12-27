@@ -12,3 +12,5 @@ These eight photos are available under the [Unsplash License](https://unsplash.c
 | [6.jpg](6.jpg) | [6-small.jpg](6-small.jpg) | [Bow Lake, Canada](https://unsplash.com/photos/a-mountain-is-reflected-in-the-still-water-of-a-lake-9HnW4qYFE0o) | Nunzio Guerrera |
 | [7.jpg](7.jpg) | [7-small.jpg](7-small.jpg) | [Big Sur, California](https://unsplash.com/photos/coastal-hill-with-lighthouse-at-sunset-Za6WXMrBKbA) | Venti Views |
 | [8.jpg](8.jpg) | [8-small.jpg](8-small.jpg) | [Torres del Paine, Chile](https://unsplash.com/photos/person-in-orange-jacket-overlooks-snowy-mountains-and-lake-c5amMsOkKsM) | Marek Piwnicki |
+
+The [Point Color screenshot](../../docs/images/skin.jpg) uses a [daylight portrait by Kateryna Hliznitsova](https://unsplash.com/photos/a-young-woman-with-blonde-hair-and-freckles-BxcLsxRvFIg), imported for testing under the Unsplash License.

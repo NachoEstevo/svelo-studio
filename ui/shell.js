@@ -1,7 +1,7 @@
 import {icon,button} from './icons.js'
 export const $ = id => document.getElementById(id)
-export const modes = {edit:'Edit',crop:'Crop',masks:'Masks',presets:'Presets',cube:'LUTs',history:'History'}
-export const tools = {e:'edit',r:'crop',m:'masks',p:'presets',l:'cube',h:'history'}
+export const modes = {edit:'Edit',point:'Point Color',crop:'Crop',masks:'Masks',presets:'Presets',cube:'LUTs',history:'History'}
+export const tools = {e:'edit',d:'point',r:'crop',m:'masks',p:'presets',l:'cube',h:'history'}
 export const modKey = /Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl'
 export {clamp} from '../lib/settings.js'
 export const escape = s => String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -34,12 +34,12 @@ export function mount() {
   <nav aria-label="Tools">
     <div id="switcher">
       <i id="hover-track"></i><i id="active-track"></i>
-      ${Object.entries(tools).map(([key,id])=>button(id,modes[id]+' ('+key.toUpperCase()+')',id,'<span>'+modes[id]+'</span>','tool',19)).join('')}
+      ${Object.entries(tools).map(([key,id])=>button(id,modes[id]+' ('+key.toUpperCase()+')',id,'<span>'+(id==='point'?'Point':modes[id])+'</span>','tool',19)).join('')}
     </div>
   </nav>
   <main>
     <section id="stage" aria-label="Photo preview">
-      <div id="surface"><canvas id="preview" role="img"></canvas><div id="overlay"></div><i id="probe-pin" hidden></i></div>
+      <div id="surface"><canvas id="preview" role="img"></canvas><div id="overlay"></div><i id="probe-pin" hidden></i><i id="point-pin" hidden></i></div>
       <div id="busy" hidden></div>
       <div id="problem" hidden></div>
       <div id="before" hidden>Original</div>

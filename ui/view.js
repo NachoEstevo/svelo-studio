@@ -1,3 +1,4 @@
+import {addSample} from './points.js'
 import {$,clamp,drag} from './shell.js'
 import {setupGeometryOverlay} from './geometry.js'
 import {sampleRGB} from './histogram.js'
@@ -24,7 +25,7 @@ export function viewport(ctx,renderer) {
     Object.assign(surface.style,{
       width:width+'px',height:height+'px',
       transform:`translate(${panX-width/2}px,${panY-height/2+(zoom||expanded?0:gutter*.28)}px)`,
-      cursor:locked()?'default':ctx.picking||ctx.inspecting?'crosshair':zoom?'grab':'zoom-in',
+      cursor:locked()?'default':ctx.sampling||ctx.picking||ctx.inspecting?'crosshair':zoom?'grab':'zoom-in',
     })
     $('zoom-label').firstElementChild.textContent=zoom?zoom+'%':'Fit'
     $('zoom').value=zoom
@@ -108,6 +109,11 @@ export function viewport(ctx,renderer) {
   drag(surface,e=>{
     if(locked()||e.target.closest('.split')) return
     const rect=surface.getBoundingClientRect()
+    if(ctx.mode==='point'&&(ctx.sampling||e.shiftKey)){
+      addSample(ctx,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height)
+      $('point-pin').hidden=true
+      return
+    }
     if(ctx.mode==='edit'&&(ctx.inspecting||e.shiftKey)) {
       pinSample(ctx,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height)
       pick(false)
@@ -137,12 +143,24 @@ export function viewport(ctx,renderer) {
   })
   let lastSample=-Infinity
   surface.addEventListener('pointermove',e=>{
-    if(e.buttons||ctx.mode!=='edit'||e.pointerType!=='mouse'||performance.now()-lastSample<80) return
+    if(e.buttons||!(ctx.mode==='edit'||ctx.sampling)||e.pointerType!=='mouse'||performance.now()-lastSample<80) return
     const rect=surface.getBoundingClientRect()
     lastSample=performance.now()
+    if(ctx.sampling) {
+      const x=e.clientX-rect.left,y=e.clientY-rect.top
+      const rgb=renderer.sample(x/rect.width,y/rect.height).slice(0,3)
+      const pin=$('point-pin'),chip=$('live-color')
+      if(!chip)return
+      pin.hidden=false
+      pin.style.left=x+'px';pin.style.top=y+'px'
+      chip.textContent='RGB  '+rgb.join('   ')
+      chip.style.background='rgb('+rgb.join(',')+')'
+      pin.style.setProperty('--sample',chip.style.background)
+      return
+    }
     sampleRGB(renderer.sample((e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height))
   })
-  surface.onpointerleave=()=>sampleRGB(null)
+  surface.onpointerleave=()=>{sampleRGB(null);$('point-pin').hidden=true}
   stage.onwheel=e=>{
     if(locked()||!ctx.photo) return
     e.preventDefault()

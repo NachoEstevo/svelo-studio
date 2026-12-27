@@ -1,3 +1,4 @@
+import {addSample} from './points.js'
 import {lab,deltaE00} from '../lib/colorimetry.js'
 import {$} from './shell.js'
 import {button} from './icons.js'
@@ -29,7 +30,14 @@ export function pinSample(ctx,x,y) {
     <div class="row"><strong>Color sample</strong><span id="delta"></span>
       ${button('close-inspector','Clear sample','x','','',15)}</div>
     <div id="sample-values"></div>
-    <p class="hint">5 × 5 preview · sRGB · Lab D65</p>`
+    <p class="hint">5 × 5 preview · sRGB · Lab D65</p>
+    ${button('inspect-point','Use this sample in Point Color','point','Edit this color','',14)}`
+  $('inspect-point').onclick=()=>{
+    const {x,y}=ctx.probe
+    ctx.switchMode('point')
+    ctx.sampling='add'
+    addSample(ctx,x,y)
+  }
   $('close-inspector').onclick=()=>{
     ctx.probe=null
     showPin(ctx)

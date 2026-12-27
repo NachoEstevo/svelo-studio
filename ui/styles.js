@@ -1,5 +1,5 @@
 import {historyLabel} from '../lib/history.js'
-import {defaults,styleFrom} from '../lib/settings.js'
+import {defaults,styleFrom,applyStyle} from '../lib/settings.js'
 import {$,escape,modal} from './shell.js'
 import {button,icon} from './icons.js'
 
@@ -24,6 +24,10 @@ function persist(styles,ctx) {
     saved=styles
     ctx.refresh()
   }catch{ctx.notify('Could not save this preset. Check browser storage.')}
+}
+
+export function restorePresets(items,ctx) {
+  persist([...items,...saved],ctx)
 }
 
 function saveStyle(ctx) {
@@ -54,7 +58,7 @@ export function stylesPanel(panel,ctx) {
     row.firstChild.classList.toggle('chosen',historyLabel(current.label,saved)==='Preset · '+name)
     canvases.push(row.querySelector('canvas'))
     row.firstChild.onclick=()=>{
-      Object.assign(ctx.s,styleFrom({...defaults(),...settings}))
+      applyStyle(ctx.s,styleFrom({...defaults(),...settings}))
       ctx.commit('Preset · '+name)
       list.querySelectorAll('button.style').forEach(b=>b.classList.toggle('chosen',b===row.firstChild))
     }

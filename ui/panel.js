@@ -1,3 +1,4 @@
+import {pointPanel} from './points.js'
 import {$,modes} from './shell.js'
 import {button,icon} from './icons.js'
 import {slider} from './controls.js'
@@ -90,7 +91,7 @@ export function buildPanel(ctx,resetScroll=false) {
   const panel=$('panel')
   const y=resetScroll?0:panel.scrollTop
   panel.replaceChildren()
-  const done=mode==='crop'||mode==='masks'
+  const done=['point','crop','masks'].includes(mode)
   $('panel-title').innerHTML=`<h2>${modes[mode]}</h2><div class="flex"></div>
     ${mode==='edit'?button('inspect','Inspect color (I or Shift-click)','target','', '',18)+button('auto','Auto light','spark','Auto','outline',15):''}
     ${done?button('done','Done','check','Done','primary',16):button('reset','Reset all edits','reset','','',17)}`
@@ -102,7 +103,8 @@ export function buildPanel(ctx,resetScroll=false) {
     ctx.refresh()
   }
   if(mode==='edit') adjustments(panel,ctx)
-  if(done) buildGeometry(panel,ctx)
+  if(mode==='point') pointPanel(panel,ctx)
+  else if(done) buildGeometry(panel,ctx)
   if(mode==='presets') stylesPanel(panel,ctx)
   if(mode==='cube') profiles(panel,ctx)
   if(mode==='history') historyPanel(panel,ctx)

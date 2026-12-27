@@ -1,0 +1,122 @@
+import {maxPoints,newPoint,oklch} from '../lib/points.js'
+import {button,icon} from './icons.js'
+import {$,clamp} from './shell.js'
+import {slider,tabs} from './controls.js'
+
+const hex=rgb=>'#'+rgb.map(n=>n.toString(16).padStart(2,'0')).join('').toUpperCase()
+const name=p=>p.skin?'Skin':'Point Color'
+
+export function addSample(ctx,x,y) {
+  const rgb=ctx.sampleBase(x,y)
+  if(!rgb||oklch(rgb)[1]<.004) {
+    ctx.notify('Choose a colored area away from white, gray or transparent pixels.')
+    return
+  }
+  const points=ctx.s.points
+  if(ctx.sampling==='replace'&&points[ctx.pointIndex]) {
+    points[ctx.pointIndex].rgb=rgb
+    ctx.commit('Replace color sample')
+  }else {
+    if(points.length>=maxPoints){ctx.notify('Remove a sample to add another.');return}
+    const p=newPoint(rgb,!!ctx.skin)
+    ctx.pointIndex=points.push(p)-1
+    ctx.commit('Sample '+name(p).toLowerCase())
+  }
+  ctx.sampling=null
+  ctx.refresh(true)
+}
+
+export function pointPanel(panel,ctx) {
+  const points=ctx.s.points
+  ctx.pointIndex=clamp(ctx.pointIndex||0,0,Math.max(points.length-1,0))
+  const p=points[ctx.pointIndex]
+  if(!p) {ctx.sampling='add';ctx.showRange=false}
+  if(p&&!ctx.sampling) ctx.skin=p.skin
+  const area=document.createElement('div')
+  area.className='content points'
+  panel.append(area)
+  const change=label=>{ctx.commit(label);ctx.refresh()}
+  tabs(area,['Color','Skin'],ctx.skin?1:0,i=>{
+    ctx.skin=!!i
+    if(p&&ctx.sampling!=='add'&&ctx.skin!==p.skin){
+      const defaults=newPoint(p.rgb,ctx.skin)
+      Object.assign(p,{...defaults,hue:p.hue,chroma:p.chroma,lightness:p.lightness,amount:p.amount,mask:p.mask,enabled:p.enabled})
+      change('Switch to '+name(p))
+    }else ctx.refresh()
+  })
+  const strip=document.createElement('div')
+  strip.className='sample-strip'
+  area.append(strip)
+  for(const [i,item] of points.entries()){
+    const b=document.createElement('button')
+    b.className='point-swatch'
+    b.title=name(item)+' · '+hex(item.rgb)
+    b.style.setProperty('--sample',hex(item.rgb))
+    b.setAttribute('aria-label',b.title)
+    b.setAttribute('aria-pressed',item===p&&!ctx.sampling)
+    if(!item.enabled)b.innerHTML=icon('hide',13)
+    b.onclick=()=>{ctx.pointIndex=i;ctx.sampling=null;ctx.refresh(true)}
+    strip.append(b)
+  }
+  strip.insertAdjacentHTML('beforeend',button('add-point','Sample a new color','picker',points.length?'':ctx.skin?'Pick skin tone':'Pick a color','outline',16))
+  const add=$('add-point')
+  add.disabled=points.length>=maxPoints
+  add.classList.toggle('active',ctx.sampling==='add')
+  add.onclick=()=>{ctx.sampling=p&&ctx.sampling==='add'?null:'add';ctx.showRange=false;ctx.refresh()}
+  if(points.length)strip.insertAdjacentHTML('beforeend','<small>'+points.length+' / '+maxPoints+'</small>')
+  if(ctx.sampling){
+    area.insertAdjacentHTML('beforeend',`<div class="pick-guide">${icon('target',28)}<h3>Click on the photo</h3>
+      <p class="hint">${ctx.skin?'Sample a cheek or forehead in even light. Use the person’s own skin tone as your reference.':'Choose a color to adjust. Similar colors will respond together.'}</p>
+      <div id="live-color"></div>${p?button('cancel-point','Cancel sampling','x','Cancel','outline',14):''}</div>`)
+    if(p)$('cancel-point').onclick=()=>{ctx.sampling=null;ctx.refresh()}
+    return
+  }
+  const [L,C,H]=oklch(p.rgb)
+  const hue=(H*180/Math.PI+360)%360
+  const withHue=h=>'oklch('+L+' '+C+' '+h+')'
+  const spectrum=Array.from({length:13},(_,i)=>withHue(hue-180+i*30)).join(',')
+  area.insertAdjacentHTML('beforeend',`<div class="row sample-tools">
+    <span class="point-chip" style="background:${hex(p.rgb)}"></span><strong>${hex(p.rgb)}</strong>
+    ${button('replace-point','Resample this color','picker','','',16)}
+    ${button('toggle-point',p.enabled?'Disable adjustment':'Enable adjustment',p.enabled?'eye':'hide','','',17)}
+    ${button('remove-point','Delete sample','trash','','',16)}</div>
+    <div class="row sample-options"><label><input type="checkbox" id="show-range" ${ctx.showRange?'checked':''}>Show range</label>
+    <select id="point-scope" aria-label="Limit to mask"><option value="-1">Whole photo</option>
+      ${ctx.s.masks.map((m,i)=>'<option value="'+i+'">Mask '+(i+1)+(m.enabled?'':' · Hidden')+'</option>').join('')}</select></div>
+    <div class="point-body"></div>`)
+  $('replace-point').onclick=()=>{ctx.sampling='replace';ctx.showRange=false;ctx.refresh()}
+  $('toggle-point').onclick=()=>{p.enabled=!p.enabled;change(p.enabled?'Enable sample':'Disable sample')}
+  $('remove-point').onclick=()=>{points.splice(ctx.pointIndex,1);ctx.showRange=false;change('Delete sample')}
+  $('show-range').onchange=e=>{ctx.showRange=e.target.checked;ctx.draw()}
+  $('point-scope').value=p.mask
+  $('point-scope').onchange=e=>{p.mask=Number(e.target.value);change('Limit sample to mask')}
+  const body=area.querySelector('.point-body')
+  body.classList.toggle('inactive',!p.enabled)
+  function control(parent,key,label,range,colors,reset=0) {
+    slider(parent,ctx,p,key,{name:label,range,reset,label:name(p)+' · '+label,track:colors?'linear-gradient(90deg,'+colors+')':undefined})
+  }
+  if(p.skin) {
+    body.insertAdjacentHTML('beforeend','<h3>Skin uniformity</h3>')
+    control(body,'uniformHue','Even hue',[0,100])
+    control(body,'uniformChroma','Even chroma',[0,100])
+    control(body,'uniformLight','Even lightness',[0,100])
+    body.insertAdjacentHTML('beforeend','<p class="hint">Keep lightness at zero to preserve natural shading.</p><h3>Fine tune</h3>')
+  }
+  control(body,'hue','Hue shift',[-180,180],spectrum)
+  control(body,'chroma','Chroma',[-100,100],'oklch('+L+' 0 '+hue+'),'+withHue(hue)+',oklch('+L+' '+(C*2)+' '+hue+')')
+  control(body,'lightness','Lightness',[-100,100],'#121212,'+hex(p.rgb)+',#fff')
+  control(body,'amount','Amount',[0,100],null,100)
+  const details=document.createElement('details')
+  details.innerHTML='<summary>Refine range</summary>'
+  details.open=!!ctx.rangeOpen
+  details.ontoggle=()=>{if(details.isConnected)ctx.rangeOpen=details.open}
+  body.append(details)
+  const base=newPoint(p.rgb,p.skin)
+  control(details,'hueRange','Hue width',[1,180],null,base.hueRange)
+  control(details,'chromaRange','Chroma range',[1,100],null,base.chromaRange)
+  control(details,'lightRange','Lightness range',[1,100],null,base.lightRange)
+  control(details,'softness','Softness',[0,100],null,base.softness)
+  body.insertAdjacentHTML('beforeend',button('reset-point','Reset adjustment','reset','Reset sample','outline',15))
+  $('reset-point').onclick=()=>{Object.assign(p,base,{mask:p.mask});change('Reset sample')}
+  if(!ctx.s.masks.length)body.insertAdjacentHTML('beforeend','<p class="hint">Create a mask to limit this adjustment to part of the photo.</p>')
+}
