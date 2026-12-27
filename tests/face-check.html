@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Svelo · Check face masks</title>
+<link rel="icon" href="../assets/svelo.svg">
+<style>
+  :root{color-scheme:dark;background:#151819;color:#e4e8eb;font:15px/1.5 system-ui}
+  body{max-width:1000px;margin:5vh auto;padding:0 18px}
+  h1{font-size:clamp(26px,4vw,40px);letter-spacing:-.04em;line-height:1.15;margin:8px 0}
+  p{max-width:76ch;color:#b9c3c4}
+  a,small{color:#86dfd4}
+  small{letter-spacing:.12em}
+  form{display:flex;align-items:center;flex-wrap:wrap;gap:16px;margin:28px 0 10px}
+  input{display:block;margin:6px 0;max-width:100%;font-size:13px}
+  label{max-width:100%}
+  button,::file-selector-button{border:0;border-radius:7px;background:#303638;color:inherit;font:inherit;padding:8px 13px;cursor:pointer}
+  button{background:#86dfd4;color:#102426;font-weight:600}
+  button:disabled{opacity:.5}
+  .results{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+  th,td{border-bottom:1px solid #fff2;padding:9px 8px;text-align:right;white-space:nowrap}
+  th{font-weight:500;color:#a9b8bb}
+  th:first-child,td:first-child,.note{text-align:left}
+  td.note{white-space:normal;color:#ffcf90}
+  [role=status]{min-height:1.5em}
+</style>
+<small>SVELO / COLOR TESTS</small>
+<h1>Skin with a face mask</h1>
+<p>Choose one or more original files from the test set in <code>docs/face-check</code>.
+Svelo will sample the same patch before and after <b>Limit to face</b>. Add the optional reference
+files to measure spill across the whole JPEG. Files stay in this tab, outside the library.</p>
+<form>
+  <label>Camera RAW or JPEG<input type="file" id="files" accept=".nef,.arw,.raf,.jpg,.jpeg" required multiple></label>
+  <label>COCO references<input type="file" id="references" accept=".bin" multiple></label>
+  <button id="run">Measure</button>
+  <a id="download" download="svelo-face-check.json" hidden>Save measurements</a>
+</form>
+<p role="status" id="progress">Ready.</p>
+<div class="results">
+  <table>
+    <thead><tr><th>Photo</th><th>Cheek coverage</th><th>Cheek changed</th>
+      <th>Control changed</th><th>Others changed</th><th>Time</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</div>
+<p>Each arrow compares a global Skin adjustment with the same adjustment limited to one face.
+A pixel counts if any sRGB channel changes by at least one level. Coverage is the mean mask value.
+“Others” uses all labeled pixels of other people, including clothes. Time covers the selection and mask link.</p>
+<canvas id="preview" hidden></canvas>
+<div id="panel" hidden></div>
+<script type="module">
+import list from '../docs/face-check/probes.js'
+import {faceCheck,photoProbe} from './face-check.js'
+const $=id=>document.getElementById(id)
+const body=document.querySelector('tbody')
+const pct=v=>(100*v).toFixed(2)+'%'
+const changed=(a,b)=>a?.pixels&&b?.pixels?pct(a.changed/a.pixels)+' → '+pct(b.changed/b.pixels):'—'
+let runner,download
+function show(row) {
+  const tr=body.insertRow()
+  tr.insertCell().textContent=row.name
+  if(row.error){
+    const note=tr.insertCell()
+    note.colSpan=5
+    note.className='note'
+    note.textContent=row.error
+    return
+  }
+  const {cheek,control}=row.patches
+  const values=[pct(row.coverage.cheek),changed(cheek.global,cheek.limited),
+    changed(control.global,control.limited),changed(row.people?.global.others,row.people?.limited.others),row.ms+' ms']
+  for(const value of values)tr.insertCell().textContent=value
+  if(!row.disabledExact)tr.insertCell().textContent='Check disabled mask'
+}
+async function hash(file) {
+  if(file.size>64*1024*1024)throw Error('File exceeds the size of all test originals.')
+  const bytes=await crypto.subtle.digest('SHA-256',await file.arrayBuffer())
+  return [...new Uint8Array(bytes)].map(n=>n.toString(16).padStart(2,'0')).join('')
+}
+document.querySelector('form').onsubmit=async event=>{
+  event.preventDefault()
+  const files=Array.from($('files').files)
+  const references=new Map(Array.from($('references').files,file=>[file.name,file]))
+  const results=[],seen=new Set()
+  $('run').disabled=true
+  $('download').hidden=true
+  if(download)URL.revokeObjectURL(download)
+  body.replaceChildren()
+  try{
+    runner??=await faceCheck()
+    for(const [i,file] of files.entries()){
+      $('progress').textContent='Measuring '+(i+1)+' of '+files.length+' · '+file.name
+      try{
+        const id=await hash(file)
+        const match=list.find(item=>item.sha256===id)
+        if(!match)throw Error('The file does not match a test original.')
+        if(seen.has(id))throw Error('Already measured.')
+        const entry=photoProbe(match)
+        const ref=match.reference&&references.get(entry.name.replace('.jpg','.bin'))
+        if(ref&&await hash(ref)!==match.reference)throw Error('Incorrect reference file.')
+        const labels=ref?new Uint8Array(await ref.arrayBuffer()):undefined
+        const row=await runner.measure(file,entry,labels)
+        seen.add(id)
+        results.push(row)
+        show(row)
+      }catch(error){show({name:file.name,error:error.message})}
+    }
+    const linked=results.filter(r=>r.coverage).length
+    const complete=results.filter(r=>r.people).length
+    $('progress').textContent=linked+' masks linked · '+results.length+' of '+files.length+
+      ' measured · '+complete+' with reference labels.'
+    if(results.length){
+      download=URL.createObjectURL(new Blob([JSON.stringify(results,null,2)],{type:'application/json'}))
+      $('download').href=download
+      $('download').hidden=false
+    }
+  }catch(error){$('progress').textContent=error.message}
+  finally{$('run').disabled=false}
+}
+</script>
+</html>

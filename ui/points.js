@@ -25,7 +25,12 @@ async function limitSubject(ctx,{x,y},kind) {
       const bitmap=await autoMask(image,kind,{x:s.crop.x+x*s.crop.w,y:s.crop.y+y*s.crop.h})
       if(valid())await ctx.addBitmapMask(bitmap,kind==='face'?'Face':'Subject',point)
     }finally{image.close()}
-  }catch(error){if(valid())ctx.notify(error.message)}
+  }catch(error){
+    if(!valid()||error.name==='AbortError'||/cancell?ed/i.test(error.message))return
+    const active=point.enabled&&point.amount&&point.mask===-1&&
+      (point.hue||point.chroma||point.lightness||point.uniformHue||point.uniformChroma||point.uniformLight||point.recoverTexture)
+    ctx.notify(error.message+(active?' The adjustment still applies across the photo.':''))
+  }
   finally{
     ctx.findingSubject=false
     if(ctx.mode==='point')ctx.refresh()
