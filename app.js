@@ -16,7 +16,7 @@ import {dialogs,shortcuts as showShortcuts} from './ui/dialogs.js'
 
 mount()
 const ctx={mode:'edit',maskIndex:0,ratio:0,split:.5,notify,commit,refresh,jump,switchMode,toggleClip}
-let library,loadId=0,clipboard
+let library,loadId=0,clipboard,loading
 
 let hideSamples=false
 try{hideSamples=localStorage.getItem('luma-hide-demos')==='yes'}catch{}
@@ -108,10 +108,13 @@ async function select(photo) {
     else hideSamples=false
   }
   if(!photo||photo===ctx.photo&&$('busy').hidden) return
+  loading?.abort()
+  loading=new AbortController()
+  const {signal}=loading
   const token=++loadId
   $('busy').hidden=false
   try {
-    const original=library.takePreview(photo.id)??await decode(await library.original(photo.id),photo.data?.process)
+    const original=library.takePreview(photo.id)??await decode(await library.original(photo.id),photo.data?.process,{preview:true,signal})
     await prepareMasks(photo.data?.history[photo.data.cursor].settings||{})
     if(token!==loadId) return
     ctx.setImage(original)
@@ -127,8 +130,10 @@ async function select(photo) {
     $('problem').hidden=true
     library.select(photo.id)
     gallery();save(first)
+    ctx.refine()
     switchMode(['presets','cube'].includes(ctx.mode)?ctx.mode:'edit')
   }catch(e) {
+    if(signal.aborted)return
     if(!ctx.photo) problem(e)
     else { console.error(e);notify('Could not open photo. '+e.message) }
   }finally{if(token===loadId) $('busy').hidden=true}

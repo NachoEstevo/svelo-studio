@@ -99,7 +99,7 @@ function exportDialog(ctx) {
     if(options.bitDepth===16&&!$('space-box').hidden) options.colorSpace=$('output-space').value
     const density=Number($('ppi').value)
     const submit=$('download')
-    submit.textContent='Exporting…'
+    submit.textContent=ctx.rawStatus?'Developing at full quality…':'Exporting…'
     for(const el of form.elements) el.disabled=true
     try{
       const blob=await tagOutput(await ctx.exportPhoto(options),density)

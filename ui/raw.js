@@ -41,7 +41,7 @@ export function rawPanel(panel,ctx) {
   }
   const scene=ctx.scene
   section.innerHTML=`<details id="raw-controls">
-    <summary><b>RAW</b><strong>Scene linear</strong><span id="raw-meter"></span>${icon('down',15)}</summary>
+    <summary><b>RAW</b><strong id="raw-status">${ctx.rawStatus||'Scene linear'}</strong><span id="raw-meter"></span>${icon('down',15)}</summary>
     <div class="row sensor-readout"><span>Estimated clipping</span><span id="raw-clip"></span></div>
     <label class="row"><span>Highlight guide</span><input type="checkbox" id="raw-warning"></label>
     <p class="hint"><i class="over-white"></i>Above white before roll-off${scene.clipLevels?'<br><i class="sensor-clip"></i>Likely clipped camera channel':''}</p>
