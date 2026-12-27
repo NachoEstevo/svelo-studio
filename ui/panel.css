@@ -132,4 +132,6 @@ aside{grid-area:panel;background:var(--panel);border-left:1px solid var(--edge);
 .detail-sliders h3{font-size:13px;font-weight:650}
 .noise-sliders>h3,.sharpen-sliders>.row{margin-bottom:10px}
 .sharpen-sliders{border-top:1px solid var(--edge);padding-top:13px;margin-top:3px}
-.sharpen-sliders small{font-size:11.5px;color:var(--muted)}
+.sharpen-sliders small{margin-left:8px;font-size:11.5px;color:var(--muted)}
+#detail-mask{margin-left:auto;min-height:25px;padding:0 9px;font-size:11.5px;gap:5px;border-radius:16px}
+#detail-mask[aria-pressed=true]{color:var(--lime);border-color:var(--lime)}

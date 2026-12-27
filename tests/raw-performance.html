@@ -21,6 +21,7 @@ form{display:flex;align-items:center;flex-wrap:wrap;gap:8px}canvas{width:100%}pr
 <canvas></canvas>
 <script type="module">
 import {decodeRaw,rawAccept} from '../lib/raw.js'
+import {autoRawDetail} from '../lib/raw-detail.js'
 import {createRenderer} from '../render/index.js'
 const $=s=>document.querySelector(s)
 $('input').accept=rawAccept
@@ -55,7 +56,12 @@ async function measure(renderer,file,process) {
   log('Decode '+decode.toFixed(1)+' ms · first render including decode '+first.toFixed(1)+' ms')
   const effects={contrast:14,highlights:-40,shadows:30,saturation:15,texture:20,clarity:10,sharpen:20,temperature:3}
   const zoom={viewport:{x:.4,y:.4,w:1280/image.naturalWidth,h:800/image.naturalHeight}}
-  for(const [label,s,options] of [['Exposure',{},{}],['With edits',effects,{}],['Native zoom',effects,zoom]]){
+  const trials=[['Exposure',{},{}],['With edits',effects,{}],['Native zoom',effects,zoom]]
+  if(image.scene&&!image.rawPreview){
+    const detail={...effects,...autoRawDetail(renderer.engine,image)}
+    trials.push(['With edits + Auto detail',detail,{}],['Native zoom + Auto detail',detail,zoom])
+  }
+  for(const [label,s,options] of trials){
     const times=[]
     await new Promise(requestAnimationFrame)
     for(let i=-10;i<60;i++){

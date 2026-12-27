@@ -12,7 +12,7 @@ import {stylesPanel,historyPanel} from './styles.js'
 import {setupInspector} from './inspector.js'
 import {graph,plot} from './histogram.js'
 import {buildGeometry} from './geometry.js'
-import {defaults,autoTone,light,color,detail,effects,rawDetailDefaults} from '../lib/settings.js'
+import {defaults,autoTone,light,color,detail,effects} from '../lib/settings.js'
 
 const sections=[
   ['sun','Light',light],
@@ -20,7 +20,7 @@ const sections=[
   ['curves','Tone curve',['curves'],toneCurve],
   ['mix','Color mixer',['hsl'],mixer],
   ['grade','Color grading',['grading','balance'],grade],
-  ['detail','Detail',detail,detailPanel],
+  ['detail','Detail',[...detail,'colorNoise','noiseDetail'],detailPanel],
   ['effects','Effects',[...effects,'grainSize','roughness'],effectsPanel],
   ['mono','Monochrome',['mono'],monochrome],
   ['optics','Optics & repair',['optics','heals'],opticsPanel],
@@ -87,6 +87,11 @@ function adjustments(panel,ctx) {
     toggle.onclick=section.querySelector('.fold').onclick=()=>{
       if(open.has(name)) open.delete(name)
       else open.add(name)
+      if(name==='detail'&&!open.has(name)&&ctx.detailMask){
+        ctx.detailMask=false
+        $('detail-mask')?.setAttribute('aria-pressed',false)
+        ctx.draw()
+      }
       if(name==='optics'&&!open.has(name)&&ctx.opticTool){ctx.opticTool=null;ctx.refresh();return}
       update()
       if(open.has(name)){
@@ -99,7 +104,7 @@ function adjustments(panel,ctx) {
       const base=defaults()
       keys.forEach(key=>ctx.s[key]=base[key])
       if(name==='color')ctx.s.kelvin=ctx.s.wbTint=0
-      if(name==='detail'&&ctx.scene)Object.assign(ctx.s,rawDetailDefaults)
+      if(name==='detail'&&ctx.scene)ctx.s.rawDetail=!!ctx.photo.data.history[0].settings.rawDetail
       ctx.commit('Reset '+label.toLowerCase())
       ctx.refresh()
     }
@@ -118,6 +123,7 @@ function adjustments(panel,ctx) {
 }
 
 export function buildPanel(ctx,resetScroll=false) {
+  ctx.detailMask=false
   const {mode}=ctx
   const panel=$('panel')
   const y=resetScroll?0:panel.scrollTop
@@ -131,7 +137,7 @@ export function buildPanel(ctx,resetScroll=false) {
   else $('reset').onclick=()=>{
     const original=ctx.photo.data.history[0].settings
     ctx.s=defaults()
-    if(ctx.scene)Object.assign(ctx.s,rawDetailDefaults)
+    ctx.s.rawDetail=!!original.rawDetail
     ctx.s.cameraProfile=original.cameraProfile||''
     ctx.s.hueSatMap=!!original.hueSatMap
     ctx.commit('Reset all edits')

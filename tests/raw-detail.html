@@ -154,6 +154,16 @@ function checkSharpening(original) {
   check('Radius changes edge contrast',gradient(draw({...settings,radius:.6}))!==gradient(sharp))
   const masked=draw({...settings,masking:95})
   check('Edge masking suppresses sharpening on noisy gray',grayNoise(masked)<grayNoise(sharp))
+  const overlay=draw({...settings,masking:65},{detailMask:true})
+  check('Sharpening mask reveals a soft edge and protects alternating pixels',
+    overlay[pos(edge(40),40)]>180 && overlay[pos(1330,40)]===0)
+  check('The mask is a neutral preview',overlay.every((v,i)=>i%4===3||v===overlay[i-i%4]))
+  const measured=r.inspect(.27,.5)
+  const bins=r.histogram()
+  draw({...settings,masking:65},{rawWarning:true})
+  check('The mask keeps the photo histogram',same(bins,r.histogram()))
+  draw({...settings,masking:65})
+  check('Inspector always samples the developed color',same(r.inspect(.27,.5).after,measured.after))
   r.setSource({...source,scene:{...scene,xtrans:false}})
   const generic=draw(settings)
   const ratio=speckle(sharp)/speckle(generic)
@@ -170,6 +180,7 @@ async function checkSeams(frame) {
       peak=Math.max(peak,Math.abs(frame[pos(x,y)+c]-Math.round(row[x*4+c]/scale)))
     return peak
   }
+  draw(full,{detailMask:true})
   const png=await r.exportImage(source,full,{type:'image/png'})
   const bitmap=await createImageBitmap(png)
   const surface=document.createElement('canvas')

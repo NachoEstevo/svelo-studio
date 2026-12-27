@@ -14,7 +14,9 @@ const ratingOptions = [1, 2, 3, 4, 5]
 function edited(photo) {
   const data = photo.data
   if (!data?.cursor) return false
-  return JSON.stringify({ ...initial, ...data.history[data.cursor].settings }) !== baseline
+  // RAW originals can start with an embedded profile and Adaptive detail.
+  const original = data.process === 'scene' ? JSON.stringify({ ...initial, ...data.history[0].settings }) : baseline
+  return JSON.stringify({ ...initial, ...data.history[data.cursor].settings }) !== original
 }
 
 function controls() {

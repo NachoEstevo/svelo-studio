@@ -1,10 +1,11 @@
 import {noiseReading} from '../lib/raw-detail.js'
 
-export function bindRawDetail(gl,u,engine,input,s) {
+export function bindRawDetail(gl,u,engine,input,s,options) {
   const {scene,sensor,width} = input
   const color = scene?.whiteBalanceSource==='monochrome' ? 0 : s.colorNoise||0
   const enabled = !!(scene && s.rawDetail && (s.denoise||color||s.sharpen))
   gl.uniform1i(u.adaptiveDetail,enabled)
+  gl.uniform1i(u.showDetailMask,!!(enabled && s.sharpen && options.screen && options.detailMask))
   if (!enabled) return
   const {luma,chroma,confidence} = noiseReading(engine,sensor)
   // Box resampling lowers noise energy. Retain a little more than the
@@ -17,7 +18,7 @@ export function bindRawDetail(gl,u,engine,input,s) {
 }
 
 export const rawDetailShader = `
-uniform bool adaptiveDetail;
+uniform bool adaptiveDetail, showDetailMask;
 uniform vec4 noiseModel; // luma sigma, chroma sigma, sampling scale, X-Trans
 uniform vec2 noiseControls; // color amount, detail preservation
 
@@ -69,7 +70,7 @@ vec3 cleanBands(vec2 uv,vec2 stepUV,vec3 center) {
 // A symmetric inner ring produces the luminance band. On X-Trans, test
 // that a similar gradient persists across a second, wider neighborhood.
 // An alternating pixel pattern has little coherent directional response.
-float sharpenCamera(vec2 uv,vec2 stepUV,float center,float cleaned) {
+float sharpenCamera(vec2 uv,vec2 stepUV,float center,float cleaned,out float gate) {
     vec2 radius=stepUV*sharpening.x;
     float lo=center,hi=center,mean=0.;
     vec2 inner=vec2(0.),outer=vec2(0.);
@@ -91,7 +92,7 @@ float sharpenCamera(vec2 uv,vec2 stepUV,float center,float cleaned) {
     float sigma=max(noiseModel.x,.00025*noiseModel.z);
     float mask=sharpening.y;
     float threshold=mask*(.035+abs(center)*.22+sigma*4.);
-    float gate=smoothstep(threshold*.35,threshold+sigma*2.,contrast);
+    gate=smoothstep(threshold*.35,threshold+sigma*2.,contrast);
     float support=.08;
     if(noiseModel.w>0.) {
         float direction=dot(inner,outer)/max(16.*contrast*contrast,.00000001);
@@ -109,13 +110,15 @@ float sharpenCamera(vec2 uv,vec2 stepUV,float center,float cleaned) {
 vec3 adaptiveFilter(vec2 uv,vec2 stepUV,vec3 color) {
     vec3 bands=cameraBands(color);
     vec3 clean=bands;
-    if(detail.x>0.||noiseControls.x>0.) clean=cleanBands(uv,stepUV,bands);
-    if(detail.y>0.)clean.x+=sharpenCamera(uv,stepUV,bands.x,clean.x);
+    if(!showDetailMask&&(detail.x>0.||noiseControls.x>0.)) clean=cleanBands(uv,stepUV,bands);
+    float gate=0.;
+    if(detail.y>0.)clean.x+=sharpenCamera(uv,stepUV,bands.x,clean.x,gate);
     vec3 d=clean-bands;
     vec3 delta=vec3(d.y,-.5*(d.y+d.z),d.z)+d.x;
     // Preserve measured clipping and the input for channel reconstruction.
     vec3 level=color/sensorLimit;
     float protectedSite=smoothstep(.95,.998,max(level.x,max(level.y,level.z)));
+    if(showDetailMask)return vec3(gate*(1.-protectedSite));
     return max(vec3(0.),color+delta*(1.-protectedSite));
 }
 `

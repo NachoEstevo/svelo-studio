@@ -92,6 +92,7 @@ vec3 detailFilter(vec2 uv, vec3 color) {
             color += edge * detail.y * clamp(band * 2.3, -0.14, 0.14);
         }
     }
+    if (showDetailMask) return color;
     for (int band = 0; band < 2; ++band) {
         float amount = band == 0 ? detail.z : detail.w;
         if (amount == 0.0) continue;
@@ -180,6 +181,7 @@ void main() {
 
     float maskAlpha = 0.0;
     vec3 color = opticalColor(uv,raw.rgb,original);
+    if(showDetailMask){ pixel=deliver(color,raw.a); return; }
     if(sceneLinear)color=sceneColor(color,raw.rgb,coord,reference,maskAlpha);
     else color=texture(colors,(gridIndex(color)+.5)/33.).rgb;
     if (baseOnly) { pixel=deliver(outputColor(color),raw.a); return; }

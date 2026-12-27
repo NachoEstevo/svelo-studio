@@ -34,6 +34,7 @@ vec2 sensorUV(vec2 p) {
 
 vec3 sensorColor(vec2 uv,vec3 raw,vec2 p) {
     vec3 color = detailFilter(uv,raw);
+    if(showDetailMask) return color;
     vec2 redOffset = vec2(0.), blueOffset = vec2(0.);
     if (lensFringe.x != 0. || lensFringe.y != 0.) {
         vec2 v = p-.5;
@@ -65,7 +66,7 @@ vec3 opticalColor(vec2 uv,vec3 raw,vec2 original) {
         vec2 srcUV = sensorUV(p);
         vec4 source = texture(photo,srcUV);
         vec3 repair = sensorColor(srcUV,source.rgb,p);
-        if (settings.w>0.) {
+        if (!showDetailMask && settings.w>0.) {
             float difference=0.;
             float total=0.;
             for(int j=0;j<8;j++) {

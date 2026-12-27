@@ -130,7 +130,7 @@ export function createPipeline(gl, engine) {
   function draw(texture, settings, view, input, tile, options = {}) {
     const grade=input.scene?creativeGrade(settings):settings
     scene.bind(input.scene,settings,options,!!grade)
-    bindRawDetail(gl,u,engine,input,settings)
+    bindRawDetail(gl,u,engine,input,settings,options)
     const key = grade&&JSON.stringify(colorKeys.map(name => grade[name]))
     if (grade&&key !== lastColors) {
       const {data, grid} = engine.renderLut(grade)

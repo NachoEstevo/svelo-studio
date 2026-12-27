@@ -7,6 +7,7 @@ function detailSliders(area,ctx,adaptive) {
   const {s,scene}=ctx
   const hasColor=scene?.whiteBalanceSource!=='monochrome'
   const controls=[]
+  let mask
   const add=(group,key,options)=>controls.push(slider(group,ctx,s,key,options))
   function sync() {
     for(const key of ['radius','masking']){
@@ -15,6 +16,9 @@ function detailSliders(area,ctx,adaptive) {
       row.title=s.sharpen?'':'Increase sharpening to see this adjustment.'
     }
     if(adaptive){
+      mask.disabled=!s.sharpen
+      if(mask.disabled)ctx.detailMask=false
+      mask.setAttribute('aria-pressed',!!ctx.detailMask)
       const row=area.querySelector('.noiseDetail')
       const active=s.denoise||(hasColor&&s.colorNoise)
       row.classList.toggle('inactive',!active)
@@ -26,9 +30,18 @@ function detailSliders(area,ctx,adaptive) {
         <h3>Noise reduction</h3>
       </div>
       <div class="sharpen-sliders" role="group" aria-label="Sharpening">
-        <div class="row"><h3>Sharpening</h3>${scene.xtrans?'<small>X-Trans</small>':''}</div>
+        <div class="row"><h3>Sharpening</h3>${scene.xtrans?'<small>X-Trans</small>':''}
+          ${button('detail-mask','Show sharpening mask','eye','Mask','outline',14)}
+        </div>
       </div>`
     const noise=area.firstElementChild,sharp=area.lastElementChild
+    mask=sharp.querySelector('#detail-mask')
+    mask.title='White areas receive more sharpening. Black areas are protected.'
+    mask.onclick=()=>{
+      ctx.detailMask=!ctx.detailMask
+      mask.setAttribute('aria-pressed',ctx.detailMask)
+      ctx.draw()
+    }
     add(noise,'denoise',{name:'Luminance',label:'Luminance noise reduction',onInput:sync})
     if(hasColor)add(noise,'colorNoise',{name:'Color',label:'Color noise reduction',range:[0,100],onInput:sync})
     add(noise,'noiseDetail',{name:'Preserve detail',range:[0,100],reset:rawDetailDefaults.noiseDetail})
@@ -68,13 +81,34 @@ export function detailPanel(body,ctx) {
     auto.hidden=!ctx.s.rawDetail
     area.replaceChildren()
     const sync=detailSliders(area,ctx,ctx.s.rawDetail)
-    auto.onclick=()=>{
-      Object.assign(ctx.s,ctx.autoDetail())
-      sync()
-      ctx.commit('Auto detail')
+    auto.onclick=async()=>{
+      // Join the final RAF job. Do not overwrite slider changes made while
+      // waiting, or apply the result after a switch, reset or undo.
+      const s=ctx.s
+      const sliders=area.firstElementChild
+      const values=()=>[s.rawDetail,s.colorNoise,s.noiseDetail,...detail.map(k=>s[k])].join()
+      const initial=values()
+      const label=auto.lastChild
+      auto.disabled=true
+      auto.setAttribute('aria-busy',true)
+      label.textContent='Waiting…'
+      try {
+        const next=await ctx.autoDetail()
+        if(!sliders.isConnected||s!==ctx.s||values()!==initial)return
+        Object.assign(s,next)
+        sync()
+        ctx.commit('Auto detail')
+      } catch(error) {
+        if(sliders.isConnected&&error.name!=='AbortError')ctx.notify('Could not measure the full RAW. Try again.')
+      } finally {
+        auto.disabled=false
+        auto.removeAttribute('aria-busy')
+        label.textContent='Auto'
+      }
     }
   }
   mode.onchange=()=>{
+    ctx.detailMask=false
     ctx.s.rawDetail=mode.value==='adaptive'
     ctx.commit(ctx.s.rawDetail?'Adaptive detail':'Classic detail')
     render()
