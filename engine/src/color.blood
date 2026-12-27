@@ -51,12 +51,14 @@ pub fn neutral_balance(r: f32, g: f32, b: f32, mut wb: [i32]) -> i32 {
     1
 }
 
-// Evaluate transfer functions only 33 times per primary. Preserve over-range
-// values through the exposure step so that lowering highlights can recover them.
+priv fn encode_srgb(y: f32) -> f32 {
+    if y <= 0.0031308 { y * 12.92 } else { 1.055 * y.pow(1.0 / 2.4) - 0.055 }
+}
+
+// Preserve over-range values so that lowering highlights can recover them.
 priv fn expose(x: f32, gain: f32) -> f32 {
     if gain == 1.0 { return x }
-    let y = linear_srgb(x) * gain
-    if y <= 0.0031308 { y * 12.92 } else { 1.055 * y.pow(1.0 / 2.4) - 0.055 }
+    encode_srgb(linear_srgb(x) * gain)
 }
 
 priv fn light(c: RGB, settings: [f32]) -> RGB {
@@ -103,13 +105,22 @@ pub fn color_lut(s: [f32], mut out: [f32]) {
     let red_gain = (s[0] + TEMP_R * s[6] + TINT_RB * s[7]).exp2()
     let green_gain = (s[0] + TINT_G * s[7]).exp2()
     let blue_gain = (s[0] + TEMP_B * s[6] + TINT_RB * s[7]).exp2()
+    let calibrated = any_nonzero(s[44..50])
+    let matrix = calibration(s[44..50])
+    let encoding: [f32; 2049] = [0.0; 2049]
+    if calibrated { prepare_encoding(mut encoding) }
     let axis: [RGB; 33] = [RGB { r: 0.0, g: 0.0, b: 0.0 }; 33]
+    let linear: [RGB; 33] = axis
     for i in 0..33 {
         let x = i.to_f32() / 32.0
         axis[i] = RGB { r: expose(x, red_gain), g: expose(x, green_gain), b: expose(x, blue_gain) }
+        if calibrated {
+            let y = linear_srgb(x)
+            linear[i] = RGB { r: y * red_gain, g: y * green_gain, b: y * blue_gain }
+        }
     }
     let tables: [f32; 4100] = [0.0; 4100]
-    let curves_on = prepare_curves(s[44..s.len()], mut tables)
+    let curves_on = prepare_curves(s[50..s.len()], mut tables)
     let hsl_on = any_nonzero(s[11..35])
     let grading_on = any_nonzero(s[35..44])
     let shadows = grade_vector(s[35..38])
@@ -119,7 +130,16 @@ pub fn color_lut(s: [f32], mut out: [f32]) {
     for b in 0..33 {
         for g in 0..33 {
             for r in 0..33 {
-                let c = light(RGB { r: axis[r].r, g: axis[g].g, b: axis[b].b }, s)
+                let c = RGB { r: axis[r].r, g: axis[g].g, b: axis[b].b }
+                if calibrated {
+                    let weight = primary_weight(r, g, b)
+                    if weight > 0.0 {
+                        let source = RGB { r: linear[r].r, g: linear[g].g, b: linear[b].b }
+                        let v = calibrate(source, matrix, weight)
+                        c = RGB { r: encoded(encoding, v.r), g: encoded(encoding, v.g), b: encoded(encoding, v.b) }
+                    }
+                }
+                c = light(c, s)
                 if curves_on {
                     c = RGB {
                         r: curve(tables, 1, curve(tables, 0, c.r)),

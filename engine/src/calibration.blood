@@ -1,0 +1,90 @@
+namespace color
+
+// This is an artistic RGB-primary calibration in linear sRGB after white
+// balance, before tone and HSL. The sliders operate on the color basis, so
+// changing one primary can also affect colors containing its complement.
+@derive(Copy)
+priv struct Calibration { red: RGB, green: RGB }
+
+// Rotate each primary's chroma by up to 30 degrees about the gray axis.
+// Positive shifts move red toward yellow, green toward cyan, blue toward
+// magenta. Chroma scale is 0..2. Remove any change in Rec. 709 luminance.
+priv fn primary_delta(index: u64, hue: f32, saturation: f32) -> RGB {
+    let angle = hue * (std.f32.PI / 6.0)
+    let scale = 1.0 + saturation
+    let radial = scale * angle.cos() - 1.0
+    let tangent = scale * angle.sin() * 0.577350269
+    let delta = if index == 0 {
+        RGB { r: radial, g: tangent, b: -tangent }
+    } else if index == 1 {
+        RGB { r: -tangent, g: radial, b: tangent }
+    } else {
+        RGB { r: tangent, g: -tangent, b: radial }
+    }
+    adjust(delta, 1.0, -luminance(delta))
+}
+
+// Center the three matrix columns so their sum is zero. Two independent
+// color differences then suffice and R=G=B always gives an exact zero shift.
+priv fn calibration(s: [f32]) -> Calibration {
+    let r = primary_delta(0, s[0], s[1])
+    let g = primary_delta(1, s[2], s[3])
+    let b = primary_delta(2, s[4], s[5])
+    let mean = RGB {
+        r: (r.r + g.r + b.r) / 3.0,
+        g: (r.g + g.g + b.g) / 3.0,
+        b: (r.b + g.b + b.b) / 3.0,
+    }
+    Calibration {
+        red: RGB { r: r.r - mean.r, g: r.g - mean.g, b: r.b - mean.b },
+        green: RGB { r: g.r - mean.r, g: g.g - mean.g, b: g.b - mean.b },
+    }
+}
+
+priv fn calibrate(c: RGB, m: Calibration, weight: f32) -> RGB {
+    let red = (c.r - c.b) * weight
+    let green = (c.g - c.b) * weight
+    let result = RGB {
+        r: c.r + red * m.red.r + green * m.green.r,
+        g: c.g + red * m.red.g + green * m.green.g,
+        b: c.b + red * m.red.b + green * m.green.b,
+    }
+    // Bring negative channels back into gamut along a constant-luminance
+    // line. Preserve upper headroom for the subsequent highlight recovery.
+    let lo = result.r.min(result.g).min(result.b)
+    if lo < 0.0 {
+        let y = luminance(c)
+        let scale = y / (y - lo)
+        result = adjust(result, scale, y * (1.0 - scale))
+    }
+    result
+}
+
+// Protect every corner of a LUT cell touched by the gray axis. Protecting
+// just its two gray corners can tint interpolated grays after gamut mapping.
+// Blend to full strength over the next two steps of the 33-point lattice.
+@inline
+priv fn primary_weight(r: u64, g: u64, b: u64) -> f32 {
+    let hi = std.num.max(r, std.num.max(g, b))
+    let lo = std.num.min(r, std.num.min(g, b))
+    let distance = hi - lo
+    if distance <= 1 { 0.0 } else if distance == 2 { 0.5 } else { 1.0 }
+}
+
+// Encode with a nonuniform table indexed by sqrt(linear). This concentrates
+// samples near the sRGB toe and avoids three powers per calibrated grid point.
+priv fn prepare_encoding(mut table: [f32]) {
+    for i in 0..2049 {
+        let t = i.to_f32() / 256.0
+        table[i] = encode_srgb(t * t)
+    }
+}
+
+@inline
+priv fn encoded(table: [f32], x: f32) -> f32 {
+    if x <= 0.0031308 { return x * 12.92 }
+    if x >= 64.0 { return encode_srgb(x) }
+    let pos = x.sqrt() * 256.0
+    let index = pos.to_u64()
+    mix(table[index], table[index + 1], pos - index.to_f32())
+}

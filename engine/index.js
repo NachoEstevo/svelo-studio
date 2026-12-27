@@ -34,6 +34,10 @@ function parameters(settings) {
     const [h, s, l] = settings.grading?.[i] ?? []
     packed.push(clamp(h, 0, 360) / 60, clamp(s, 0, 100) / 100, clamp(l) / 100)
   }
+  for (let i = 0; i < 3; i++) {
+    const [hue, saturation] = settings.calibration?.[i] ?? []
+    packed.push(clamp(hue) / 100, clamp(saturation) / 100)
+  }
   for (let i = 0; i < 4; i++) {
     const points = sortedPoints(settings.curves?.[i])
     packed.push(points.length)
@@ -45,7 +49,7 @@ function parameters(settings) {
 export async function createEngine(bytes) {
   if (!bytes) {
     const response = await fetch(new URL('./color.wasm', import.meta.url))
-    if (!response.ok) throw new Error('No se pudo cargar el motor de color.')
+    if (!response.ok) throw new Error('Unable to load the color engine.')
     bytes = await response.arrayBuffer()
   }
   const { instance } = await WebAssembly.instantiate(bytes)
@@ -54,7 +58,7 @@ export async function createEngine(bytes) {
 
   function allocate(size) {
     const ptr = wasm.blood_alloc(size, 16) >>> 0
-    if (!ptr) throw new RangeError('Memoria insuficiente en el motor de color.')
+    if (!ptr) throw new RangeError('The color engine ran out of memory.')
     return ptr
   }
 
@@ -113,7 +117,7 @@ export async function createEngine(bytes) {
     },
     histogram(rgba) {
       if (rgba.BYTES_PER_ELEMENT !== 1 || rgba.length % 4) {
-        throw new TypeError('Se esperaba una imagen RGBA de 8 bits.')
+        throw new TypeError('The histogram requires 8-bit RGBA pixels.')
       }
       reserve(rgba.length)
       new Uint8Array(wasm.memory.buffer, input, rgba.length).set(rgba)

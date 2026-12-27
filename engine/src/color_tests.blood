@@ -62,3 +62,25 @@ test "neutral balance handles a sample spanning both sRGB transfer branches" {
     assert neutral_balance(0.0, 88.0, 80.0, mut wb) == 0
     assert neutral_balance(128.0, 127.0, 255.0, mut wb) == 0
 }
+
+test "calibration preserves linear luminance through negative gamut mapping" {
+    let adjustments: [f32; 6] = [0.9, 1.0, -0.5, 0.8, 1.0, 0.95]
+    let matrix = calibration(adjustments)
+    for i in 0..33 {
+        let x = i.to_f32() / 32.0
+        let c = RGB { r: x, g: 0.2 * x, b: 1.0 - x }
+        let v = calibrate(c, matrix, 1.0)
+        assert (luminance(c) - luminance(v)).abs() < 0.000001
+        assert v.r.min(v.g).min(v.b) >= -0.000001
+    }
+}
+
+test "calibration transfer lookup stays within 0.02 of one 8-bit level" {
+    let table: [f32; 2049] = [0.0; 2049]
+    prepare_encoding(mut table)
+    for i in 0..16385 {
+        let t = i.to_f32() / 2048.0
+        let x = t * t
+        assert (encoded(table, x) - encode_srgb(x)).abs() * 255.0 < 0.02
+    }
+}

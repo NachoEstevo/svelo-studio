@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createEngine, LUT_SIZE } from './index.js'
 import { cubes, encodeCube, MAX_CUBE_BYTES, parseCube } from './cube.js'
+import { auditControls } from './control-audit.mjs'
 
 const bytes = await readFile(process.argv[2] || new URL('./color.wasm', import.meta.url))
 const engine = await createEngine(bytes)
@@ -115,8 +116,28 @@ const full = {
   temperature: -14, tint: 5, vibrance: 19, saturation: -8, grading, balance: 12,
   curves: [curve, curve, curve, curve], hsl: bands.map((_, i) => [i * 4, 9 - i, -8])
 }
+const calibration = [[24, 15], [-16, 10], [8, -9]]
+const calibrated = {...full, calibration}
 const previous = lut(full)
 assert.ok(previous.every(x => x >= 0 && x <= 1))
+assert.deepEqual(lut({...full, calibration: [[0, 0], [0, 0], [0, 0]]}), previous)
+assert.deepEqual(lut({calibration: []}), identity)
+
+// Every corner used to interpolate a neutral must match the uncalibrated
+// lattice, even with all 64 combinations of extreme slider values.
+for (let mask = 0; mask < 64; mask++) {
+  const values = Array.from({length: 6}, (_, i) => (mask & (1 << i)) ? 100 : -100)
+  const table = lut({calibration: [values.slice(0, 2), values.slice(2, 4), values.slice(4)]})
+  assert.ok(table.every(x => x >= 0 && x <= 1))
+  for (let i = 0; i < 32; i++) {
+    for (let corner = 0; corner < 8; corner++) {
+      const point = [i + (corner & 1), i + ((corner >> 1) & 1), i + (corner >> 2)]
+      assert.deepEqual(rgb(table, ...point), rgb(identity, ...point))
+    }
+  }
+}
+const baked = lut(calibrated)
+assert.deepEqual(parseCube(encodeCube(baked)).data, baked)
 
 const exported = parseCube(encodeCube(previous))
 assert.deepEqual(exported.data, previous)
@@ -133,6 +154,7 @@ for (const invalid of [
 ]) assert.throws(() => parseCube(invalid))
 const lutId = 'channel-swap'
 cubes.set(lutId, parseCube(swap))
+auditControls(lut, rgb, lutId)
 assert.deepEqual(lut({lutId, lutAmount: 0}), identity)
 assert.deepEqual(lut({lutId: 'missing'}), identity)
 assert.deepEqual(rgb(lut({lutId}), 8, 16, 24), [0.75, 0.5, 0.25])
@@ -178,5 +200,6 @@ function benchmark(name, run) {
 }
 benchmark('Exposure LUT', () => lut({ exposure: 0.4 }))
 benchmark('Full LUT', () => lut(full))
-benchmark('Full LUT + imported .cube', () => lut({...full, lutId}))
+benchmark('Full LUT + calibration', () => lut(calibrated))
+benchmark('Full LUT + calibration + imported .cube', () => lut({...calibrated, lutId}))
 benchmark('512 × 512 histogram', () => histogram(pixels))
