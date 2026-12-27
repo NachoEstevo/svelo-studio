@@ -1,6 +1,6 @@
 Svelo runs the following models on the local device. All models and the
 runtime are loaded on demand. The Google components are distributed
-unmodified under Apache 2.0. See LICENSE.
+under Apache 2.0. See LICENSE and the graph change below.
 
 MediaPipe MagicTouch, float32, version 1
 Google, Valentin Bazarevsky and contributors
@@ -32,3 +32,13 @@ Converted from NCNN to TensorFlow Lite in docs/masks/sky.py.
 The graph uses 256 px input and retains only the combined sigmoid head.
 sky.tflite
 SHA-256 132ac988b91b9e1d78cf92a969093d332e5d1176ed50fa241c70db8c309b622b
+
+DeepLab EdgeTPU S, Google, ADE20K 32 classes, TensorFlow Lite, int8
+https://www.kaggle.com/models/google/deeplab-edgetpu
+https://www.kaggle.com/api/v1/models/google/deeplab-edgetpu/TfLite/default-argmax-s/1/download
+Original 1.tflite
+SHA-256 dc8e72c4e33315940cb6ade10855716b6bd735a5bc828bfd00dfc4f6ee03e46b
+Modified by Svelo. docs/masks/landscape.py stops at the final convolution,
+before upsampling and argmax, to expose probabilities for edge refinement.
+landscape.tflite
+SHA-256 b962a76e2484a80d01b718d9b4ab8e73333ffd34cb6ec183a2212b19f9d225bc

@@ -76,8 +76,13 @@
 .brush-area{cursor:crosshair}
 #brush-tip{pointer-events:none;position:absolute;aspect-ratio:1;border-radius:100%;border:1.5px solid white;box-shadow:0 0 0 1px #000b,inset 0 0 0 1px #000b;transform:translate(-50%,-50%)}
 @media(max-width:980px){.create-mask button{font-size:11px}.create-mask button svg{width:16px}.mask-row button{padding:0 5px}}
-#portrait-regions,.selection-status{margin:-8px 0 14px;border-radius:9px;background:var(--bg);padding:6px}
-#portrait-regions{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.sky-select{display:flex;flex:1 1 0;min-width:92px}
+#new-sky{border-radius:7px 0 0 7px}
+#more-scenery{border-radius:0 7px 7px 0;border-left:none;flex:0 0 25px;padding:0}
+#more-scenery[aria-expanded=true] svg{transform:rotate(180deg)}
+#portrait-regions,#landscape-regions,.selection-status{margin:-8px 0 14px;border-radius:9px;background:var(--bg);padding:6px}
+#portrait-regions,#landscape-regions{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+#landscape-regions button{font-size:12px;min-height:34px}
 #portrait-regions button{justify-content:flex-start;font-size:12px}
 #portrait-regions button:first-child{color:var(--accent)}
 .selection-status{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-left:12px;font-size:12px}

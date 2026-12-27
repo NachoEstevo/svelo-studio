@@ -26,6 +26,9 @@ export function scoreSelection(truth,rgba,w,h,all=false) {
 }
 
 export function modesFor(group) {
+  if(group==='absent')return ['water','vegetation']
+  if(group==='waterRegion')return ['water']
+  if(group==='vegetation')return ['vegetation']
   if(group==='people')return ['people','subject']
   return ['animals','objects','transport'].includes(group)?['subject']:['sky']
 }
@@ -61,13 +64,13 @@ export async function scorePhoto(entry,file,truth,modes=modesFor(entry.group)) {
 export function summarize(rows) {
   const groups=new Map()
   for(const r of rows){
-    const key=r.iou===null?'No sky':r.mode==='subject'?r.group+' · click':r.mode
+    const key=r.iou===null?'No '+(r.mode||'sky'):r.mode==='subject'?r.group+' · click':r.mode
     if(!groups.has(key))groups.set(key,[])
     groups.get(key).push(r)
   }
   return Array.from(groups,([key,list])=>{
     const mean=fn=>list.reduce((s,r)=>s+fn(r),0)/list.length
-    const value=key==='No sky'?mean(r=>r.coverage>.01):mean(r=>r.iou)
+    const value=key.startsWith('No ')?mean(r=>r.coverage>.01):mean(r=>r.iou)
     const edge=list.reduce((s,r)=>s+r.edge,0)
     const acc=edge?1-list.reduce((s,r)=>s+r.errors,0)/edge:null
     const median=list.map(r=>r.ms).sort((a,b)=>a-b)[list.length>>1]

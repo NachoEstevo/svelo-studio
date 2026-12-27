@@ -4,6 +4,7 @@ import {button} from './icons.js'
 const names={
   subject:'Subject',sky:'Sky',fastSky:'Sky',background:'Background',people:'People',
   face:'Face',hair:'Hair',skin:'Skin',body:'Body skin',clothes:'Clothes',accessories:'Accessories',
+  water:'Water',vegetation:'Vegetation',
 }
 const portraits=[
   ['pick','Pick one face'],['face','All faces'],['people','All people'],['hair','Hair'],
@@ -18,15 +19,24 @@ export function setupSubject(container,ctx) {
   container.innerHTML=`<div class="row geo-tools create-mask">
     ${button('new-subject','Select a subject or object with a click','subject','Subject','outline')}
     ${button('new-portrait','Select people or portrait regions','people','People','outline')}
-    ${button('new-sky','Select sky','sky','Sky','outline')}
+    <div class="sky-select">
+      ${button('new-sky','Select sky','sky','Sky','outline')}
+      ${button('more-scenery','More landscape selections','down','','outline',13)}
+    </div>
     </div><div id="portrait-regions" hidden>
       ${portraits.map(([id,label])=>`<button data-select="${id}">${label}</button>`).join('')}
+    </div>
+    <div id="landscape-regions" hidden>
+      <button data-select="water">Water</button>
+      <button data-select="vegetation">Vegetation</button>
     </div>
     <div class="selection-status" hidden>
       <span role="status"></span><button class="outline">Cancel</button>
     </div>`
-  const [subject,people,sky]=container.firstElementChild.children
+  const [subject,people,scenery]=container.firstElementChild.children
+  const [sky,more]=scenery.children
   const parts=container.querySelector('#portrait-regions')
+  const regions=container.querySelector('#landscape-regions')
   const status=container.lastElementChild
   const controls=container.querySelectorAll('button:not(.selection-status button)')
   const {photo,s}=ctx
@@ -41,10 +51,12 @@ export function setupSubject(container,ctx) {
       b.disabled=limit()
       b.classList.remove('active')
     }
-    status.hidden=parts.hidden=true
+    status.hidden=parts.hidden=regions.hidden=true
     people.setAttribute('aria-expanded',false)
+    more.setAttribute('aria-expanded',false)
   }
   function begin(target,text){
+    ctx.cancelSelection?.()
     end()
     ctx.cancelSelection=end
     target.classList.add('active')
@@ -91,12 +103,19 @@ export function setupSubject(container,ctx) {
   status.lastElementChild.onclick=end
   subject.onclick=()=>choose('subject',subject,'Click inside a person, animal or object.')
   sky.onclick=()=>run('sky',sky)
-  people.setAttribute('aria-controls',parts.id)
-  people.onclick=()=>{
-    parts.hidden=!parts.hidden
-    people.classList.toggle('active',!parts.hidden)
-    people.setAttribute('aria-expanded',String(!parts.hidden))
+  for(const [toggle,panel] of [[people,parts],[more,regions]]){
+    toggle.setAttribute('aria-controls',panel.id)
+    toggle.onclick=()=>{
+      const open=panel.hidden
+      ctx.cancelSelection?.()
+      end()
+      panel.hidden=!open
+      toggle.classList.toggle('active',open)
+      toggle.setAttribute('aria-expanded',String(open))
+      if(open)ctx.cancelSelection=end
+    }
   }
+  for(const b of regions.children)b.onclick=()=>run(b.dataset.select,more)
   for(const b of parts.children)b.onclick=()=>{
     const part=b.dataset.select
     if(part==='pick')choose('face',people,'Click the cheek or forehead of one person.')

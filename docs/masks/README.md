@@ -25,3 +25,29 @@ cmp /tmp/sky.tflite assets/subject/sky.tflite
 ```
 
 The graph retains the FP16 coefficients, aligned interpolation and final sigmoid. With the optional third argument `384`, it matches the upstream model's input dimensions. On the Fitz Roy sample the converted 384-pixel graph and NCNN agreed on all 147,456 binary classifications with a maximum probability difference of 0.0000052. The shipped graph uses 256 pixels. In a separate test on [60 airplane scenes](https://vision.ime.usp.br/~pmiranda/downloads/sky/SkyDataset.html) the smaller graph used about 152 MiB of worker WASM memory versus 302 MiB at 384. These allocations exclude the editor, browser and GPU. The Python tools are only needed to rebuild the model and test data.
+
+## Additional reference sets
+
+For each additional run, use a fresh folder containing the same two panoptic annotation files. Select the matching folder in the benchmark. Each set alternates tuning and evaluation photos. IDs reserved for one group are excluded from later groups.
+
+```sh
+/tmp/svelo-masks/bin/python docs/masks/coco.py /path/to/horizon-checks --horizons
+/tmp/svelo-masks/bin/python docs/masks/coco.py /path/to/landscape-checks --landscape
+```
+
+- **Horizons** uses 360 new photos. Each half includes 30 with snow, 45 with water, 25 with mountains or rocks, 20 with trees, 20 with buildings, 20 with at least 40% sky, and 20 with snow or sea and no labeled sky. Groups are assigned in that order. A scene can contain several of these elements.
+- **Landscape** uses another 260 photos. Each half includes 50 water selections, 50 vegetation selections and 30 photos without either annotation. The benchmark tries both labels on the last 30. Water combines rivers, sea and other water. Vegetation combines grass, trees, flowers and potted plants. A playing field, even a grass field, can be annotated separately. Treat reference mismatches with care.
+- Enable **Replace skies** for either sky set. The browser runs the actual studio renderer with Blue and Rose alternately, foreground lighting off, full opacity and no touch-ups. The [implementation](../../tests/sky-quality.js) computes both mask overlap and the visible effect of the composite. Rejected sky masks count as misses. Change percentages pool pixels from accepted photos and skip unlabeled pixels.
+
+## Build the scene model
+
+The second model is [Google DeepLab EdgeTPU S](https://www.kaggle.com/models/google/deeplab-edgetpu), TensorFlow Lite `default-argmax-s` version 1. Use the same Python environment as the sky model. Download and unpack the [original archive](https://www.kaggle.com/api/v1/models/google/deeplab-edgetpu/TfLite/default-argmax-s/1/download) into its own directory.
+
+```sh
+/tmp/svelo-masks/bin/python docs/masks/landscape.py /path/to/1.tflite /tmp/landscape.tflite
+cmp /tmp/landscape.tflite assets/subject/landscape.tflite
+```
+
+The script checks the original and output digests and exposes the last 32-channel convolution before the resize and argmax. The worker uses [ADE20K label IDs](https://github.com/CSAILVision/semantic-segmentation-pytorch/blob/master/data/object150_info.csv) 3 for sky, 22 and 27 for water and 5, 10 and 18 for vegetation. Inputs are signed 8-bit RGB, 512 × 512. A common offset cancels in the softmax. The worker interpolates the 32 × 32 probability grid and uses the same Blood guide as the sky path. The original weights are unchanged.
+
+We compared three models on 320 tuning images with cached specialist outputs. On the 260 positive frames, a simple spatial bound on a 256 × 256 grid yielded mean sky overlap of 84.37% for XS, 86.73% for S and 86.85% for M. Their median inference times in an already running Chrome worker were 123, 209 and 306 ms. These measurements exclude startup, the specialist and final edge refinement. We chose S for the studio.

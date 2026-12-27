@@ -42,12 +42,19 @@ def select(group, count, classes, minimum, needs=(), exclude=()):
                             key=lambda s: -s['area'])
         if classes and (not candidates or candidates[0]['area'] < minimum*total):
             continue
+        used.add(i)
+        split = 'tune' if found%2 == 0 else 'test'
+        found += 1
+        if reserve or group in ('mountain','architecture','road'):
+            if found == count*2:
+                return
+            continue
         with archive.open('panoptic_val2017/'+raw['file_name']) as fh:
             mask = np.array(Image.open(io.BytesIO(fh.read())).convert('RGB'), dtype=np.uint32)
         ids = mask[:,:,0] + 256*mask[:,:,1] + 65536*mask[:,:,2]
         target = np.zeros_like(ids, dtype=np.uint8)
         target[ids == 0] = 255  # unlabeled, omitted from all counts
-        info = dict(id=f'{i:012}', group=group, split='tune' if found%2 == 0 else 'test')
+        info = dict(id=f'{i:012}', group=group, split=split)
         if candidates:
             best = candidates[0]
             info['category'] = names[best['category_id']]
@@ -64,16 +71,18 @@ def select(group, count, classes, minimum, needs=(), exclude=()):
                     if s['category_id'] == 1 and s['iscrowd']:
                         target[ids == s['id']] = 255
             target[ids == best['id']] = 1
+        if group in ('vegetation', 'waterRegion'):
+            for s in candidates:
+                target[ids == s['id']] = 1
         (root/'reference'/(info['id']+'.bin')).write_bytes(target.tobytes())
         suite.append(info)
-        used.add(i)
-        found += 1
         if found == count*2:
             return
     raise ValueError((group,found,count))
 
 
 with zipfile.ZipFile(root/'panoptic_val2017.zip') as archive:
+    reserve = '--horizons' in sys.argv or '--landscape' in sys.argv
     select('water', 20, [187], .04, [155,178,148])
     select('trees', 25, [187], .04, [184])
     select('buildings', 25, [187], .04, [197,128,95])
@@ -85,6 +94,26 @@ with zipfile.ZipFile(root/'panoptic_val2017.zip') as archive:
     select('animals', 20, range(16,26), .05)
     select('transport', 20, range(2,10), .05)
     select('objects', 20, range(27,91), .05)
+    if '--horizons' in sys.argv or '--landscape' in sys.argv:
+        # Disjoint challenge set. Keep the general suite's IDs reserved.
+        reserve = '--landscape' in sys.argv
+        select('snow', 30, [187], .05, [159])
+        select('water', 45, [187], .05, [155,178,148])
+        select('mountains', 25, [187], .05, [192,198])
+        select('trees', 20, [187], .05, [184])
+        select('buildings', 20, [187], .05, [197,128,95])
+        select('open', 20, [187], .4)
+        select('other', 20, [], 0, [159,155], [187])
+    if '--landscape' in sys.argv:
+        # Reserve groups explored during calibration, including unsupported
+        # classes, so the negatives and remaining assignments are stable.
+        reserve = False
+        select('mountain', 30, [192], .05)
+        select('waterRegion', 50, [148,155,178], .08)
+        select('vegetation', 50, [184,193,119,64], .08)
+        select('architecture', 50, [128,197], .08)
+        select('road', 40, [149], .08)
+        select('absent', 30, [], 0, exclude=[192,148,155,178,184,193,119,64,128,197,149])
 
 (root/'suite.json').write_text(json.dumps(suite,indent=2))
 
