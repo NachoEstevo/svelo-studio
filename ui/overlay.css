@@ -14,6 +14,7 @@ dialog label{display:grid;gap:6px;color:#c9cbd2}
 dialog :is(select,input:not([type=range])){height:39px;border-radius:7px;padding:0 10px;border:1px solid #45474b;background:#17181b;color:#fff;width:100%}
 dialog :is(.primary,.danger){height:40px;width:100%;margin-top:5px}
 dialog p{color:#c9cbd2;line-height:1.6;margin-bottom:10px;overflow-wrap:anywhere}
+dialog p a{display:inline-block;color:var(--accent);text-underline-offset:3px;margin-top:10px}
 dialog .values{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--edge);color:var(--muted)}
 dialog .values span{color:var(--text);text-align:right;overflow-wrap:anywhere}
 dialog img{max-height:150px;width:100%;object-fit:contain;margin-bottom:16px}

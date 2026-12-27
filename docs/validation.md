@@ -1,6 +1,6 @@
 # Verification and performance
 
-Results from a local Apple M4 Pro on December 26, 2026. The reference run used Node.js 26, Blood 0.0.24, Chrome 159 and WebKit 26. Browser checks used isolated profiles. A WebKit run alone cannot establish compatibility with a particular Safari or iOS release.
+Results from a local Apple M4 Pro on December 26–27, 2026. The reference run used Node.js 26, Blood 0.0.24, Chrome 159 and WebKit 26. Browser checks used isolated profiles. A WebKit run alone cannot establish compatibility with a particular Safari or iOS release.
 
 ## Run the checks
 
@@ -8,10 +8,11 @@ Results from a local Apple M4 Pro on December 26, 2026. The reference run used N
 | --- | --- |
 | `(cd engine && blood check && blood test --release && blood lint)` | Type check, 22 native tests and lint. The reference build passed with zero findings. |
 | `npm run build` | Rebuilds the 74,547-byte WebAssembly binary with Blood and wasm-ld. The reference rebuild matched the committed file. |
-| `npm test` | 138 Node tests, followed by the compiled engine checks. Includes noise estimates, crop and mask transforms, history, Lab, CIEDE2000, export metadata, 56 global color controls and 96 tone ramps. |
+| `npm test` | 139 Node tests, followed by the compiled engine checks. Includes noise estimates, crop and mask transforms, history, Lab, CIEDE2000, export metadata, 56 global color controls and 96 tone ramps. |
 | `node tests/color-accuracy.mjs` | Compares an RGB16F interpolation model to an independent exposure reference. [Results and assumptions](color-accuracy.md). |
 | [Renderer and 24 MP benchmark](http://127.0.0.1:4173/tests/renderer.html?stress) | Geometry, alpha, split view, sample readings, overlays, masks, detail, supported encoders, seams, zoom versus export, and timings. |
 | [Verify X-Trans](http://127.0.0.1:4173/tests/raw-performance.html) | Select **Verify X-Trans** and choose a local RAF. Compare the preview, refined frame, direct development and serial reference at native and Fit resolution. |
+| [Portrait comparison](http://127.0.0.1:4173/tests/portrait.html) | Inspect [six native RAW samples](portrait-raw.md) with sharpening off. Compare the v6 and v7 noise filters and isolate Point Color's effect on local lightness and color. |
 | [Multiscale checks](http://127.0.0.1:4173/tests/multiscale.html) | Compare correlated noise, strands, fabric and skin texture against a clean reference. [Inspect native camera crops](high-iso.md). |
 | [Adaptive detail](http://127.0.0.1:4173/tests/raw-detail.html?bench=1) | Test noise reduction, stripe and edge contrast, the sharpening mask, native zoom, tiled output and draw times. [Measurements and camera files](raw-detail.md). |
 | [HueSatMap](http://127.0.0.1:4173/tests/huesat.html) | Compare GPU output with Blood on dual 2D and 3D tables, white balance, masks, extended highlights, tiled P3 export and the original frame. |
@@ -24,7 +25,7 @@ Results from a local Apple M4 Pro on December 26, 2026. The reference run used N
 | [Selection](http://127.0.0.1:4173/tests/subject.html) | Skyline coverage, ground exclusion, an interactive subject mask and its saved image. |
 | [Optics and repair](http://127.0.0.1:4173/tests/optics.html) | Source pins across tiles, channel shifts, zoom, tile edges and export. |
 
-Run `npm start` before opening the nine browser pages. All completed on Chrome and WebKit. The renderer page also simulates context loss when the browser exposes the test extension. For a lighter check, omit `?stress` from the renderer URL.
+Run `npm start` before opening the browser checks. All completed on Chrome and WebKit. The renderer page also simulates context loss when the browser exposes the test extension. For a lighter check, omit `?stress` from the renderer URL.
 
 ## RAW performance
 

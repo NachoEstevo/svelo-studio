@@ -130,7 +130,8 @@ export function shortcuts(){
 function about(){
   modal('About Svelo',`<p>Svelo is a local photo editor. The color engine runs on Blood 0.0.24 and WebAssembly. WebGL 2 renders the preview and export.</p>
     <p>Your photos and edits live in this browser. Clearing site data removes your library. Keep your originals and download finished work.</p>
-    <p class="hint">Import supported camera RAW files, JPEG, PNG, WebP and AVIF. HEIC and HEIF depend on your browser. Sample photos courtesy of Unsplash.</p>`)
+    <p class="hint">Import supported camera RAW files, JPEG, PNG, WebP and AVIF. HEIC and HEIF depend on your browser. Sample photos courtesy of Unsplash.</p>
+    <p><a href="tests/portrait.html" target="_blank" rel="noopener">Compare skin texture on a RAW portrait ↗</a></p>`)
 }
 
 export function dialogs(ctx,library,select) {

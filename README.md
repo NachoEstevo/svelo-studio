@@ -43,6 +43,8 @@ Earlier RAW edits retain their original rendering. Choose **Make linear copy** o
 
 ## Point Color and Skin
 
+**Editing a high-ISO portrait?** Open the [local RAW comparison](http://127.0.0.1:4173/tests/portrait.html) and click a cheek or eyelash. Compare two versions of **Protect skin** with the same noise settings, then see the separate effect of **Skin** color uniformity. The file stays out of the library. [Six camera files, results and limitations](docs/portrait-raw.md).
+
 ![Point Color in Skin mode with a sampled cheek, three uniformity controls and a subject selection button](docs/images/skin.jpg)
 
 1. Press **D**, choose **Skin** and click **Try a sample portrait** or use your own photo. Sample a cheek in even light. Svelo uses the person's own color as the reference. It starts at 45% hue uniformity, 24% chroma uniformity and zero lightness uniformity to keep natural shading. No blur is applied.
