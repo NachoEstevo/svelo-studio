@@ -77,6 +77,18 @@ export function rawPanel(panel,ctx) {
     if(scene.whiteBalanceSource==='camera'){
       slider(controls,ctx,ctx.s,'reconstruction',{name:'Reconstruct channels',range:[0,100]})
       controls.lastChild.title='Estimate missing color from nearby pixels and surviving channels. Fully clipped pixels stay unchanged.'
+      if(ctx.s.recoveryLegacy){
+        const upgrade=document.createElement('button')
+        upgrade.className='outline'
+        upgrade.textContent='Use updated recovery'
+        upgrade.title='Reduce color fringes at clipped edges. Undo to return to the saved rendering.'
+        upgrade.onclick=()=>{
+          ctx.s.recoveryLegacy=false
+          ctx.commit('Update channel recovery')
+          ctx.refresh()
+        }
+        controls.append(upgrade)
+      }
     }
     slider(controls,ctx,ctx.s,'recovery',{name:'Highlight color blend',range:[0,100],reset:rawDefaults.recovery})
     const hint=scene.whiteBalanceSource==='camera'?'Reconstruct missing color, then blend to soften casts.':'Blend to soften color casts.'

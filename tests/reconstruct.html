@@ -35,6 +35,10 @@ function patch(x) {
   if(x<700) return Math.abs(x-650)<=2 ? [1,0,0] : [.8,.04,.04]
   if(x>=800&&x<900) return Math.abs(x-850)<=2 ? ideal : [x<850 ? .51 : .95,.315,.215]
   if(x>=900&&x<1000) return Math.abs(x-950)<=2 ? [1,.81,.6] : [.82,.27,.2]
+  // A soft clipping boundary under colored light. The surviving guides
+  // could suggest 1.41 in red even though every neighbor is barely dimmer.
+  if(x>=1200&&x<1300) return x===1250 ? [1,.15,.15] : [.94,.10,.10]
+  if(x>=1300&&x<1400) return x===1350 ? [1,.60,.60] : [.94,.40,.40]
   // The closest valid donor at these two seams is in the next export tile.
   for(const edge of [768,2048]) if(x>=edge-24 && x<edge+6) return ideal
   return half(ideal)
@@ -73,6 +77,14 @@ try{
   const after=sample(50)
   check('Disagreement between plausible donors attenuates the correction',sample(850)[0]<after[0]-10)
   check('Extrapolation is limited to one additional stop',near(sample(950),expected([2,.81,.6])))
+  check('A weak guide at a shallow clipping edge suppresses the bright fringe',
+    near(sample(1250),expected([1.123,.15,.15])))
+  check('A strong guide retains the full estimated highlight',
+    near(sample(1350),expected([1.41,.60,.60])))
+  r.draw({...full,recoveryLegacy:true})
+  check('Earlier projects keep the original recovery response',near(sample(1250),expected([1.41,.15,.15])))
+  r.draw(full)
+  check('Switching projects restores the current confidence rule',near(sample(1250),expected([1.123,.15,.15])))
   const before=r.sampleOriginal(50.5/width,(y+.5)/height)
   r.draw(base)
   check('Before comparison keeps measured channels',near(r.sampleOriginal(50.5/width,(y+.5)/height),before,0))

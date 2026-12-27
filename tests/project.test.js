@@ -125,7 +125,7 @@ async function rewriteManifest(blob,edit) {
   const view = new DataView(bytes.buffer)
   const end = 44+view.getUint32(8,true)
   const data = JSON.parse(await blob.slice(44,end).text())
-  assert.equal(data.renderer,12)
+  assert.equal(data.renderer,13)
   edit(data)
   const manifest = new TextEncoder().encode(JSON.stringify(data))
   view.setUint32(8,manifest.length,true)
@@ -338,4 +338,33 @@ test('Portable sky settings require a compatible renderer and a valid brush mask
     const bad=await rewriteManifest(blob,m=>Object.assign(m.data.history[1].settings.sky,invalid))
     await assert.rejects(readProject(bad),/damaged|Invalid editing/)
   }
+})
+
+test('Old linear histories keep channel recovery until an explicit, reversible upgrade',async()=>{
+  const {preserveRecovery}=await import('../lib/settings.js')
+  const item=photo()
+  item.data.process='scene'
+  record(item.data,{...defaults(),reconstruction:87},'Reconstruct channels')
+  item.data.cursor=0
+  const blob=await packProject(item,file)
+  const v12=await rewriteManifest(blob,m=>{
+    m.renderer=12
+    for(const {settings} of m.data.history)delete settings.recoveryLegacy
+  })
+  const old=await readProject(v12)
+  assert.ok(old.data.history.every(({settings})=>settings.recoveryLegacy))
+  const reopened=await restoreProject(library,old)
+  assert.equal(reopened.data.cursor,0)
+  reopened.data.cursor=1
+  const legacy=reopened.data.history[1].settings
+  assert.equal(styleFrom(legacy).recoveryLegacy,undefined)
+  assert.equal(applyStyle({...legacy},defaults()).recoveryLegacy,true)
+  assert.equal(applyStyle(defaults(),legacy).recoveryLegacy,false)
+  record(reopened.data,{...legacy,recoveryLegacy:false},'Update channel recovery')
+  const packed=await packProject({...item,data:reopened.data},file,true)
+  const roundtrip=await readProject(packed)
+  preserveRecovery(roundtrip.data)
+  assert.deepEqual(roundtrip.data.history.map(({settings})=>settings.recoveryLegacy),[true,true,false])
+  const invalid=await rewriteManifest(blob,m=>m.data.history[0].settings.recoveryLegacy=1)
+  await assert.rejects(readProject(invalid),/settings/)
 })

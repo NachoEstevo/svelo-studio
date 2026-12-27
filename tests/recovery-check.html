@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Highlight recovery · Svelo</title>
+<link rel="icon" href="../assets/svelo.svg">
+<style>
+@font-face{font-family:"DM Sans";font-weight:100 1000;font-display:swap;src:url('../assets/fonts/dmsans.woff2') format('woff2')}
+:root{
+  color-scheme:dark;--edge:#303134;--muted:#a4a6ad;--accent:#89dfd4;--text:#eeeff1;
+  font:500 14px/1.45 "DM Sans",sans-serif;font-variant-numeric:tabular-nums;
+  background:#101113;color:var(--text);-webkit-font-smoothing:antialiased
+}
+*{box-sizing:border-box}
+body{max-width:1100px;padding:26px clamp(16px,4vw,42px) 42px;margin:auto}
+header,.tools,.filters{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header{font-size:19px;font-weight:760;letter-spacing:-.7px;margin-bottom:28px}
+header a{margin-left:auto;font-size:13px;color:var(--muted);text-decoration:none;letter-spacing:0}
+header span{color:var(--muted);font-weight:500}
+a:hover{color:white}
+h1,p{margin:0}
+h1{font-size:clamp(28px,4vw,39px);letter-spacing:-1.4px;line-height:1.15}
+p,small,.tools,.filters,footer{font-size:13px;color:var(--muted)}
+p{margin-top:10px;max-width:86ch}
+.tools{margin:22px 0 8px}
+input,select,button{font:inherit;accent-color:var(--accent)}
+select,button{
+  cursor:pointer;border:1px solid #43464a;border-radius:8px;background:#26282b;
+  color:var(--text);padding:0 10px;max-width:100%;height:35px
+}
+select:hover,button:hover{background:#35373a;border-color:#5f636a}
+button:disabled,select:disabled{cursor:default;opacity:.5}
+button.primary{background:var(--accent);color:#101e20;font-weight:700}
+button.primary:hover{filter:brightness(1.08)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:18px 0;border:solid var(--edge);border-width:1px 0;margin:20px 0}
+#stats b{display:block;font-size:clamp(20px,2.75vw,28px);font-weight:650;letter-spacing:-.65px}
+#stats small{display:block;font-size:12px}
+.filters{justify-content:space-between}
+.scroll{overflow-x:auto;margin:8px 0 15px}
+table{width:100%;border-spacing:0;white-space:nowrap;font-size:13px}
+tr:hover td{background:#191a1d}
+td,th{text-align:right;padding:11px 9px;border-bottom:1px solid #26282b}
+th{font-size:12px;color:var(--muted);font-weight:560}
+td:first-child,th:first-child{text-align:left;padding-left:0}
+td small{display:block;font-size:12px}
+.teal{color:var(--accent)}
+.warm{color:#ffc68e}
+details{margin-top:20px}
+summary{cursor:pointer}
+@media(max-width:680px){
+  body{padding-top:18px}
+  header{margin-bottom:23px}
+  #stats{grid-template-columns:1fr 1fr}
+  td:first-child,th:first-child{position:sticky;left:0;background:#101113}
+}
+</style>
+<header>
+  <img src="../assets/svelo.svg" width="31" height="31" alt=""> Svelo <span>/</span> <span>Lab</span>
+  <a href="camera-check.html">Camera color ↗</a>
+</header>
+<main>
+  <h1>Highlight recovery</h1>
+  <p>Compare camera-channel error before and after reconstructing clipped highlights. Lower error is better. Open local RAWs to repeat the comparisons in this browser.</p>
+  <div class="tools">
+    <input type="file" id="input" multiple hidden>
+    <button class="primary" id="open">Choose test RAWs</button>
+    <label>Simulation
+      <select id="ev">
+        <option value="0">Original test EV</option>
+        <option value="-0.5">−0.5 EV</option>
+        <option value="0.5">+0.5 EV</option>
+      </select>
+    </label>
+    <button id="reset" disabled>Saved results</button>
+    <button id="save">Save JSON</button>
+  </div>
+  <small id="status" role="status"></small>
+  <div id="stats" aria-live="polite"></div>
+  <div class="filters">
+    <select id="group" aria-label="Capture group">
+      <option value="brackets">Physical brackets</option>
+      <option value="sim">Simulated clipping</option>
+      <option value="validation">Additional photographs</option>
+    </select>
+    <select id="metric" aria-label="Samples to compare">
+      <option value="all">All scored channels</option>
+      <option value="one">One clipped channel</option>
+      <option value="two">Two clipped channels</option>
+      <option value="edge">Clipping boundaries</option>
+    </select>
+  </div>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Native crop</th><th>Samples</th><th>Off</th><th>v12 · Full</th><th>v13 · Half</th><th>v13 · Full</th><th>Excess peaks · v12 → v13</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <footer>Errors use one channel saturation level as the unit. Teal means less error or fewer peaks than v12. Amber means more. A dash indicates no eligible samples.</footer>
+  <details>
+    <summary>Method and source files</summary>
+    <p>For physical brackets, the next shorter exposure supplies the comparison. Each pair has its own sensor gain and position adjustment. Moving clouds and leaves make these references approximate. For simulations, Svelo clips a brighter copy of an uncapped camera sample and compares it to its known value. Exposure variation applies only to new simulations.</p>
+    <p>Each native 768 × 640 crop excludes the 25-pixel border. A peak counts when the signal exceeds the local 3 × 3 reference maximum by more than 5% of the sensor range and the absolute error also grows by more than 5% of that range. Counts flag potential fringes. An individual peak may be invisible after display rendering.</p>
+    <p>Use the command in docs/recovery-check/README.md to fetch verified originals. Choose all files or a subset. Physical measurements need adjacent Canon exposures. Files remain in this tab. The editor library stays untouched.</p>
+  </details>
+</main>
+<script type="module">
+import {crops,files} from '../docs/recovery-check/inputs.js'
+import saved from '../docs/recovery-check/measurements.js'
+import {runChecks} from './recovery-check-runner.js'
+
+const ui=id=>document.getElementById(id)
+const input=ui('input'),group=ui('group'),metric=ui('metric'),status=ui('status')
+const format=n=>n.toLocaleString('en-US')
+const error=n=>n==null?'—':n.toFixed(4)
+const compare=(a,b)=>a==null||b===a?'':b<a?'teal':'warm'
+const kind=c=>c.reference?'brackets':c.validation?'validation':'sim'
+const spec=label=>crops.find(c=>c.label===label)
+let report=saved,variation=0
+
+function table(){
+  const set=report.v13.filter(r=>kind(spec(r.label))===group.value)
+  let total=0,off=0,earlier=0,current=0,peaks=0,priorPeaks=0
+  document.querySelector('tbody').innerHTML=set.map(row=>{
+    const region=spec(row.label)
+    const a=report.v12.find(r=>r.label===row.label)[metric.value],b=row[metric.value]
+    total+=b.n
+    off+=b.n*b.off
+    earlier+=a.n*a.full
+    current+=b.n*b.full
+    priorPeaks+=a.halo
+    peaks+=b.halo
+    const label=region.reference?region.file+' / '+region.reference:files[region.file].camera+' · +'+(region.ev+variation)+' EV'
+    return '<tr><td>'+row.label+'<small>'+label+'</small></td><td>'+format(b.n)+'</td><td>'+error(b.off)+
+      '</td><td>'+error(a.full)+'</td><td>'+error(b.half)+'</td><td class="'+compare(a.full,b.full)+'">'+error(b.full)+
+      '</td><td class="'+compare(a.halo,b.halo)+'">'+format(a.halo)+' → '+format(b.halo)+'</td></tr>'
+  }).join('')
+  const value=(name,text,shade='')=>'<div><small>'+name+'</small><b class="'+shade+'">'+text+'</b></div>'
+  const change=(a,b)=>a?((a-b)/a*100).toFixed(2)+'%':'—'
+  ui('stats').innerHTML=value('Scored channels',format(total))+value('Error reduction · v12',change(off,earlier))+
+    value('Error reduction · v13',change(off,current),compare(earlier,current))+
+    value('Excess peaks · v12 → v13',format(priorPeaks)+' → '+format(peaks),compare(priorPeaks,peaks))
+}
+
+function show(data,ev){
+  report=data
+  variation=ev
+  for(const item of group.options)item.disabled=!data.v13.some(r=>kind(spec(r.label))===item.value)
+  if(group.selectedOptions[0].disabled)group.value=[...group.options].find(o=>!o.disabled).value
+  status.textContent=(data===saved?'Saved results':'Local measurements')+' · '+data.v13.length+' native crops'
+  ui('reset').disabled=data===saved
+  table()
+}
+
+async function run(){
+  if(!input.files.length)return
+  const controls=['open','reset','save','ev'].map(ui)
+  for(const el of controls)el.disabled=true
+  document.body.dataset.result='running'
+  try{
+    const ev=Number(ui('ev').value)
+    const data=await runChecks(input.files,ev,(n,total,name)=>{
+      status.textContent='Developing '+name+' · '+n+' of '+total
+    })
+    show(data,ev)
+    document.body.dataset.result='pass'
+  }catch(error){
+    status.textContent=error.message
+    document.body.dataset.result='fail'
+  }finally{
+    input.value=''
+    for(const el of controls)el.disabled=false
+    ui('reset').disabled=report===saved
+  }
+}
+
+ui('save').onclick=()=>{
+  const blob=new Blob([JSON.stringify({variation,...report})],{type:'application/json'})
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(blob)
+  link.download='svelo-recovery.json'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+}
+ui('open').onclick=()=>input.click()
+ui('reset').onclick=()=>{
+  ui('ev').value='0'
+  show(saved,0)
+  document.body.dataset.result='saved'
+}
+input.onchange=run
+group.onchange=metric.onchange=table
+show(saved,0)
+document.body.dataset.result='saved'
+</script>
+</html>

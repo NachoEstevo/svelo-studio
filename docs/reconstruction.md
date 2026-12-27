@@ -11,7 +11,8 @@ The [shader](../render/reconstruct.js) reads [linear camera samples](scene-input
 1. A channel above 99.7% of its estimated limit is a candidate. Its weight reaches one at 99.9%. Dark, noisy channels and channels close to clipping have less influence as guides. A completely saturated center has no guide and receives no correction.
 2. For a candidate, the renderer checks eight directions at four distances, up to 8–24 pixels along each axis depending on the image size. It fits a brightness ratio between the surviving channels and each neighboring sample by least squares. The center supplies the fine detail. A neighbor only contributes a color relationship.
 3. Highly dissimilar color directions, extreme brightness jumps and saturated donor channels lose weight. Variance between estimates and weak support reduce confidence. Two clipped channels leave only one useful guide, making edges between different colors particularly ambiguous.
-4. The slider scales the estimated extra signal. The correction cannot lower a measurement or add more than one camera saturation level per channel. The later highlight blend and tone controls can still change all three output components.
+4. Renderer 13 also includes predictions down to 70% of saturation when assessing disagreement. Their correction stays zero below the measured value. Nearby donors can contribute up to 99.7% of saturation. If the eight immediate neighbors show a shallow transition into clipping and the remaining signal is weak, the renderer attenuates the estimate by up to 70%. This reduces bright fringes on hair and colored lights without extra texture reads. Earlier projects keep the previous thresholds.
+5. The slider scales the estimated extra signal. The correction cannot lower a measurement or add more than one camera saturation level per channel. The later highlight blend and tone controls can still change all three output components.
 
 The operation skips the neighborhood search for ordinary pixels. The [native zoom window](../render/window.js) and [export tiles](../render/export.js) include margins for the entire sampling footprint. Repair spots sample their own neighborhood. Lens color shifts apply to donor planes as well.
 
@@ -29,4 +30,10 @@ A local check on an Apple M4 Pro alternated 24 draws per setting after warm-up. 
 | Sony ILCE-7M3 | 13,840 | 1.4 / 1.6 ms | 1 / 1 ms |
 | Nikon D750 | 2,216 | 0.9 / 1.0 ms | 1 / 1 ms |
 
-Values are the upper median at each browser’s timer precision. The pixel counts describe where the filter acted. Only the synthetic checks have a known unclipped reference.
+Values are the upper median at each browser’s timer precision. The pixel counts describe where the filter acted.
+
+## Reference exposures
+
+The [recovery measurements](recovery-check/README.md) compare five adjacent pairs from a six-frame Canon bracket with 28 other native crops from 22 RAW photographs under controlled simulated clipping. At full strength, mean absolute channel error fell 3.04% on the physical pairs, 21.31% on the main simulations and 17.25% on eight additional photographs. Errors increased at some moving cloud boundaries. Broad plateaus remained unrecoverable.
+
+Open the [interactive comparison](http://127.0.0.1:4173/tests/recovery-check.html) to isolate one or two clipped channels and inspect boundaries separately. On red stage light or blue LEDs, check both 50% and 100% at native scale. Lower the amount if a bright outline appears.
