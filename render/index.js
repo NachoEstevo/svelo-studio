@@ -1,3 +1,4 @@
+import {bakeColor} from './bake.js'
 import { createEngine } from '../engine/index.js'
 import { geometry, sourceSize } from './geometry.js'
 import { createPipeline, createTarget, createTexture, upload } from './pipeline.js'
@@ -134,6 +135,7 @@ export async function createRenderer(canvas) {
 
   return {
     engine, highPrecision, limit, setSource, draw, histogram, sample, sampleOriginal, inspect, dispose,
+    bakeColor: settings=>bakeColor(gl,pipeline,engine,settings,highPrecision),
     sampleBase: (x,y)=>samplePatch(x,y,false,true),
     exportImage: (original, settings, options) => exportImage(gl, pipeline, original, structuredClone(settings), options),
   }

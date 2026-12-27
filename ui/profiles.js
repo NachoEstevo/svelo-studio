@@ -20,7 +20,7 @@ function nameDialog(ctx,cube) {
     try{
       if(cube) await ctx.library.renameCube(cube.id,name)
       else {
-        const lut={size:33,data:ctx.engine.lut(ctx.s),min:[0,0,0],max:[1,1,1],custom:true}
+        const lut={size:33,data:ctx.bakeColor(ctx.s),min:[0,0,0],max:[1,1,1],custom:true}
         await ctx.library.storeCube(name,lut)
       }
       if(form.isConnected) $('dialog').close()
@@ -65,12 +65,14 @@ export function profiles(parent,ctx) {
     ${tables.some(c=>c.archived)?'<details><summary>Archived LUTs</summary><div id="archived"></div></details>':''}
     <div class="lut-export">
       ${button('save-cube','Export current color as .cube','export','Export .cube','outline',16)}
-      <p class="hint">Includes light and color. Crop, masks, detail and effects stay with the photo.</p>
+      <p class="hint">Includes global color, unmasked Point Color and monochrome. Local edits, detail and effects stay with the photo.</p>
       ${ctx.s.exposure>1?'<p class="hint">Strong exposure boosts can shift dark tones in a 33³ LUT. Save a preset to keep the exact adjustments.</p>':''}
     </div>`
   const apply=cube=>{
     if(cube?.custom) {
       const neutral=defaults()
+      ctx.s.points=ctx.s.points.filter(p=>p.mask>=0)
+      ctx.s.mono=neutral.mono
       for(const key of [...light,...color,'curves','grading','hsl','balance','calibration']) ctx.s[key]=neutral[key]
     }
     ctx.s.lutId=cube?.id??''
@@ -100,7 +102,7 @@ export function profiles(parent,ctx) {
     slider(area.querySelector('.strength'),ctx,ctx.s,'lutAmount',{name:'LUT intensity',range:[0,100],reset:100})
   }
   $('save-cube').onclick=()=>{
-    const text=encodeCube(ctx.engine.lut(ctx.s))
+    const text=encodeCube(ctx.bakeColor(ctx.s))
     download(new Blob([text],{type:'application/octet-stream'}),base+'-Luma.cube')
   }
   const list=$('lut-list')

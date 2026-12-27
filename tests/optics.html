@@ -1,0 +1,79 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Luma · Optics and repair checks</title>
+<link rel="icon" href="../assets/luma.svg">
+<pre>Optics and repair checks
+</pre>
+<script type="module">
+import {createRenderer} from '../render/index.js'
+const output=document.querySelector('pre')
+function check(name,ok){
+  if(!ok) throw Error(name)
+  output.textContent+='✓ '+name+'\n'
+}
+const close=(a,b,tolerance=2)=>a.every((v,i)=>Math.abs(v-b[i])<=tolerance)
+const source=document.createElement('canvas')
+const w=source.width=3200,h=source.height=1200
+const c=source.getContext('2d')
+const gradient=c.createLinearGradient(0,0,w,h)
+gradient.addColorStop(0,'#202020')
+gradient.addColorStop(1,'#eeeeee')
+c.fillStyle=gradient
+c.fillRect(0,0,w,h)
+c.fillStyle='#ff0000'
+c.fillRect(625,585,30,30)
+c.fillStyle='#68b6ff'
+c.fillRect(2545,585,30,30)
+c.fillStyle='#111111'
+for(let i=0;i<w;i+=10)c.fillRect(i,20,5,200)
+
+const preview=document.createElement('canvas')
+let renderer
+try {
+  renderer=await createRenderer(preview)
+  renderer.setSource(source)
+  const sample=(x,y)=>renderer.sample(x,y)
+  const heal={x:.2,y:.5,sx:.8,sy:.5,radius:40,feather:30,opacity:100,match:0,enabled:true}
+  renderer.draw({heals:[heal]})
+  const cloned=sample(.2,.5)
+  check('Moves texture across source tiles',close(cloned,sample(.8,.5)))
+  renderer.draw({heals:[{...heal,match:100}]})
+  check('Matches surrounding luminance',sample(.2,.5)[1]<cloned[1]-40)
+  renderer.draw({heals:[{...heal,enabled:false}]})
+  check('Reversible bypass restores original',close(sample(.2,.5),[255,0,0,255]))
+  renderer.draw({optics:{redCA:100,blueCA:-100}})
+  check('Fringe correction shifts opposing color planes',Array.from({length:30},(_,i)=>sample((i+2600.5)/w,.1)).some(([r,g,b])=>Math.abs(r-b)>40))
+  const options={type:'image/png'}
+  for(const optics of [{}, {distortion:-53,redCA:30,blueCA:-62,vertical:12,horizontal:9}]){
+    const settings={heals:[{...heal,match:25}],optics,sharpen:34,clarity:15}
+    renderer.setSource(source)
+    renderer.draw(settings)
+    const blob=await renderer.exportImage(source,settings,options)
+    const image=await createImageBitmap(blob)
+    const surface=document.createElement('canvas')
+    surface.width=w;surface.height=h
+    const context=surface.getContext('2d',{willReadFrequently:true})
+    context.drawImage(image,0,0)
+    image.close()
+    const read=(x,y)=>context.getImageData(x,y,1,1).data
+    const probe=(x,y)=>sample((x+.5)/w,(y+.5)/h)
+    let largest=0
+    for(const x of [10,636,640,2046,2047,2048,2049,2050,3100]) for(const y of [20,70,250,598,600,900]){
+      const exported=read(x,y)
+      largest=Math.max(largest,...probe(x,y).map((v,i)=>Math.abs(v-exported[i])))
+    }
+    check('Tile boundary vs full preview, max error '+largest,largest<=2)
+    const small=document.createElement('canvas')
+    small.width=800;small.height=300
+    small.getContext('2d').drawImage(source,0,0,800,300)
+    renderer.setSource(small,source)
+    const area=renderer.draw(settings,{viewport:{x:.13,y:.36,w:.15,h:.25}})
+    check('Native zoom keeps bounded viewport',!!area && preview.width<1250 && preview.height<900)
+    check('Native zoom and export agree across repair pins',close(probe(640,600),read(640,600)))
+  }
+  document.body.dataset.result='pass'
+} catch(error) {
+  output.textContent+='ERROR '+error.message
+  document.body.dataset.result='fail'
+  throw error
+} finally {renderer?.dispose()}
+</script></html>

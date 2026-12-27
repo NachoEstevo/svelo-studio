@@ -1,3 +1,4 @@
+import {opticsPanel} from './optics.js'
 import {pointPanel} from './points.js'
 import {$,modes} from './shell.js'
 import {button,icon} from './icons.js'
@@ -17,10 +18,41 @@ const sections=[
   ['mix','Color mixer',['hsl'],mixer],
   ['grade','Color grading',['grading','balance'],grade],
   ['detail','Detail',detail],
-  ['effects','Effects',effects],
+  ['effects','Effects',[...effects,'grainSize','roughness'],effectsPanel],
+  ['mono','Monochrome',['mono'],monochrome],
+  ['optics','Optics & repair',['optics','heals'],opticsPanel],
   ['edit','Calibration',['calibration'],calibration],
 ]
 const open=new Set(['sun','color'])
+
+function monochrome(body,ctx) {
+  const mono=ctx.s.mono
+  body.innerHTML='<label class="row">Black & white<input id="mono-enabled" type="checkbox"></label><div class="mono-controls"></div>'
+  const enabled=$('mono-enabled')
+  enabled.checked=mono.enabled
+  const area=body.lastChild
+  area.hidden=!mono.enabled
+  enabled.onchange=()=>{
+    area.hidden=!(mono.enabled=enabled.checked)
+    ctx.commit('Monochrome')
+  }
+  for(const key of ['red','green','blue']){
+    slider(area,ctx,mono,key,{name:key[0].toUpperCase()+key.slice(1),label:'Monochrome · '+key,
+      range:[0,100],reset:defaults().mono[key],track:'linear-gradient(90deg,#555,'+key+')'})
+  }
+  area.insertAdjacentHTML('beforeend','<p class="hint">Channel weights are normalized to preserve neutral grays.</p>')
+}
+
+function effectsPanel(body,ctx) {
+  for(const key of effects)slider(body,ctx,ctx.s,key)
+  const controls=document.createElement('div')
+  body.append(controls)
+  slider(controls,ctx,ctx.s,'grainSize',{name:'Grain size',range:[1,6,.1],reset:1})
+  slider(controls,ctx,ctx.s,'roughness',{name:'Roughness',range:[0,100],reset:50})
+  const sync=()=>{controls.hidden=!ctx.s.grain}
+  for(const event of ['input','focusout','dblclick'])body.addEventListener(event,sync)
+  sync()
+}
 
 function adjustments(panel,ctx) {
   panel.append(graph(ctx.photo,ctx))
@@ -61,6 +93,7 @@ function adjustments(panel,ctx) {
     toggle.onclick=section.querySelector('.fold').onclick=()=>{
       if(open.has(name)) open.delete(name)
       else open.add(name)
+      if(name==='optics'&&!open.has(name)&&ctx.opticTool){ctx.opticTool=null;ctx.refresh();return}
       update()
       if(open.has(name)){
         const top=section.getBoundingClientRect().top-panel.getBoundingClientRect().top

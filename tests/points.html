@@ -51,6 +51,14 @@ try {
   check('Wrap across red',!near(wrap[7],chart[7],10))
   const multiple=read({},{},{points:[{...newPoint(skin),hue:80},{...newPoint(chart[4]),hue:75}]})
   check('Two independent samples',near(multiple[0],shifted[0])&&!near(multiple[4],chart[4]))
+  const global={...newPoint([198,128,96]),hue:115}
+  const table=renderer.bakeColor({points:[global],grain:80,vignette:60})
+  const k=3*(25+16*33+12*33*33)
+  check('Point Color travels in a cube',table[k]<.6)
+  const scoped=renderer.bakeColor({points:[{...global,mask:0}],masks:[mask]})
+  check('A local selection stays with the image',Math.abs(scoped[k]-25/32)<.001)
+  const mono=renderer.bakeColor({mono:{enabled:true,red:0,green:100,blue:0}})
+  check('Monochrome survives cube export',near(mono.slice(k,k+3),[.5,.5,.5],.005))
   renderer.dispose()
   document.body.dataset.result='pass'
 }catch(e){log.textContent+='ERROR '+e.message;document.body.dataset.result='fail';throw e}

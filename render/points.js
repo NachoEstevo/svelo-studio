@@ -88,7 +88,7 @@ float rangeWeight(vec3 c,vec3 ref,vec4 spread) {
     float light=bandWeight(c.x-ref.x,spread.z,spread.w);
     return hue*chroma*light*smoothstep(.001,.012,c.y);
 }
-vec3 pointColor(vec3 src,vec2 coord,out float matte) {
+vec3 pointColor(vec3 src,vec2 coord,vec3 source,out float matte) {
     vec3 c=polarLab(src),delta=vec3(0.);
     matte=0.;
     for(int i=0;i<6;i++){
@@ -96,7 +96,7 @@ vec3 pointColor(vec3 src,vec2 coord,out float matte) {
         vec4 ref=pointRef[i],edit=pointShift[i];
         float w=rangeWeight(c,ref.xyz,pointRange[i]);
         int mask=int(ref.w);
-        if(mask>=0) w*=mask<maskCount && shape[mask].w>.5 ? opacity(mask,coord):0.;
+        if(mask>=0) w*=mask<maskCount && shape[mask].w>.5 ? opacity(mask,coord,source):0.;
         if(i==rangeView) matte=w;
         if(w*edit.w<=0.)continue;
         vec3 unify=pointMatch[i];

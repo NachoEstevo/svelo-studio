@@ -1,3 +1,4 @@
+import {opticsBounds} from '../lib/optics.js'
 const full = { x: 0, y: 0, w: 1, h: 1 }
 
 export function sourceSize(source) {
@@ -35,12 +36,13 @@ export function geometry(w, h, settings, uncropped = false) {
   const crop = uncropped ? full : settings.crop ?? full
   const matrix = [...inverse(1, 0), ...inverse(0, 1)]
   const output = dimensions(w, h, { rotation: settings.rotation, crop })
-  return { ...output, crop, matrix, ratio }
+  return { ...output, crop, matrix, ratio, optics:settings.optics, heals:settings.heals }
 }
 
 // Fetch just the source rectangle needed for this tile, including filter support.
 // Integer source bounds keep sampling continuous at the seams.
 export function sourceBounds(view, tile, w, h, halo) {
+  if(view.heals?.length||view.optics&&Object.values(view.optics).some(Boolean))return opticsBounds(view,tile,w,h,halo)
   const { crop, width, height, matrix: [a, b, c, d] } = view
   const u = crop.x + (tile.x + tile.w * 0.5) * crop.w / width - 0.5
   const v = crop.y + (tile.y + tile.h * 0.5) * crop.h / height - 0.5

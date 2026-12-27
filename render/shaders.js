@@ -1,3 +1,5 @@
+import {opticsShader} from './optics.js'
+import {rangeShader} from './brush.js'
 import {proofShader} from './proof.js'
 import {pointShader} from './points.js'
 export const vertex = `#version 300 es
@@ -103,12 +105,16 @@ vec3 detailFilter(vec2 uv, vec3 color) {
     return clamp(color, 0.0, 1.0);
 }
 
-float opacity(int i, vec2 coord) {
+${opticsShader}
+${rangeShader}
+float opacity(int i, vec2 coord, vec3 source) {
     vec2 offset = coord - positions[i].xy;
     vec2 extent = positions[i].zw;
     float feather = max(shape[i].y, 0.001);
     float weight;
-    if (shape[i].x > 0.5) {
+    if (shape[i].x > 1.5) {
+        weight=texture(paint,vec3(coord,float(i))).a;
+    } else if (shape[i].x > 0.5) {
         offset.x *= aspect;
         extent.x *= aspect;
         float distance = dot(offset, extent) / max(dot(extent, extent), 1e-10);
@@ -117,7 +123,7 @@ float opacity(int i, vec2 coord) {
         float radius = length(offset / max(abs(extent), vec2(1e-5)));
         weight = 1.0 - smoothstep(1.0 - feather, 1.0, radius);
     }
-    return shape[i].z > 0.5 ? 1.0 - weight : weight;
+    return (shape[i].z > 0.5 ? 1.0 - weight : weight)*restrictRange(i,source);
 }
 
 ${pointShader}
@@ -142,7 +148,7 @@ void main() {
     vec2 point = tile.xy + vec2(gl_FragCoord.x, readback ? gl_FragCoord.y : tile.w - gl_FragCoord.y);
     vec2 frame = point / outputSize;
     vec2 coord = crop.xy + frame * crop.zw;
-    vec2 original = inverseTransform * (coord - 0.5) + 0.5;
+    vec2 original = opticalPoint(coord);
     vec2 uv = (original * sourceSize - sourceRect.xy) / sourceRect.zw;
     vec4 raw = texture(photo, uv);
     if (frame.x < split || raw.a == 0.0) {
@@ -150,13 +156,13 @@ void main() {
         return;
     }
 
-    vec3 color = detailFilter(uv, raw.rgb);
+    vec3 color = opticalColor(uv,raw.rgb,original);
     // A 33³ lattice places both ends of the domain at texel centers.
     color = texture(colors, (gridIndex(color) + 0.5) / 33.0).rgb;
     if (baseOnly) { pixel=vec4(color,raw.a); return; }
     if (pointCount>0) {
         float matte;
-        color=pointColor(color,coord,matte);
+        color=pointColor(color,coord,raw.rgb,matte);
         if(rangeView>=0) {
             pixel=vec4(mix(vec3(luminance(color)*.25),color,matte),raw.a);
             return;
@@ -173,7 +179,7 @@ void main() {
     float maskAlpha = 0.0;
     for (int i = 0; i < 6; ++i) {
         if (i >= maskCount) break;
-        float weight = opacity(i, coord);
+        float weight = opacity(i, coord, raw.rgb);
         if (i == overlay) maskAlpha = weight;
         if (shape[i].w > 0.5 && weight > 0.0) {
             color = localGrade(color, corrections[i], shadows[i], weight);

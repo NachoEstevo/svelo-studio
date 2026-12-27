@@ -1,3 +1,4 @@
+import {prepareMasks} from './brush.js'
 import {createPng16} from '../lib/png16.js'
 import {uploadRaw} from '../lib/raw-upload.js'
 import { geometry, sourceBounds, sourceSize } from './geometry.js'
@@ -14,6 +15,7 @@ function encode(canvas, type, quality) {
 }
 
 export async function exportImage(gl, pipeline, source, settings, options = {}) {
+  if(settings.masks?.some(m=>m.bitmap))await prepareMasks(settings)
   const { type = 'image/jpeg', quality = 0.94, maxEdge = 0 } = options
   const { width, height } = sourceSize(source)
   const view = geometry(width, height, settings)

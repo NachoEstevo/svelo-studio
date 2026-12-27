@@ -1,3 +1,5 @@
+import {addBitmapMask} from './ui/brush.js'
+import {prepareMasks} from './render/brush.js'
 import {isRaw,rawAccept} from './lib/raw.js'
 import {setupProof} from './ui/proof.js'
 import {applySettings} from './lib/batch.js'
@@ -69,6 +71,8 @@ function refresh(reset=false) {
 }
 
 function switchMode(mode) {
+  ctx.opticTool=ctx.subjectPick=null
+  ctx.healIndex=0
   ctx.mode=mode
   ctx.sampling=null
   ctx.skin=ctx.showRange=false
@@ -101,6 +105,7 @@ async function select(photo) {
   $('busy').hidden=false
   try {
     const original=library.takePreview(photo.id)??await decode(await library.original(photo.id))
+    await prepareMasks(photo.data?.history[photo.data.cursor].settings||{})
     if(token!==loadId) return
     ctx.setImage(original)
     ctx.photo=photo
@@ -237,6 +242,8 @@ function keyDown(e) {
   }
   else if(key==='escape') {
     if(!$('menu').hidden) showMenu(false)
+    else if(ctx.opticTool){ctx.opticTool=null;ctx.refresh()}
+    else if(ctx.subjectPick){ctx.subjectPick=null;ctx.refresh()}
     else if(ctx.sampling&&$('cancel-point')) $('cancel-point').click()
     else if(ctx.inspecting) $('inspect').click()
     else if(ctx.picking) ctx.pick(false)
@@ -260,7 +267,9 @@ async function boot() {
   Object.assign(ctx,connectPreview(ctx,renderer,library),{engine:renderer.engine})
   ctx.highPrecision=renderer.highPrecision
   ctx.exportImage=renderer.exportImage
+  ctx.bakeColor=renderer.bakeColor
   ctx.sampleBase=renderer.sampleBase
+  ctx.addBitmapMask=(bitmap,label)=>addBitmapMask(ctx,bitmap,label)
   ctx.library=library
   ctx.gallery=gallery
   ctx.applySettings=photos=>applySettings(ctx,renderer,photos)

@@ -1,3 +1,5 @@
+import {setupSubject} from './subject.js'
+import {brushPanel,brushOverlay,interceptSubject,rangePanel} from './brush.js'
 import {dropMask} from '../lib/points.js'
 import {dragCrop, fitCrop, newMask, orientedRatio, transform} from '../lib/geo.js'
 import {full} from '../lib/settings.js'
@@ -11,7 +13,7 @@ const orientation = {
   flipX:['Flip horizontally','flip'], flipY:['Flip vertically','flip'],
 }
 const ratios = [[1,1],[5,4],[4,3],[3,2],[16,9],[2,1]]
-const names = {radial:'Radial',linear:'Linear'}
+const names = {radial:'Radial',linear:'Linear',brush:'Brush'}
 
 function cropPanel(panel, ctx) {
   const {s,photo} = ctx
@@ -81,18 +83,22 @@ function masksPanel(panel,ctx) {
     <div class="row"><span>Create mask</span><span class="geo-count">${masks.length} / 6</span></div>
     <div class="row geo-tools create-mask">${Object.entries(names).map(([id,name])=>
       button('new-'+id,'Create '+name.toLowerCase()+' mask',id,name,'outline',20)).join('')}</div>
-    <div id="mask-list"></div>
+    <div id="auto-masks"></div><div id="mask-list"></div>
     <p class="hint">${!current ? 'Choose a mask to adjust light and color in part of the photo.'
+      : current.type==='brush'?'Paint directly on the photo to refine the selection.'
       : current.type==='radial' ? 'Drag the center or edges of the oval. Drag elsewhere on the photo to redraw it.'
       : 'Drag the center to move the gradient. Drag either end to rotate or resize it.'}</p>
     <div id="mask-controls"></div>
   </div>`
+  setupSubject(panel.querySelector('#auto-masks'),ctx)
   const save = label=>{ctx.commit(label);ctx.refresh()}
   for (const type in names) {
     const create = panel.querySelector('#new-'+type)
     create.disabled = masks.length>=6
     create.onclick = ()=>{
       ctx.maskIndex = masks.push(newMask(type,crop))-1
+      ctx.showMask=type==='brush'
+      if(ctx.brush)ctx.brush.mode='add'
       save('Create '+names[type].toLowerCase()+' mask')
     }
   }
@@ -100,12 +106,18 @@ function masksPanel(panel,ctx) {
   masks.forEach((m,i)=>{
     const row = document.createElement('div')
     row.className = 'row mask-row'+(i===ctx.maskIndex?' chosen':'')
-    row.innerHTML = `<button>${icon(m.type,17)} ${names[m.type]} ${i+1}</button>
+    row.innerHTML = `<button>${icon(m.type,17)} ${['Subject','Sky'].includes(m.label)?m.label:names[m.type]} ${i+1}</button>
       ${button('eye-'+i,(m.enabled?'Hide':'Show')+' mask '+(i+1),m.enabled?'eye':'hide','', '',16)}
+      ${button('dup-'+i,'Duplicate mask '+(i+1),'copy','','',15)}
       ${button('del-'+i,'Delete mask '+(i+1),'trash','','',16)}`
-    const [choose,eye,remove] = row.children
+    const [choose,eye,duplicate,remove] = row.children
     choose.onclick = ()=>{ctx.maskIndex=i;ctx.refresh()}
     eye.onclick = ()=>{m.enabled=!m.enabled;save(m.enabled?'Show mask':'Hide mask')}
+    duplicate.disabled=masks.length===6
+    duplicate.onclick=()=>{
+      ctx.maskIndex=masks.push(structuredClone(m))-1
+      save('Duplicate mask')
+    }
     remove.onclick = ()=>{
       dropMask(ctx.s,i)
       if (ctx.maskIndex>i) ctx.maskIndex--
@@ -118,12 +130,14 @@ function masksPanel(panel,ctx) {
   const controls = panel.querySelector('#mask-controls')
   controls.innerHTML = `<div class="row mask-options">
     <label><input type="checkbox" ${current.invert?'checked':''}>Invert</label>
-    <label><input type="checkbox" ${current.enabled?(ctx.showMask?'checked':''):'disabled'}>Show overlay</label>
+    <label><input id="show-mask" type="checkbox" ${current.enabled?(ctx.showMask?'checked':''):'disabled'}>Show overlay</label>
   </div>`
   const [invert,show] = controls.querySelectorAll('input')
   invert.onchange = ()=>{current.invert=invert.checked;ctx.commit('Invert mask')}
   show.onchange = ()=>{ctx.showMask=show.checked;ctx.draw()}
-  slider(controls,ctx,current,'feather',{reset:current.type==='radial'?60:100})
+  if(current.type==='brush')brushPanel(controls,ctx,current)
+  else slider(controls,ctx,current,'feather',{reset:current.type==='radial'?60:100})
+  rangePanel(controls,ctx,current)
   controls.insertAdjacentHTML('beforeend','<h3>Local adjustments</h3>')
   for (const key of ['exposure','contrast','shadows','temperature','saturation']) {
     slider(controls,ctx,current,key,{onInput(){
@@ -182,7 +196,9 @@ function cropOverlay(area,ctx) {
 function maskOverlay(area,ctx) {
   const {masks,crop} = ctx.s
   const m = masks[ctx.maskIndex]
+  interceptSubject(area,ctx)
   if (!m) return ()=>{}
+  if (m.type==='brush')return brushOverlay(area,ctx,m)
   area.classList.add('has-mask')
   const linear = m.type==='linear'
   const handles = linear?['start','end']:['left','right','top','bottom']
@@ -249,7 +265,11 @@ function maskOverlay(area,ctx) {
       place(pins[2],x,y-dy)
       place(pins[3],x,y+dy)
     }
-    masks.forEach((mask,i)=>place(pins[i+handles.length],(mask.x-crop.x)/crop.w,(mask.y-crop.y)/crop.h))
+    masks.forEach((mask,i)=>{
+      const pin=pins[i+handles.length]
+      pin.hidden=mask.type==='brush'
+      place(pin,(mask.x-crop.x)/crop.w,(mask.y-crop.y)/crop.h)
+    })
   }
 }
 

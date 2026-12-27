@@ -67,3 +67,12 @@
 .mask-pin.chosen::before,.mask-pin[data-drag=end]::before,.mask-pin:hover::before {background:var(--lime)}
 .mask-pin[data-drag=left],.mask-pin[data-drag=right] {cursor:ew-resize}
 .mask-pin[data-drag=top],.mask-pin[data-drag=bottom] {cursor:ns-resize}
+.create-mask button{font-size:12px;gap:4px;padding:0 5px}
+#auto-masks .row{margin-top:-11px}
+#studio:has(#new-subject.active) .geo-area{cursor:crosshair}
+.mask-range{margin:13px 0 4px}
+.mask-range summary{font-weight:600;cursor:pointer;font-size:12.5px;padding:8px 0}
+.mask-range button{width:100%;font-size:12px;margin-bottom:8px}
+.brush-area{cursor:crosshair}
+#brush-tip{pointer-events:none;position:absolute;aspect-ratio:1;border-radius:100%;border:1.5px solid white;box-shadow:0 0 0 1px #000b,inset 0 0 0 1px #000b;transform:translate(-50%,-50%)}
+@media(max-width:980px){.create-mask button{font-size:11px}.create-mask button svg{width:16px}.mask-row button{padding:0 5px}}

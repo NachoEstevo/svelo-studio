@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Luma · Local selection</title>
+<link rel="icon" href="../assets/luma.svg">
+<style>
+body{font:14px/1.6 system-ui;max-width:880px;margin:28px auto;padding:0 12px;background:#18191c;color:#fff}
+figure{margin:18px 0}img{vertical-align:top;width:50%}pre{white-space:pre-wrap}
+</style>
+<h1>Local selection</h1>
+<pre></pre>
+<script type="module">
+import {autoMask} from '../lib/subject.js'
+const log=s=>document.querySelector('pre').textContent+=s+'\n'
+function check(pass,message) {
+  if(!pass)throw Error(message)
+  log('✓ '+message)
+}
+async function run(n,kind,point){
+  const img=new Image()
+  img.src='../assets/photos/'+n+'.jpg'
+  await img.decode()
+  const start=performance.now()
+  const data=await autoMask(img,kind,point)
+  const ms=Math.round(performance.now()-start)
+  const mask=new Image()
+  mask.src=data
+  await mask.decode()
+  const c=document.createElement('canvas')
+  c.width=mask.width;c.height=mask.height
+  const ctx=c.getContext('2d')
+  ctx.drawImage(mask,0,0)
+  const read=(x,y)=>ctx.getImageData(x*c.width,y*c.height,1,1).data[0]
+  check(mask.width===1536&&data.startsWith('data:image/png;base64,'),kind+' · bounded PNG · '+ms+' ms')
+  check(read(.22,.8)<10,kind+' · ground excluded')
+  check(read(.2,.06)===(kind==='sky'?255:0),kind+' · sky coverage')
+  if(point) check(read(point.x,point.y)>235,'Hiker included')
+  const figure=document.createElement('figure')
+  figure.append(img,mask)
+  document.body.append(figure)
+}
+try {
+  await run(1,'sky')
+  await run(6,'sky')
+  await run(8,'subject',{x:.44,y:.5})
+  document.body.dataset.result='pass'
+} catch(e){
+  document.body.dataset.result='fail'
+  log('ERROR '+e.message)
+  throw e
+}
+</script>
+</html>

@@ -1,3 +1,4 @@
+import {opticalDrag,showOptics} from './optics.js'
 import {addSample} from './points.js'
 import {$,clamp,drag} from './shell.js'
 import {setupGeometryOverlay} from './geometry.js'
@@ -105,10 +106,12 @@ export function viewport(ctx,renderer) {
       })
     }
     layout()
+    showOptics(ctx)
   }
   drag(surface,e=>{
     if(locked()||e.target.closest('.split')) return
     const rect=surface.getBoundingClientRect()
+    if(ctx.mode==='edit'&&ctx.opticTool&&!ctx.compare&&!e.shiftKey&&!ctx.picking&&!ctx.inspecting)return opticalDrag(ctx,e,rect)
     if(ctx.mode==='point'&&(ctx.sampling||e.shiftKey)){
       addSample(ctx,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height)
       $('point-pin').hidden=true
