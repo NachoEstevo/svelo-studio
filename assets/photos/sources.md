@@ -1,6 +1,6 @@
 # Sample photos
 
-These eight photos are available under the [Unsplash License](https://unsplash.com/license). Luma serves the 2560 px JPEGs and their 300 px thumbnails locally. The camera settings in `catalog.js` come from the EXIF information on each Unsplash page. The Manatí photo had no camera settings listed.
+These eight photos are available under the [Unsplash License](https://unsplash.com/license). Svelo serves the 2560 px JPEGs and their 300 px thumbnails locally. The camera settings in `catalog.js` come from the EXIF information on each Unsplash page. The Manatí photo had no camera settings listed.
 
 | Photo | Thumbnail | Scene and source | Photographer |
 | --- | --- | --- | --- |

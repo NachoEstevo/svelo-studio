@@ -19,6 +19,8 @@ npm start
 
 Open [127.0.0.1:4173](http://127.0.0.1:4173/). No package installation or Blood compiler is needed to use the editor. The server listens on the loopback interface. Keep the terminal open while you work.
 
+[Explore five editable examples](http://127.0.0.1:4173/docs/examples/index.html). Move the divider to compare the original and the result. Choose **Edit in Svelo → Open copy** to inspect the steps or try a different edit.
+
 1. Start with **Fitz Roy** or drop photos onto the studio. The first sample has a reversible edit called *Andean light*. Imported photos start untouched. The filename menu includes photo information, copy and paste, sample visibility and removal.
 2. Choose **Edit**. Click **Auto** for a starting exposure, then drag sliders or type exact values. Double-click a label to reset its control. Hold the backslash key to see the original with the current framing.
 3. Press **I** and click a point. The inspector compares RGB, Lab and ΔE₀₀ before and after editing. Shift-click to move the sample. Use the eyedropper beside **Color** to neutralize a gray area.
@@ -71,6 +73,14 @@ Press **M** and choose [Subject, People or Sky](docs/subject.md). Click an objec
 Choose **Masks → Sky → Replace sky**. Drag one of four skies into place or add your own. Set exposure, blend and foreground light, then refine the selection with the brush. The original stays intact.
 
 ![Rose over Fitz Roy with the sky controls open](docs/images/replace-sky.jpg)
+
+## Patch
+
+[Try the three wires over Shinjuku](http://127.0.0.1:4173/?example=patch). Open a copy and press **Q**. Each wire has its own path. Toggle a repair to check the lettering behind it at 100%.
+
+![A split view of the Shinjuku signs before and after removing three overhead wires](docs/images/patch-examples.jpg)
+
+For a new repair, choose **Line** for a straight cable, **Freehand** for a curve or click once for a small spot. Use **[** and **]** to set the width just beyond the edges. **Auto** samples the surroundings. If a wire crosses a repeating pattern, try **Heal** or **Clone** and Alt-click a matching source. Each photo holds up to 16 repairs. [See the controls, tests and limitations](docs/optics.md).
 
 ## Deliver a photo
 

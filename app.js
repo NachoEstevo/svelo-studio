@@ -307,5 +307,13 @@ async function boot() {
   ctx.pick=ctx.view.pick
   await select(library.photos.find(p=>p.id===library.activeId)||library.photos[0])
   wire()
+  const url=new URL(location.href)
+  const example=url.searchParams.get('example')
+  if(example){
+    url.searchParams.delete('example')
+    history.replaceState(null,'',url)
+    const {openExample}=await import('./ui/project.js')
+    await openExample(ctx,example)
+  }
 }
 boot().catch(problem)

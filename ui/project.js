@@ -217,3 +217,23 @@ function reviewProject(ctx,project) {
     }
   }
 }
+
+// Only bundled examples may open from a link. The standard project review
+// still asks the photographer to open a copy before changing the library.
+export async function openExample(ctx,key) {
+  const {photos}=await import('../lib/examples/photos.js')
+  const example=photos.find(item=>item.key===key)
+  if(!example||$('dialog').open)return
+  modal(example.name,'<p id="example-status" role="status">Preparing an editable copy…</p>')
+  const status=$('example-status')
+  const active=()=>status.isConnected&&$('dialog').open
+  try{
+    const {renderExample}=await import('../lib/examples/recipes.js')
+    if(!active())return
+    const {project}=await renderExample(example,false)
+    const parsed=await readProject(project)
+    if(active())reviewProject(ctx,parsed)
+  }catch(error){
+    if(active())status.textContent=error.message
+  }
+}
