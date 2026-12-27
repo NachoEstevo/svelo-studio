@@ -21,11 +21,12 @@ Preview serves the generated files on [127.0.0.1:4173](http://127.0.0.1:4173/). 
 ## Verify a release
 
 1. Confirm Vercel reports **Ready** for the new production commit on `main` and the commit matches GitHub. Inspect the custom domain over HTTPS. An old offline tab can keep a previous build alive until the last Svelo window closes.
-2. Run the optional tests below from the repository with a separate Playwright installation. Set `PLAYWRIGHT` to its module path if needed. The first check uses disposable origins and exercises cache damage, failure and upgrade paths. The second uses a clean Chrome context against the live site, imports a bundled sample and checks PNG export before and after an offline reload. It rejects unexpected uploads.
+2. Run the optional tests below from the repository with a separate Playwright installation. Set `PLAYWRIGHT` to its module path if needed. The first check uses disposable origins and exercises cache damage, failure and upgrade paths. The route test checks redirects, public files and missing resources against the current local build. The last check uses a clean Chrome context against the live site, imports a bundled sample and checks PNG export before and after an offline reload. It rejects unexpected uploads.
 3. Check the preview layout on a phone and a desktop. Test real install and directory permission prompts on the intended device. Automation uses a substitute picker and isolated files.
 
 ```sh
 node tests/offline.mjs --dist
+node tests/production-routes.mjs
 node tests/live-site.mjs https://svelo.nachoestevo.com/
 ```
 

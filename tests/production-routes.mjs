@@ -1,0 +1,38 @@
+// Run against the public deployment only after the current commit is Ready.
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {origin,pages} from '../site/metadata.mjs'
+import {credits} from '../site/guide.mjs'
+
+const alias='https://svelo-studio.vercel.app'
+const html=[...pages,credits].map(page=>page.path)
+const paths=[...html,'/robots.txt','/sitemap.xml','/llms.txt','/llms-full.txt','/manifest.webmanifest',
+  '/sw.js','/assets/social/svelo.jpg','/assets/subject/NOTICE','/engine/color.wasm','/assets/pwa/svelo-512.png']
+
+function request(url,method='HEAD') {
+  return fetch(url,{method,redirect:'manual',signal:AbortSignal.timeout(20000)})
+}
+
+async function redirect(url,destination) {
+  const result=await request(url)
+  assert.equal(result.status,308,url)
+  assert.equal(new URL(result.headers.get('location'),url).href,destination)
+}
+
+for(const path of [...html,'/?example=patch','/llms.txt']){
+  await redirect(alias+path,origin+path)
+  if(path!=='/'&&path.endsWith('/'))await redirect(origin+path.slice(0,-1),origin+path)
+}
+for(const path of paths){
+  const response=await request(origin+path,'GET')
+  assert.equal(response.status,200,path)
+  if(path!==credits.path)assert.doesNotMatch(response.headers.get('x-robots-tag')||'',/noindex/i)
+  if(path.endsWith('.wasm'))assert.match(response.headers.get('content-type'),/^application\/wasm/)
+  const file=new URL('../dist'+path+(path.endsWith('/')?'index.html':''),import.meta.url)
+  const bytes=Buffer.from(await response.arrayBuffer())
+  assert.ok(bytes.equals(await readFile(file)),path+' differs from the local build')
+}
+for(const path of ['/tests/portrait.html','/server.js','/package.json','/scripts/build-site.mjs','/missing.wasm']){
+  assert.equal((await request(origin+path)).status,404,path)
+}
+console.log('PASS production redirects, missing resources and '+paths.length+' public files')

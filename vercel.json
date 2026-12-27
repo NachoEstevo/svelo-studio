@@ -6,9 +6,14 @@
   "outputDirectory": "dist",
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/:path(.*)",
       "has": [{"type": "host", "value": "svelo-studio.vercel.app"}],
-      "destination": "https://svelo.nachoestevo.com/:path*",
+      "destination": "https://svelo.nachoestevo.com/:path",
+      "permanent": true
+    },
+    {
+      "source": "/:page(guide|guide/raw|guide/masks|guide/offline|portrait|docs/examples|credits)",
+      "destination": "/:page/",
       "permanent": true
     }
   ],
