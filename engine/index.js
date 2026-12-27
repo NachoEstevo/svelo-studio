@@ -104,28 +104,33 @@ export async function createEngine(bytes) {
   // Keep exposure updates independent of curve sorting or 3D LUT generation.
   // The first five slots are also the entire input to the 1D tone table.
   function sceneControls(settings) {
-    const s = new Float32Array(wasm.memory.buffer, input, 24)
+    const s = new Float32Array(wasm.memory.buffer, input, 27)
     for (let i = 0; i < 5; i++) s[i] = clamp(settings[SLIDERS[i]]) / 100
     s[5] = clamp(settings.rolloff ?? 50, 0, 100) / 100
     return s
   }
 
+  function sceneParameters(settings,scene) {
+    const s = sceneControls(settings)
+    s[6] = clamp(settings.exposure, -5, 5)
+    s[7] = clamp(settings.temperature) / 100
+    s[8] = clamp(settings.tint) / 100
+    for (let i = 0; i < 6; i++) s[9+i] = clamp(settings.calibration?.[i >> 1]?.[i & 1]) / 100
+    const matrix = scene?.matrix ?? unitMatrix
+    if (matrix.length !== 9) throw Error('The camera color matrix must have nine entries.')
+    for (let i = 0; i < 9; i++) {
+      const value = matrix[i]
+      if (!Number.isFinite(value) || !Number.isFinite(Math.fround(value))) {
+        throw Error('Invalid camera color matrix.')
+      }
+      s[15+i] = value
+    }
+    return s
+  }
+
   return {
     scenePlan(settings = {}, scene = {}) {
-      const s = sceneControls(settings)
-      s[6] = clamp(settings.exposure, -5, 5)
-      s[7] = clamp(settings.temperature) / 100
-      s[8] = clamp(settings.tint) / 100
-      for (let i = 0; i < 6; i++) s[9+i] = clamp(settings.calibration?.[i >> 1]?.[i & 1]) / 100
-      const matrix = scene?.matrix ?? unitMatrix
-      if (matrix.length !== 9) throw Error('The camera color matrix must have nine entries.')
-      for (let i = 0; i < 9; i++) {
-        const value = matrix[i]
-        if (!Number.isFinite(value) || !Number.isFinite(Math.fround(value))) {
-          throw Error('Invalid camera color matrix.')
-        }
-        s[15+i] = value
-      }
+      sceneParameters(settings,scene)
       wasm.scene_plan(input, 24, out, 40)
       const plan = new Float32Array(wasm.memory.buffer, out, 40).slice()
       return {
@@ -142,6 +147,33 @@ export async function createEngine(bytes) {
     scenePeak(settings, peak) {
       sceneControls(settings)
       return wasm.scene_peak(input, 6, peak)
+    },
+    sceneMeter({width,height,raw16,scene}, settings = {}) {
+      const pixels = width * height
+      if (!(raw16 instanceof Uint16Array) || !Number.isInteger(width) || !Number.isInteger(height)
+          || width < 1 || height < 1 || raw16.length !== pixels*4) {
+        throw Error('Expected a linear 16-bit camera preview.')
+      }
+      const count = Math.min(65536,pixels)
+      reserve(27*4 + count*8)
+      const s = sceneParameters(settings,scene)
+      const limits = scene?.clipLevels
+      s.set(limits?.length===3 && limits.every(x=>x>0 && x<=1) ? limits : [0,0,0],24)
+      const offset = input + s.byteLength
+      const sample = new Uint16Array(wasm.memory.buffer,offset,count*4)
+      if (count === pixels) sample.set(raw16)
+      else {
+        // One position per equal-area stratum. Shift by the golden ratio
+        // to avoid repeatedly sampling one phase of regular stripes.
+        const step = pixels / count
+        for (let i=0; i<count; i++) {
+          const j = 4 * Math.floor((i + ((i*40503)&65535)/65536) * step)
+          for (let c=0; c<3; c++) sample[i*4+c] = raw16[j+c]
+        }
+      }
+      wasm.scene_meter(input,s.length,offset,sample.length,out,4)
+      const [centistops,aboveWhite,clipped,peak] = new Float32Array(wasm.memory.buffer,out,4)
+      return {exposure:centistops/100 || 0,aboveWhite,clipped:clipped<0?null:clipped,peak}
     },
     neutralBalance(sample) {
       if (!Array.isArray(sample) && !ArrayBuffer.isView(sample)) return null

@@ -1,0 +1,113 @@
+namespace color
+
+priv const LOG_FLOOR: f32 = 1.0 / 1048576.0
+
+// One bin per 1/64 stop. Reserve the end bins for deep black and very bright
+// sources. Also retain sums so a flat patch measures its actual level.
+priv fn meter_bin(log_value: f32) -> u64 {
+    ((log_value + 20.0) * 64.0).clamp(0.0, 2047.0).to_u64()
+}
+
+priv fn metered_gray(count: [u32], logs: [f64], n: u64) -> f32 {
+    let trim = n / 10
+    let total: f64 = 0.0
+    let median: f64 = 0.0
+    let start: u64 = 0
+    for i in 0..2048 {
+        if count[i] == 0 { continue }
+        let end = start + count[i].to_u64()
+        let value = logs[i] / count[i].to_f64()
+        if start <= n/2 && end > n/2 { median = value }
+        let left = std.num.max(start, trim)
+        let right = std.num.min(end, n - trim)
+        if right > left { total += (right-left).to_f64() * value }
+        start = end
+    }
+    let mean = total / (n-2*trim).to_f64()
+    ((median + mean) * 0.5).to_f32()
+}
+
+priv fn highlight_peak(count: [u32], sums: [f64], n: u64) -> f32 {
+    let total: u64 = 0
+    for i in 0..2048 {
+        total += count[i].to_u64()
+        if total >= n - n/200 {
+            return (sums[i] / count[i].to_f64()).to_f32()
+        }
+    }
+    0.0
+}
+
+// Seek an absolute exposure for 18% gray. Stop earlier if the metered
+// highlight would exceed the shoulder budget after the global light controls.
+// With a hard clip the 99.5th percentile stays below 1. At 50% roll-off the
+// same limit maps to about 0.925 linear (0.966 encoded) on the soft shoulder.
+priv fn auto_ev(s: [f32], log_gray: f32, peak: f32) -> f32 {
+    if peak <= 0.0 { return 0.0 }
+    let middle: f32 = 0.18
+    let target = (middle.log2() - log_gray).clamp(-5.0, 5.0)
+    // Leave a small margin for sampling error when the shoulder is off.
+    let limit = 0.945 + 2.78 * s[5]
+    let high = peak * target.exp2()
+    if high * scene_gain(s, high) <= limit { return target }
+    let low: f32 = -5.0
+    for _ in 0..14 {
+        let mid = (low + target) * 0.5
+        let x = peak * mid.exp2()
+        if x * scene_gain(s, x) <= limit { low = mid } else { target = mid }
+    }
+    low
+}
+
+@inline
+priv fn apply_camera(m: [f32], r: f32, g: f32, b: f32) -> RGB {
+    RGB {
+        r: m[9]*r + m[12]*g + m[15]*b,
+        g: m[10]*r + m[13]*g + m[16]*b,
+        b: m[11]*r + m[14]*g + m[17]*b,
+    }
+}
+
+// A separate zero-EV transform makes Auto deterministic if pressed twice.
+// The live over-white count follows the same exposed matrix as the shader.
+@export("scene_meter")
+pub fn scene_meter(s: [f32], rgba: [u16], mut out: [f32]) {
+    let n = rgba.len()/4
+    let current: [f32; 40] = [0.0; 40]
+    let base: [f32; 40] = [0.0; 40]
+    let neutral: [f32; 24] = [0.0; 24]
+    for i in 0..24 { neutral[i] = s[i] }
+    neutral[6] = 0.0
+    scene_plan(s, mut current)
+    scene_plan(neutral, mut base)
+    let luma_count: [u32; 2048] = [0; 2048]
+    let luma_logs: [f64; 2048] = [0.0; 2048]
+    let peak_count: [u32; 2048] = [0; 2048]
+    let peak_sum: [f64; 2048] = [0.0; 2048]
+    let over: u64 = 0
+    let clipped: u64 = 0
+    for i in 0..n {
+        let r = rgba[i*4].to_f32() / 65535.0
+        let g = rgba[i*4+1].to_f32() / 65535.0
+        let b = rgba[i*4+2].to_f32() / 65535.0
+        if r >= s[24]*0.999 || g >= s[25]*0.999 || b >= s[26]*0.999 { clipped += 1 }
+        let live = apply_camera(current, r, g, b)
+        if live.r.max(live.g).max(live.b) > 1.0 { over += 1 }
+        let c = apply_camera(base, r, g, b)
+        let y = 0.228974564*c.r + 0.691738522*c.g + 0.079286914*c.b
+        let log_y = y.max(LOG_FLOOR).log2()
+        let index = meter_bin(log_y)
+        luma_count[index] += 1
+        luma_logs[index] += log_y.to_f64()
+        let p = c.r.max(c.g).max(c.b).max(0.0)
+        let pos = meter_bin(p.max(LOG_FLOOR).log2())
+        peak_count[pos] += 1
+        peak_sum[pos] += p.to_f64()
+    }
+    let gray = metered_gray(luma_count, luma_logs, n)
+    let peak = highlight_peak(peak_count, peak_sum, n)
+    out[0] = (100.0 * auto_ev(s, gray, peak)).round()
+    out[1] = over.to_f32() / n.to_f32()
+    out[2] = if s[24] > 0.0 { clipped.to_f32() / n.to_f32() } else { -1.0 }
+    out[3] = peak * s[6].exp2()
+}

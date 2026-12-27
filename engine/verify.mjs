@@ -231,3 +231,6 @@ benchmark('1,000 RAW exposure plans', () => {
   }
 })
 benchmark('RAW gain table, all five tone controls', () => engine.sceneTone(full))
+const meterImage = {width:2560,height:1708,raw16:new Uint16Array(2560*1708*4),scene:{clipLevels:[.8,.4,1]}}
+for(let i=0;i<meterImage.raw16.length;i++) meterImage.raw16[i]=(i*193)%65536
+benchmark('RAW metering, 65,536 samples from a 2560 px proxy', () => engine.sceneMeter(meterImage,calibrated))

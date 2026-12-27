@@ -45,3 +45,23 @@ test "linear tone controls are monotone through shadows and above white" {
         }
     }
 }
+
+test "RAW metering separates camera saturation from output white and ignores prior EV for Auto" {
+    let s: [f32; 27] = [0.0; 27]
+    s[15] = 2.0
+    s[19] = 2.0
+    s[23] = 2.0
+    s[24] = 0.5
+    s[25] = 1.0
+    s[26] = 0.8
+    let rgba: [u16; 8] = [32768, 12000, 6000, 65535, 400, 51000, 5000, 65535]
+    let reading: [f32; 4] = [0.0; 4]
+    scene_meter(s, rgba, mut reading)
+    let exposure = reading[0]
+    let peak = reading[3]
+    assert reading[1] == 0.5 && reading[2] == 0.5
+    s[6] = -2.0
+    scene_meter(s, rgba, mut reading)
+    assert reading[1] == 0.0 && reading[2] == 0.5
+    assert reading[0] == exposure && reading[3] == peak * 0.25
+}
