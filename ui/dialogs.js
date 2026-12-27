@@ -111,7 +111,7 @@ function exportDialog(ctx) {
 export function shortcuts(){
   modal('Keyboard shortcuts',table([
     ['Edit / Crop / Masks','E / R / M'],['Presets / LUTs / History','P / L / H'],
-    ['Compare / Show original','C / Hold \\'],['Clipping warnings','J'],['Focus / Filmstrip / Library','F / G / B'],
+    ['Compare / Show original','C / Hold \\'],['Clipping warnings','J'],['Inspect color','I / Shift-click'],['Focus / Filmstrip / Library','F / G / B'],
     ['Previous / Next photo','← →'],['Rate / Clear rating','1–5 / 0'],
     ['Copy / Paste settings',modKey+' C / '+modKey+' V'],['Undo / Redo',modKey+' Z / Shift '+modKey+' Z'],
     ['Import / Export',modKey+' O / '+modKey+' E'],['Reset a slider','Double-click its label'],

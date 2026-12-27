@@ -39,7 +39,7 @@ export function mount() {
   </nav>
   <main>
     <section id="stage" aria-label="Photo preview">
-      <div id="surface"><canvas id="preview" role="img"></canvas><div id="overlay"></div></div>
+      <div id="surface"><canvas id="preview" role="img"></canvas><div id="overlay"></div><i id="probe-pin" hidden></i></div>
       <div id="busy" hidden></div>
       <div id="problem" hidden></div>
       <div id="before" hidden>Original</div>
@@ -79,6 +79,7 @@ export function mount() {
   </main>
   <aside aria-label="Adjustments">
     <div id="panel-title"></div>
+    <div id="inspection" hidden></div>
     <div id="panel"></div>
   </aside>`
   const group=$('switcher')

@@ -1,6 +1,7 @@
 import {$,clamp,drag} from './shell.js'
 import {setupGeometryOverlay} from './geometry.js'
 import {sampleRGB} from './histogram.js'
+import {pinSample} from './inspector.js'
 import {icon} from './icons.js'
 import {dimensions} from '../render/geometry.js'
 
@@ -23,7 +24,7 @@ export function viewport(ctx,renderer) {
     Object.assign(surface.style,{
       width:width+'px',height:height+'px',
       transform:`translate(${panX-width/2}px,${panY-height/2+(zoom||expanded?0:gutter*.28)}px)`,
-      cursor:locked()?'default':ctx.picking?'crosshair':zoom?'grab':'zoom-in',
+      cursor:locked()?'default':ctx.picking||ctx.inspecting?'crosshair':zoom?'grab':'zoom-in',
     })
     $('zoom-label').firstElementChild.textContent=zoom?zoom+'%':'Fit'
     $('zoom').value=zoom
@@ -52,8 +53,10 @@ export function viewport(ctx,renderer) {
     setZoom(up?Math.ceil(value*1.4):Math.floor(value/1.4))
   }
   function pick(value){
+    if(value) ctx.inspecting=false
     ctx.picking=value
     $('picker')?.classList.toggle('active',value)
+    $('inspect')?.setAttribute('aria-pressed',!!ctx.inspecting)
     if(value) {
       ctx.compare=false
       if(ctx.clipping) ctx.toggleClip()
@@ -105,8 +108,13 @@ export function viewport(ctx,renderer) {
   drag(surface,e=>{
     if(locked()||e.target.closest('.split')) return
     const rect=surface.getBoundingClientRect()
+    if(ctx.mode==='edit'&&(ctx.inspecting||e.shiftKey)) {
+      pinSample(ctx,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height)
+      pick(false)
+      return
+    }
     if(ctx.picking){
-      const rgba=renderer.sampleOriginal(ctx.s,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height)
+      const rgba=renderer.sampleOriginal((e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height)
       const wb=rgba&&ctx.engine.neutralBalance(rgba)
       if(!wb) {ctx.notify('Choose a midtone without clipped channels.');return}
       Object.assign(ctx.s,wb)

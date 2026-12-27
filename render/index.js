@@ -15,6 +15,7 @@ export async function createRenderer(canvas) {
   const pipeline = createPipeline(gl, engine)
   const texture = createTexture(gl)
   const preview = createTarget(gl)
+  const patch = createTarget(gl)
   const zoom = createWindow(gl, limit)
   let input, original, frame
 
@@ -69,17 +70,21 @@ export async function createRenderer(canvas) {
     return Array.from(rgba)
   }
 
-  function sampleOriginal(settings, x, y) {
-    // Reuse the active transform, bypassing all color and local corrections.
-    const options = frame?.options ?? {}
-    draw(settings, { ...options, split: 1 })
-    const [column, row] = point(x, y)
-    const w = Math.min(canvas.width, 5), h = Math.min(canvas.height, 5)
-    const left = Math.min(canvas.width - w, Math.max(0, column - Math.floor(w / 2)))
-    const bottom = Math.min(canvas.height - h, Math.max(0, row - Math.floor(h / 2)))
-    const pixels = new Uint8Array(4 * w * h)
-    gl.readPixels(left, bottom, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
-    draw(settings, options)
+  // Probe identical pixels on either side of the edit. Drawing just this
+  // patch bypasses UI overlays without repainting the visible canvas.
+  function samplePatch(x, y, original) {
+    if (!frame) return null
+    const { settings, view, tile, region } = frame
+    const column = Math.min(view.width - 1, Math.floor(x * view.width))
+    const row = Math.min(view.height - 1, Math.floor(y * view.height))
+    const w = Math.min(5, view.width), h = Math.min(5, view.height)
+    const left = Math.min(view.width - w, Math.max(0, column - 2))
+    const top = Math.min(view.height - h, Math.max(0, row - 2))
+    if (left < tile.x || top < tile.y || left+w > tile.x+tile.w || top+h > tile.y+tile.h) return null
+    patch.bind(w, h)
+    pipeline.draw(region?.texture ?? texture, settings, view, region?.input ?? input,
+      {x:left, y:top, w, h}, {readback:true, split:original ? 1 : 0})
+    const pixels = patch.read()
     const rgb = [0, 0, 0]
     let count = 0
     for (let i = 0; i < pixels.length; i += 4) {
@@ -88,6 +93,17 @@ export async function createRenderer(canvas) {
       count++
     }
     return count ? rgb.map(v => Math.round(v / count)) : null
+  }
+
+  function sampleOriginal(x, y) {
+    return samplePatch(x, y, true)
+  }
+
+  function inspect(x, y) {
+    const before = sampleOriginal(x, y)
+    if (!before) return null
+    const after = samplePatch(x, y, false)
+    return after && {before, after}
   }
 
   function histogram() {
@@ -108,6 +124,7 @@ export async function createRenderer(canvas) {
   }
 
   function dispose() {
+    patch.dispose()
     preview.dispose()
     zoom.dispose()
     pipeline.dispose()
@@ -115,7 +132,7 @@ export async function createRenderer(canvas) {
   }
 
   return {
-    engine, limit, setSource, draw, histogram, sample, sampleOriginal, dispose,
+    engine, limit, setSource, draw, histogram, sample, sampleOriginal, inspect, dispose,
     exportImage: (original, settings, options) => exportImage(gl, pipeline, original, structuredClone(settings), options),
   }
 }

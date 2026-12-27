@@ -2,56 +2,13 @@
 // Reference sources and interpretation are in ../docs/color-accuracy.md.
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
+import { lab, deltaE00 } from '../lib/colorimetry.js'
 import { createEngine, LUT_SIZE } from '../engine/index.js'
 import { cubes, parseCube } from '../engine/cube.js'
 
 const decode = x => x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4
 const encode = y => y <= 0.0031308 ? 12.92 * y : 1.055 * y ** (1 / 2.4) - 0.055
 const linear = Array.from({length: 256}, (_, code) => decode(code / 255))
-const f = t => t > (6 / 29) ** 3 ? Math.cbrt(t) : t * 841 / 108 + 4 / 29
-
-// Both samples use the same D65 white. No adaptation to a print white.
-function lab(red, green, blue) {
-  const r = linear[red], g = linear[green], b = linear[blue]
-  const x = f((0.4123907992659595 * r + 0.3575843393838780 * g + 0.1804807884018343 * b) / (0.3127 / 0.3290))
-  const y = f(0.2126390058715104 * r + 0.7151686787677559 * g + 0.0721923153607337 * b)
-  const z = f((0.0193308187155919 * r + 0.119194779794626 * g + 0.9505321522496606 * b) / (0.3583 / 0.3290))
-  return [116 * y - 16, red === green && green === blue ? 0 : 500 * (x - y), red === green && green === blue ? 0 : 200 * (y - z)]
-}
-
-// CIEDE2000, all three parametric weighting factors set to 1.
-const rad = Math.PI / 180
-const length = (x, y) => Math.sqrt(x * x + y * y)
-function chromaWeight(c) {
-  const ratio = (c / 25) ** 7
-  return Math.sqrt(ratio / (1 + ratio))
-}
-function hue(a, b) {
-  const h = Math.atan2(b, a) / rad
-  return h < 0 ? h + 360 : h
-}
-function deltaE([l1, a1, b1], [l2, a2, b2]) {
-  const scale = 1.5 - 0.5 * chromaWeight((length(a1, b1) + length(a2, b2)) / 2)
-  const c1 = length(scale * a1, b1), c2 = length(scale * a2, b2)
-  const h1 = hue(scale * a1, b1), h2 = hue(scale * a2, b2)
-  let dh = h2 - h1, h = (h1 + h2) / 2
-  if (c1 * c2 === 0) {
-    dh = 0
-    h = h1 + h2
-  } else if (Math.abs(dh) > 180 + 1e-12) {
-    dh -= Math.sign(dh) * 360
-    h += h < 180 ? 180 : -180
-  }
-  const c = (c1 + c2) / 2
-  const light = ((l1 + l2) / 2 - 50) ** 2
-  const t = 1 - 0.17 * Math.cos(rad * (h - 30)) + 0.24 * Math.cos(rad * 2 * h)
-    + 0.32 * Math.cos(rad * (3 * h + 6)) - 0.20 * Math.cos(rad * (4 * h - 63))
-  const dl = (l2 - l1) / (1 + 0.015 * light / Math.sqrt(20 + light))
-  const dc = (c2 - c1) / (1 + 0.045 * c)
-  const dH = 2 * Math.sqrt(c1 * c2) * Math.sin(dh * rad / 2) / (1 + 0.015 * c * t)
-  const rotation = -2 * chromaWeight(c) * Math.sin(60 * rad * Math.exp(-(((h - 275) / 25) ** 2)))
-  return Math.sqrt(dl * dl + dc * dc + dH * dH + rotation * dc * dH)
-}
 
 // Published checks 1, 7 and 11 from Sharma, Wu & Dalal, doi:10.1002/col.20070.
 // --vectors reads the complete 34-pair reference text on stdin and exits.
@@ -64,8 +21,8 @@ const vectors = vectorsOnly
 assert.equal(vectors.length, vectorsOnly ? 34 : 3)
 for (const row of vectors) {
   const a = row.slice(0, 3), b = row.slice(3, 6)
-  assert.ok(Math.abs(deltaE(a, b) - row[6]) <= 0.00005, String(row))
-  assert.ok(Math.abs(deltaE(b, a) - row[6]) <= 0.00005, String(row))
+  assert.ok(Math.abs(deltaE00(a, b) - row[6]) <= 0.00005, String(row))
+  assert.ok(Math.abs(deltaE00(b, a) - row[6]) <= 0.00005, String(row))
 }
 console.log(`CIEDE2000 verified against ${vectors.length} reference pairs in both directions.`)
 if (vectorsOnly) process.exit(0)
@@ -119,7 +76,7 @@ function neutrals() {
       if (actual.some(v => x !== v)) changed++
       maxSpread = Math.max(maxSpread, Math.max(...actual) - Math.min(...actual))
       maxCode = Math.max(maxCode, ...actual.map(v => Math.abs(v - x)))
-      maxDE = Math.max(maxDE, deltaE(lab(x, x, x), lab(...actual)))
+      maxDE = Math.max(maxDE, deltaE00(lab(x, x, x), lab(...actual)))
     }
     console.log('Neutral', label, {changed, maxCode, maxSpread, maxDE})
     assert.equal(changed, 0)
@@ -138,7 +95,7 @@ function add(stats, r, g, b, expected, actual, error) {
   stats.maxCode = Math.max(stats.maxCode, error[r], error[g], error[b])
   const ref = lab(expected[r], expected[g], expected[b])
   const observed = lab(actual[r], actual[g], actual[b])
-  const de = deltaE(ref, observed)
+  const de = deltaE00(ref, observed)
   stats.deSum += de
   if (de > 1) stats.over1++
   if (de > stats.maxDE) {

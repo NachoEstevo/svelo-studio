@@ -4,6 +4,7 @@ import {slider} from './controls.js'
 import {profiles} from './profiles.js'
 import {toneCurve,mixer,grade,calibration} from './color.js'
 import {stylesPanel,historyPanel} from './styles.js'
+import {setupInspector} from './inspector.js'
 import {graph,plot} from './histogram.js'
 import {buildGeometry} from './geometry.js'
 import {defaults,autoTone,light,color,detail,effects} from '../lib/settings.js'
@@ -91,8 +92,9 @@ export function buildPanel(ctx,resetScroll=false) {
   panel.replaceChildren()
   const done=mode==='crop'||mode==='masks'
   $('panel-title').innerHTML=`<h2>${modes[mode]}</h2><div class="flex"></div>
-    ${mode==='edit'?button('auto','Auto light','spark','Auto','outline',15):''}
+    ${mode==='edit'?button('inspect','Inspect color (I or Shift-click)','target','', '',18)+button('auto','Auto light','spark','Auto','outline',15):''}
     ${done?button('done','Done','check','Done','primary',16):button('reset','Reset all edits','reset','','',17)}`
+  setupInspector(ctx)
   if(done) $('done').onclick=()=>ctx.switchMode('edit')
   else $('reset').onclick=()=>{
     ctx.s=defaults()

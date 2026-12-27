@@ -68,7 +68,8 @@ function refresh(reset=false) {
 
 function switchMode(mode) {
   ctx.mode=mode
-  ctx.picking=false
+  ctx.picking=ctx.inspecting=false
+  ctx.probe=null
   ctx.compare=false
   ctx.showMask=false
   ctx.clipping=0
@@ -212,6 +213,7 @@ function keyDown(e) {
     else $(shortcuts[key]).click()
   }else if(mod||e.altKey) return
   else if(/^[0-5]$/.test(key)) rating(+key)
+  else if(key==='i') $('inspect')?.click()
   else if(key==='j') toggleClip()
   else if(key==='\\'&&!ctx.before){ctx.before=true;$('before').hidden=false;ctx.draw()}
   else if(key==='arrowright'||key==='arrowleft') {
@@ -221,7 +223,9 @@ function keyDown(e) {
   }
   else if(key==='escape') {
     if(!$('menu').hidden) showMenu(false)
+    else if(ctx.inspecting) $('inspect').click()
     else if(ctx.picking) ctx.pick(false)
+    else if(ctx.probe) $('close-inspector').click()
     else if($('studio').classList.contains('expanded')) $('full').click()
     else switchMode('edit')
   }
