@@ -15,7 +15,7 @@ Chrome 159 and WebKit 26 on an M4 Pro completed the 28 reference files. Three ph
 | File and region | Chrome, neutral → guide | WebKit, neutral → guide |
 | --- | ---: | ---: |
 | Fujifilm X-E3 DSCF3861 · sky between hills | 24.90% → 100.00% | 26.70% → 99.70% |
-| Same sunset · all sampled sky | 98.32% → 99.90% | 98.35% → 99.89% |
+| Same sunset · all sampled sky | 98.28% → 99.88% | 98.32% → 99.87% |
 | Canon EOS 5D Mark II IMG_7221 · tree crown selected by mistake | 95.90% → 0.69% | 77.49% → 0.22% |
 | Same Canon frame · bright sky | 99.46% → 98.10% | 99.40% → 98.28% |
 
@@ -23,7 +23,7 @@ The valley probe covers 15,266 pixels. Neither method selected a pixel in the sa
 
 ## Selection time
 
-Median milliseconds over five alternating measurements per method after warm-up, starting with a fully developed RAW proxy and ending with a PNG mask. This excludes opening the file, adding a replacement sky and saving the edit.
+Before silhouette protection, median milliseconds over five alternating measurements per method after warm-up, starting with a fully developed RAW proxy and ending with a PNG mask. This excludes opening the file, adding a replacement sky and saving the edit.
 
 | Photo | Guide | Chrome | WebKit |
 | --- | --- | ---: | ---: |

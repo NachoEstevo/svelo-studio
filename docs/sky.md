@@ -10,6 +10,8 @@
 
 [Open the Fitz Roy example](http://127.0.0.1:4173/?example=sky) to inspect an editable replacement. For a clipped RAW, Svelo may change exposure in a temporary image used for sky detection. Your development stays untouched. [Compare the two masks on actual camera files](masks/sky-raw.md).
 
+If the sky misses tiny gaps between leaves, add a radial mask around the canopy and raise **Limit by light & color → Dark limit** until the leaves disappear from the overlay. Select **Sky → Combine masks → Add** and choose the radial layer. See the [backlit tree example](masks/sky-raw-samples.md#filling-small-gaps-by-hand).
+
 ## What the studio saves
 
 The [four included skies](../assets/skies/README.md) are local CC0 photographs. Rose is a low-resolution source. Check fine detail at delivery size before printing. **Add sky** accepts opaque JPEG, PNG and WebP photos up to 48 MiB, 64 megapixels and 32,768 pixels on the longest side. Svelo normalizes orientation and color, then saves a high-quality sRGB JPEG copy up to 4,096 pixels on the longest side. Embedded data is limited to 10 MiB after base64 encoding. Custom skies travel inside the edit history, including [sidecars](project.md). Keep the original sky separately.

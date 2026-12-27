@@ -2,6 +2,35 @@
 
 These 16 public camera files complement the [28 original RAW checks](sky-raw.md). The [local test page](http://127.0.0.1:4173/tests/sky-raw.html) recognizes all 44 files. The 16 additional photos cover 53 hand-picked regions. A successful spot check gives limited information about the rest of the frame.
 
+## Protecting dark silhouettes
+
+We found three small birds and a stand of pines partly covered by a replacement sky. They informed the change, so treat these as regression checks. For measurements on different photos, see the [320-image evaluation](results.md).
+
+The [sky pass](../../lib/landscape.js) reads the photo at mask resolution, up to 1,536 pixels along the longest side. It estimates sky brightness from pairs of neighboring pixels. A bright pixel on its own carries no weight. The estimate decays with distance and extends across small gaps in tree crowns. Nearby deep shadows let the pass protect lighter needles. It skips this correction on dark skies. The pass can reduce the existing selection, never expand it. It runs when creating a new mask. Reopening a project keeps the stored mask.
+
+The table compares **earlier → protected** with the RAW exposure guide on in both versions. Both browsers use the same areas and neutral reference pixels described below.
+
+| Region | Sample pixels | Chrome selected | WebKit selected |
+| --- | ---: | ---: | ---: |
+| D750 pine canopy, dark branches | 266,426 | 49,245 → 1,756 | 18,293 → 1,586 |
+| D850, dark pixels on three birds | 266 | 102 → 0 | 84 → 0 |
+| All eight dark canopy samples, including the D750 | 471,974 | 49,389 → 1,897 | 18,440 → 1,732 |
+| Clear sky | 2,197,235 | 2,197,235 → 2,197,235 | 2,185,849 → 2,185,849 |
+| Bright gaps in foliage | 110,573 | 109,031 → 109,031 | 109,067 → 109,067 |
+| Snow | 679,820 | 0 → 0 | 0 → 0 |
+
+The pine canopy fell from 18.48% to 0.66% in Chrome and from 6.87% to 0.60% in WebKit. Some spill remains. Between the branches WebKit retained sky over 2.84% of the image. Applying the 3% detection threshold after removing branches would have rejected the whole selection.
+
+## Filling small gaps by hand
+
+The backlit tree in `P1000485.RW2` needs a different correction. Automatic selection misses small, bright gaps. Increasing the selection globally dragged more foreground into the sky on unrelated test photos. A local mask gives the photographer control over that trade-off.
+
+1. Select **Sky**, press **Shift O** to choose **White on black**, then add a **Radial** mask over the upper right canopy. For this photo its center was 84% across and 8.5% down, with radii of 19% and 20% of the frame and **Feather** at 25.
+2. Under **Limit by light & color**, set **Dark limit** to 84, **Bright limit** to 100 and **Softness** to 25. Leave hue unrestricted. Keep this layer's exposure and other adjustments at zero.
+3. Return to **Sky** and choose **Combine masks → Add** with the radial mask. Inspect at 100% and adjust the dark limit if the leaves start to change.
+
+On a 2,560-pixel RAW preview, the rendered overlay selected 866 → 2,073 of 2,160 bright samples in Chrome and 847 → 2,069 in WebKit. The selection also grew from 74 to 137 out of 28,840 green samples in Chrome and 83 to 148 in WebKit. Both retained just one of 6,336 dark branch pixels. This measures the combined preview at the mapped pixel centers. Resampling makes it slightly different from reading the original PNG mask. The green sample uses the same boxes as the bright gaps with G above 96% of R, G below 190 and G more than 25 above B. Bright leaves can qualify as gaps.
+
 ## Baseline
 
 At [be13d55](https://github.com/NachoEstevo/svelo-studio/commit/be13d55e787f9b3566b47478b531b45cee223df5), the RAW exposure guide changed the sky mask on one of 16 photographs. The other 15 gave identical mask values within each browser, including one empty selection. Chrome 159 and WebKit 26.0 ran the same detector twice per photo.

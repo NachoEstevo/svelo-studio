@@ -4,7 +4,7 @@ Start in **Masks**. Every automatic selection becomes a normal, editable brush m
 
 - **Subject** selects a person, animal or object. Click a solid part away from outlines, such as the orange jacket in Torres del Paine. For a small subject or several objects close together, [drag a box](masks/objects.md) around just the one you want. Use **Invert** for everything outside it.
 - **People → Pick one face** starts on a cheek or forehead. **All faces**, **All people**, **Hair**, **All skin**, **Body skin**, **Clothes** and **Accessories** work across the image. A face selection can include eyes, lips or a beard. For a skin adjustment, sample a color in **Point Color → Skin** and use **Limit to face**. Only pixels that pass both tests receive the adjustment.
-- **Sky** estimates the sky across the frame. If the estimate covers less than 3% of the image, the studio asks you to try skyline detection or paint. Skyline detection grows a region from the top edge using color, texture and continuity. It works best on a single open horizon. To [replace a sky](sky.md), keep the mask selected.
+- **Sky** estimates the sky across the frame. If the initial estimate covers less than 3% of the image, or less than 1.5% remains after protecting [dark foreground detail](masks/sky-raw-samples.md), the studio asks you to try skyline detection or paint. Skyline detection grows a region from the top edge using color, texture and continuity. It works best on a single open horizon. To [replace a sky](sky.md), keep the mask selected.
 - **Sky → ▾** opens **Water** and **Vegetation**. Use these for a lake or a stand of trees. Check any reflections, sports fields, cut flowers and green objects before editing.
 
 Press **O** to inspect the overlay at 100%. **Shift O** changes the preview style. Paint to add missing detail, erase spills or intersect with a smaller area. Refine with the hue and lightness range. Use **Cancel** or **Esc** while selecting. Check especially fine foliage, reflections and touching faces. Blank sky, very small faces, moving subjects and strong backlighting can all need a touch-up.
@@ -23,7 +23,7 @@ On an M4 Pro, macOS, 240 evaluation photos from [COCO panoptic 2017](https://coc
 
 | Selection | Photos | Chrome 159 | WebKit 26 | Median time in Chrome / WebKit |
 | --- | ---: | ---: | ---: | ---: |
-| Sky | 100 | 85.44% | 85.63% | 742 / 858 ms |
+| Sky | 100 | 85.42% | 85.62% | 746 / 856 ms |
 | All people | 40 | 76.83% | 78.62% | 228 / 236 ms |
 | One person, click | 40 | 82.06% | 82.10% | 163 / 172 ms |
 | Animal, click | 20 | 87.52% | 87.63% | 163 / 170 ms |
