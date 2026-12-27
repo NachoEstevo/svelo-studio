@@ -6,29 +6,55 @@ Results from a local Apple M4 Pro on December 26, 2026. The reference run used N
 
 | Command or page | What it verifies |
 | --- | --- |
-| `(cd engine && blood check && blood test --release && blood lint)` | Type check, 8 native tests and lint. The reference build passed with zero findings. |
-| `npm run build` | Rebuilds the 29,472-byte WebAssembly binary with Blood and wasm-ld. The reference rebuild matched the committed file. |
-| `npm test` | 55 Node tests, followed by the compiled engine checks. Includes crop and mask transforms, history, Lab, CIEDE2000, export metadata, 56 global color controls and 96 tone ramps. |
+| `(cd engine && blood check && blood test --release && blood lint)` | Type check, 12 native tests and lint. The reference build passed with zero findings. |
+| `npm run build` | Rebuilds the 46,111-byte WebAssembly binary with Blood and wasm-ld. The reference rebuild matched the committed file. |
+| `npm test` | 84 Node tests, followed by the compiled engine checks. Includes crop and mask transforms, history, Lab, CIEDE2000, export metadata, 56 global color controls and 96 tone ramps. |
 | `node tests/color-accuracy.mjs` | Compares an RGB16F interpolation model to an independent exposure reference. [Results and assumptions](color-accuracy.md). |
 | [Renderer and 24 MP benchmark](http://127.0.0.1:4173/tests/renderer.html?stress) | Geometry, alpha, split view, sample readings, overlays, masks, detail, supported encoders, seams, zoom versus export, and timings. |
 | [Library checks](http://127.0.0.1:4173/tests/library.html) | 22 checks including file retention, LUT naming and archival, thumbnail recovery, undo, history branching and storage fallback. Uses a temporary database. |
 | [Point Color](http://127.0.0.1:4173/tests/points.html) | Skin uniformity, lightness, hue wrap, independent samples, mask scope, monochrome and LUTs. |
 | [RAW and PNG](http://127.0.0.1:4173/tests/raw.html) | Generated DNG, library reload, malformed inputs, precision through the GPU, P3 gamut and PNG metadata. |
+| [Scene rendering](http://127.0.0.1:4173/tests/scene.html) | Extended input, local light, highlight handling, Blood reference, wide samples, tagged reimport and export. |
+| [P3 display](http://127.0.0.1:4173/tests/display.html) | WebGL presentation, forced gamut switching, screen reporting and fallback. |
 | [Selection](http://127.0.0.1:4173/tests/subject.html) | Skyline coverage, ground exclusion, an interactive subject mask and its saved image. |
 | [Optics and repair](http://127.0.0.1:4173/tests/optics.html) | Source pins across tiles, channel shifts, zoom, tile edges and export. |
 
-Run `npm start` before opening the six browser pages. All completed on Chrome and WebKit. The renderer page also simulates context loss when the browser exposes the test extension. For a lighter check, omit `?stress` from the renderer URL.
+Run `npm start` before opening the eight browser pages. All completed on Chrome and WebKit. The renderer page also simulates context loss when the browser exposes the test extension. For a lighter check, omit `?stress` from the renderer URL.
 
-## Timing snapshot
+## RAW performance
+
+The [local benchmark](http://127.0.0.1:4173/tests/raw-performance.html) accepts one camera file and leaves the library untouched. Repeat both modes with the same file. The legacy option exercises the earlier input process in the current build. For the recorded comparison we used the previous renderer at `d3a2e5d` and the linear renderer at `e3ca719` on the same Mac.
+
+The Canon 5D Mark III [test CR2](scene-input.md#reproduction-and-observations) is 5796 × 3870. The preview was 2560 × 1709 with a 1280 × 800 native viewport. Each browser ran three alternating pairs of legacy and scene-linear measurements. The table shows the median across runs of the individual p50 and p95 measurements in milliseconds. Decode and first render are single timings per run. First render includes decode, creating the reduced source, uploading to WebGL and reading a histogram. Renderer setup and UI loading are excluded.
+
+| Work | Chrome legacy | Chrome linear | WebKit legacy | WebKit linear |
+| --- | ---: | ---: | ---: | ---: |
+| Worker decode | 1508.8 | 1504.6 | 1153 | 1143 |
+| First render including decode | 1537.8 | 1522.3 | 1199 | 1160 |
+| Exposure | 2.7 / 3.0 | 1.3 / 1.8 | 3 / 3 | 1 / 2 |
+| Exposure with edits | 4.6 / 5.5 | 3.4 / 4.1 | 5 / 6 | 4 / 4 |
+| Native zoom with edits | 3.4 / 3.6 | 2.3 / 2.7 | 3 / 4 | 2 / 3 |
+
+Each edit loop uses 10 warm-ups and 60 synchronous renders including histogram readback. Additional edits are temperature, contrast, highlights, shadows, saturation, texture, clarity and sharpening. The loop excludes browser layout, presentation, pointer events and the separately throttled RAW meter. The reference run used sRGB presentation for both processes. Decoder differences of a few milliseconds can reflect normal variability. The X-T4 [RAF took about 13 seconds](scene-input.md#reproduction-and-observations).
+
+The Node benchmark measured 1,000 exposure plans at 0.36 ms, a five-control gain table at 0.11 ms and one 65,536-sample light reading at 1.40 ms, all medians. Exposure drags reuse the tone table. In the editor a changed meter reading is calculated on the throttled histogram update. Auto uses the same meter.
+
+### Color and project checks
+
+- A signed camera matrix and a synthetic DNG covered both negative and above-white color. The green reference returned P3 16-bit codes 22886, 59396 and 22882 on both browsers with roll-off at zero. The rendered P3 patch and its edited export matched within one display level. Reopening the P3 PNG preserved the out-of-sRGB green within one 8-bit level.
+- Importing a Canon CR2 and exporting a 2048-pixel P3 PNG started one RAW worker. Both browsers retained the tone controls and process on reopening a project. Opening a version 1 project from the previous checkout and developing a separate linear copy preserved the original sampled area in the older edit.
+- The [P3 check](display.md) verifies browser behavior. The test has no measurement of the physical monitor, HDR or print accuracy.
+
+## Synthetic timing snapshot
 
 The benchmark enlarges the first sample to 6000 × 4000. It uses a 2304 × 1536 preview and a 1280 × 800 viewport for the native zoom case. The zoom buffer measured 1472 × 1024, including margin. Each step updates exposure and reads a histogram, with 5 warm-ups then 40 timed iterations. Values are median / 95th percentile in milliseconds.
 
 | Workload | Chrome | WebKit |
 | --- | ---: | ---: |
-| Exposure | 2.60 / 2.80 | 3.00 / 3.00 |
-| Exposure with effects and a mask | 4.40 / 5.10 | 4.00 / 5.00 |
-| 100% zoom with effects and a mask | 3.30 / 5.70 | 3.00 / 4.00 |
-| Single 24 MP JPEG export at quality 94% | 255.60 | 358.00 |
+| Exposure | 2.80 / 3.10 | 3.00 / 4.00 |
+| Exposure with effects and a mask | 4.60 / 5.30 | 5.00 / 5.00 |
+| 100% zoom with effects and a mask | 3.30 / 3.50 | 3.00 / 4.00 |
+| Single 24 MP JPEG export at quality 94% | 259.80 | 362.00 |
 
 The export timing covers rendering and encoding. It excludes metadata tagging and writing to disk. The preview test excludes decoding, pointer events, layout and presentation to the display. The image is a synthetic workload made from a JPEG. Do not infer end-to-end frame rate or RAW throughput.
 
@@ -37,7 +63,7 @@ A separate import experiment used a 6000 × 4000 JPEG of about 9.5 MiB, a test l
 ## Camera, proof and recovery checks
 
 - The [RAW tests](raw.md#verification) include a Canon EOS 5D Mark III CR2 and a generated DNG. In both engines, opening the Canon original, zooming, exporting a 2048-pixel long-edge PNG in Display P3 and reopening the library succeeded. The P3 test chart contains a green patch that would clip in sRGB.
-- Chrome also opened and reloaded three [raw.pixls.us](https://raw.pixls.us/) originals. A single import took about 1.6 seconds for Sony ILCE-7M3 ARW 2415, 1.9 seconds for Nikon D750 NEF 898 and 13.1 seconds for Fujifilm X-T4 RAF 3914. These are observations for individual files. Camera support varies by compression and shooting mode.
+- Chrome also opened and reloaded three [raw.pixls.us](https://raw.pixls.us/) originals. In the earlier process, a single import took about 1.6 seconds for Sony ILCE-7M3 ARW 2415, 1.9 seconds for Nikon D750 NEF 898 and 13.1 seconds for Fujifilm X-T4 RAF 3914. These are observations for individual files. Camera support varies by compression and shooting mode.
 - [Proof tests](proof.md#implementation-and-validation) compared local ICC transforms against an independent reference. The output PNG for the test edit was byte-identical with proofing enabled and disabled. Physical prints were not measured.
 - In isolated Chrome and WebKit profiles, opening a [portable project](project.md#verification) recovered its rendered preview. Deleting an adjusted Sky mask, reloading, then undoing restored the same sampled sky pixels. Stopping a two-file import during RAW development kept the first file and skipped the second.
 - In the running editor, forcing WebGL loss and restoration preserved a 16 × 16 pixel patch in both browsers. Changing exposure afterward produced new pixels. A real device reset can still fail to return the graphics context.

@@ -18,6 +18,12 @@ Hover over the photo to see the RGB codes under the histogram. In sRGB, Luma als
 
 Press **I** and click to pin a 5 × 5 sample. The inspector converts its before and after samples to CIELAB using the matching [D65 color matrix](https://www.w3.org/TR/css-color-4/#color-conversion-code) for sRGB or Display P3, then computes ΔE₀₀. Switching the preview updates both readings. The same physical color can have different RGB numbers in each space. Eight-bit rounding can produce small differences in the reported Lab numbers, and colors outside sRGB can change more.
 
+### Reopening a rendered P3 image
+
+On fresh imports, Luma recognizes Display P3 colorants and transfer curves in supported JPEG, PNG and WebP profiles, and checks PNG cICP metadata. [Metadata reads](../lib/p3-input.js) start at 16 KiB and are limited to 512 KiB. The browser must support P3 Canvas2D. Unsupported or unrecognized profiles follow the standard browser conversion path. P3 image uploads use explicit channel values so the default WebGL unpack conversion cannot narrow the gamut.
+
+The decoded raster path uses 8-bit Canvas2D samples, even for a 16-bit PNG input. To retain original precision and exposure latitude, keep the [RAW project](project.md) or original and sidecar. Rendering an existing photo into P3 preserves its available colors. It cannot restore missing channels.
+
 ## What Luma verifies
 
 The [display helper](../render/display.js) checks two things separately. The [color-gamut media query](https://www.w3.org/TR/mediaqueries-5/#color-gamut) indicates approximate screen support. The [WebGL drawing buffer](https://registry.khronos.org/webgl/specs/latest/1.0/) must also present the requested color correctly.

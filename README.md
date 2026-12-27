@@ -3,7 +3,7 @@
   <h1>Luma</h1>
   <p><strong>A local photo studio for the browser.</strong><br>
   Shape light, measure color and carry a look across a shoot.</p>
-  <p><a href="#start-editing">Get started</a> · <a href="#point-color-and-skin">Point Color</a> · <a href="#looks-and-luts">LUTs</a> · <a href="docs/color-science.md">Color science</a> · <a href="docs/ROADMAP.md">Roadmap</a></p>
+  <p><a href="#start-editing">Get started</a> · <a href="#develop-a-raw">RAW</a> · <a href="#point-color-and-skin">Point Color</a> · <a href="#looks-and-luts">LUTs</a> · <a href="docs/color-science.md">Color science</a> · <a href="docs/ROADMAP.md">Roadmap</a></p>
 </div>
 
 ![Luma editing the sunrise on Mount Fitz Roy, with the RGB histogram, light adjustments and filmstrip visible](docs/images/studio.jpg)
@@ -27,6 +27,19 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173/). No package installation or Blood 
 5. Press **B** to search, filter by stars, sync a look or [export a selection](docs/project.md#export-a-shoot). Choose a naming pattern, check output sizes and download a ZIP. Each photo keeps its crop, masks, repairs and rating.
 6. Press **⌘ S** to open [Projects](docs/project.md). Save one photo with its original, history and LUTs, save a sidecar for the exact original, or set a local recovery point. Reopening creates a separate copy.
 
+## Develop a RAW
+
+![Luma using the camera meter and highlight controls on a Nikon D750 frame, with a P3 preview](docs/images/scene-linear.jpg)
+
+1. Drop in a supported camera file. **Auto** meters the linear camera preview. Adjust **Exposure** and check the highlights. The original sensor file stays in the library.
+2. Open **RAW → Scene linear**. Turn on **Highlight guide**. Amber means the exposure has pushed a channel above reference white. Red indicates probable camera clipping. Reduce exposure to check which details can return.
+3. Increase **Highlight roll-off** to ease bright tones into white. Use **Highlight color blend** to tame colored reflections near saturation. Reset white balance to return to the recorded gains when available.
+4. Click **P3** or **sRGB** under the image. **Auto** checks both the screen and the browser. Switch to sRGB to check an sRGB delivery. The inspector and histogram follow the preview. The export setting is independent.
+
+Earlier RAW edits retain their original rendering. Choose **Make linear copy** to try the new process on an independent copy with the existing history.
+
+[Camera pipeline](docs/raw.md) · [P3 display check](docs/display.md) · [Performance results](docs/validation.md#raw-performance) · [Nikon sample and credit](docs/scene-input.md#reproduction-and-observations)
+
 ## Point Color and Skin
 
 ![Point Color in Skin mode with a sampled cheek, three uniformity controls and a subject selection button](docs/images/skin.jpg)
@@ -47,7 +60,7 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173/). No package installation or Blood 
 
 - Open the filename menu and choose [Soft proofing](docs/proof.md) to simulate a lab and paper ICC profile, inspect gamut warnings and create a print copy. The simulation stays out of the exported image.
 - Use **Export** for full size or a long edge. JPEG and PNG support print-density tags and a physical-size preview. Changing ppi alone leaves pixel dimensions unchanged. [Prepare a lab print](docs/lab-workflows.md).
-- For high precision, choose **PNG · 16-bit**. Keep sRGB to follow the preview, or choose **Display P3** to reprocess a supported original in a wider gamut. [RAW and precision guide](docs/raw.md).
+- For high precision, choose **PNG · 16-bit**. Select sRGB or **Display P3** to match your intended delivery. Both outputs use the same linear camera samples on new RAW edits. [RAW and precision guide](docs/raw.md).
 
 [Color inspector](docs/images/inspector.jpg) · [Saved LUTs](docs/images/luts.jpg) · [Library](docs/images/library.jpg) · [Three-way grading](docs/images/grading.jpg) · [Print export](docs/images/export.jpg) · [Mobile crop](docs/images/mobile.jpg)
 
@@ -59,6 +72,8 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173/). No package installation or Blood 
 | Bring a look from another app | **LUTs → Import** | A text-based 3D `.cube` from 2³ to 65³, up to 32 MB. Luma applies it after global color with 0–100% intensity. Use a table intended for sRGB input. |
 | Keep a reusable color transform | **LUTs → Save LUT** | A named 33³ table in this browser. Applying one replaces global color so the grade is applied once. Geometry, masks, detail and effects remain. |
 | Share a look | **LUTs → Export .cube** | The current global color, including the selected LUT at its current strength. Spatial effects and local adjustments require an image export. |
+
+For scene-linear RAWs, the portable LUT contains the creative look after development. Use a preset to carry exposure, white balance, primary calibration, linear tone controls, saturation and vibrance. Keep the project for a complete edit.
 
 Global Point Color edits and monochrome mixing travel in a LUT. A sample tied to a mask stays with its photo. Presets and sync keep existing local samples and warn before applying a grade that would exceed the six-sample limit.
 
@@ -100,7 +115,7 @@ Use Ctrl in place of ⌘ on Windows and Linux.
 | Browser | WebAssembly, WebGL 2 with hardware acceleration, IndexedDB and local storage. Tested on macOS with Chrome 159 and WebKit 26. Mobile layouts have been checked in emulation. |
 | Import | JPEG, PNG, WebP and AVIF through browser decoders. HEIC and HEIF depend on browser and OS. LibRaw handles supported camera formats, including tested CR2, ARW, NEF, RAF and generated DNG fixtures. Model, shooting mode and compression matter. |
 | Export | Tagged sRGB JPEG and PNG. WebP and 16-bit PNG depend on browser and GPU capabilities. Display P3 is available for single 16-bit PNG exports. Source EXIF is omitted from rendered photos. |
-| Color | The preview and ICC proof use sRGB. P3 files can differ from the preview, especially with sRGB LUTs. Camera development is bounded. HDR output remains open. |
+| Color | New RAWs use a floating-point linear P3 transform. Native P3 preview depends on browser and display support. Tagged P3 JPEG, PNG and WebP can retain their gamut through browser decoding. Proofing uses sRGB. Output is SDR. |
 | Library | Original plus up to 80 history steps per photo. Editing from an earlier step replaces later steps. The studio can continue in memory when browser storage fails. |
 
 **Keep your original files and download finished work.** IndexedDB holds the library and LUTs. Local storage holds presets and interface preferences. Reopen the same browser profile, host and port. Changing origins opens a different library. Clearing site data removes local work.
@@ -118,7 +133,7 @@ npm test
 node tests/color-accuracy.mjs
 ```
 
-The [Blood engine](engine/src/) builds the color transform, samples curves, estimates neutral balance and computes the RGB histogram. The [GPU renderer](render/) applies it with spatial detail, masks and effects. A bounded window draws high-resolution zooms. The [test report](docs/validation.md) includes browser checks, measurements and reproduction steps.
+The [Blood engine](engine/src/) meters RAW previews, computes the camera and white-balance transforms, builds a 4,096-sample tone response and a separate creative LUT, and computes the RGB histogram. The [GPU renderer](render/) applies it with spatial detail, masks and effects. A bounded window draws high-resolution zooms. The [test report](docs/validation.md) includes browser checks, measurements and reproduction steps.
 
 The bundled [LibRaw decoder](assets/raw/README.md), [Little CMS proof engine](assets/proof/LICENSE) and [MagicTouch model and runtime](assets/subject/NOTICE) handle camera files, ICC conversions and interactive subject selection. They load from the local server. Luma requires no cloud inference, account or external CDN.
 

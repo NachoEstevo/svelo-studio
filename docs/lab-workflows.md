@@ -4,9 +4,9 @@ For a lab that accepts sRGB, make the main edit first, preview the paper with th
 
 ## Prepare the file
 
-1. **Keep the master.** For a tagged wide-gamut original, convert a copy to sRGB before importing for a predictable handoff. If the file is untagged, confirm the source space with the photographer or scanner operator. Assigning a profile changes how existing numbers are interpreted. Conversion changes the numbers to preserve appearance. [Adobe’s profile guide](https://helpx.adobe.com/photoshop/desktop/adjust-color/color-profiles/change-a-documents-color-profile.html)
+1. **Keep the master.** Keep a wide-gamut original and switch the preview to sRGB for this workflow. If the file is untagged, confirm the source space with the photographer or scanner operator. Assigning a profile changes how existing numbers are interpreted. Conversion changes the numbers to preserve appearance. [Adobe’s profile guide](https://helpx.adobe.com/photoshop/desktop/adjust-color/color-profiles/change-a-documents-color-profile.html)
 2. **Crop to the print shape.** A 6000 × 4000 image cropped to 5 × 4 can retain 5000 × 4000 pixels, enough for 250 pixels per inch at 20 × 16 inches. Check the lab’s trim preview for faces, signatures and borders.
-3. **Plan the output.** Use sRGB to match the studio preview and proof. The [16-bit PNG and RAW guide](raw.md) covers precision and the separate Display P3 export path. A P3 export can contain colors beyond the sRGB proof.
+3. **Plan the output.** Select sRGB for both preview and export to match the proof input. The [16-bit PNG and RAW guide](raw.md) covers precision and the separate Display P3 export path. A P3 export can contain colors beyond the sRGB proof.
 
 ## Proof for the exact product
 

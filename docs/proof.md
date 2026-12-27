@@ -8,7 +8,7 @@ Click the filename below the photo and choose **Soft proofing**. Choose an RGB o
 - **Create a print copy** duplicates the original and edit history into the local library. Adjust the copy for this paper. The original edit stays intact. Duplicating a large image requires additional browser storage.
 - Click the profile name on the image to change settings. **×** switches the proof off. The last profile can be reused in the same tab. It is never embedded in an export, a preset or a project.
 
-The proof is a preview of the current edit on an sRGB canvas. It cannot predict texture, gloss, the light in the room or colors outside that canvas. A high-quality print check still needs a profiled display and a test print under controlled light.
+The proof simulates the sRGB delivery. On a P3 canvas the editor converts the simulated sRGB result to P3 for presentation. It cannot predict texture, gloss, the light in the room or colors outside that canvas. A high-quality print check still needs a profiled display and a test print under controlled light.
 
 ## Implementation and validation
 

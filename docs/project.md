@@ -14,6 +14,8 @@ Keep the downloaded file as a backup. Browser edits after a download stay in the
 
 Before trying an alternate grade, open **Projects → Local recovery point → Create point**. This keeps one checkpoint for the current photo, including LUTs and full history. **Recover copy** opens the checkpoint as a separate photo even if later edits replaced the redo branch. **Replace point** atomically updates it. Removing the photo or clearing browser data deletes its checkpoint. Download a project for an independent backup.
 
+Renderer version 2 records scene-linear camera development or tagged P3 raster input independently from display preferences. Version 1 projects keep the earlier process. Changing the preview gamut leaves history intact. **Make linear copy** preserves the earlier RAW as a separate photo.
+
 A project stores a format identifier, a renderer version, a length-prefixed JSON manifest, binary RGB tables and an optional original. Repeated mask bitmaps are stored once. The manifest is limited to 64 MiB. The original and table blocks sit outside that limit. SHA-256 checks on the manifest, tables and original detect truncated or altered transfers. These checks do not identify the file’s author.
 
 The reader checks history structure, source dimensions, curve and color settings, mask links and table dimensions. Missing optional controls in earlier snapshots receive their default settings. An incompatible renderer version stops the import. Keep the application release alongside projects when long-term reproducibility matters.
