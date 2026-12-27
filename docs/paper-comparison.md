@@ -2,7 +2,7 @@
 
 A blue patch with sRGB values **30, 90, 230** returned **44, 84, 204** through Bay Photo Lustre and **78, 117, 208** through Bay Photo Deep Matte. Both used the same settings. If a photograph relies on separation between saturated blues, check those colors against the exact finish before ordering. [Preparing a print in Luma](lab-workflows.md) covers the handoff and physical test print.
 
-These are offline ICC proof simulations. No photographs or physical prints were measured. Luma does not run these transforms in the editor.
+The table reports direct ICC simulations from Pillow and Little CMS. Luma’s [soft proof](proof.md) runs Little CMS locally and samples a lookup table for interactive previews. No photographs or physical prints were measured. To try this comparison on your own photo, open **Soft proofing** from the filename menu. Compare Lustre and Deep Matte using **Perceptual**, with **Black point compensation** on and **Simulate paper white** off. Turn **Gamut warning** off to judge the color itself.
 
 ## Results
 
@@ -29,3 +29,13 @@ uv run --offline --with pillow==13.0.0 python tests/paper-comparison.py /path/to
 ```
 
 The reference run used Pillow 13.0.0 and LittleCMS 2.19. Grid levels are rounded multiples of 255/16 from 0 to 255. [Pillow ImageCms](https://pillow.readthedocs.io/en/stable/reference/ImageCms.html) uses the same built-in sRGB profile as source and destination. In [LittleCMS’s proof transform](https://github.com/mm2/Little-CMS/blob/master/src/cmsxform.c), the lab intent goes in `renderingIntent` and the return to sRGB uses relative colorimetric `proofRenderingIntent`. Other color engines or profile revisions may yield different numbers.
+
+## Check the editor against the reference
+
+Run the [Luma comparison](../tests/proof-labs.mjs) with the same files after verifying their hashes above.
+
+```sh
+node tests/proof-labs.mjs /path/to/profiles
+```
+
+The editor’s direct WebAssembly transform reproduced the three reference patches in all six combinations of profile and intent, including the Bay Photo Rag control. A second check compared that transform with the corresponding entries in Luma’s 65³ preview table. All 4,913 grid nodes matched for each combination. Between nodes, WebGL interpolates the table, so a sampled preview pixel can differ from a direct transform.

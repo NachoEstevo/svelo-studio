@@ -1,16 +1,20 @@
 # Preparing Luma edits for a photo lab
 
-Use Luma for the edit and a color-managed proofing application for the paper preview. Luma works in 8-bit sRGB. Its clipping indicators show tonal limits, and its `.cube` files apply creative color adjustments. Neither predicts which colors a specific paper can reproduce.
+For a lab that accepts sRGB, make the main edit first, preview the paper with the lab’s ICC profile, then make paper-specific corrections on a print copy. Luma’s [soft proof](proof.md) changes the preview only. Keep the lab profile out of the delivery file. The [five-paper comparison](paper-comparison.md) shows how much the same blue can change between two finishes.
 
 ## Prepare the file
 
 1. **Keep the master.** For a tagged wide-gamut original, convert a copy to sRGB before importing for a predictable handoff. If the file is untagged, confirm the source space with the photographer or scanner operator. Assigning a profile changes how existing numbers are interpreted. Conversion changes the numbers to preserve appearance. [Adobe’s profile guide](https://helpx.adobe.com/photoshop/desktop/adjust-color/color-profiles/change-a-documents-color-profile.html)
 2. **Crop to the print shape.** A 6000 × 4000 image cropped to 5 × 4 can retain 5000 × 4000 pixels, enough for 250 pixels per inch at 20 × 16 inches. Check the lab’s trim preview for faces, signatures and borders.
-3. **Export at full resolution.** For a proofing round trip, export PNG and verify that the proofing application recognizes sRGB. For Bay Photo, save the finished copy as a flattened 8-bit RGB baseline JPEG at maximum quality, with sRGB embedded. [Bay Photo’s file requirements](https://support.bayphoto.com/hc/en-us/articles/40266583579795-How-Should-I-Prepare-My-Files-File-Size-File-Preparation-Guidelines)
+3. **Plan the output.** Use sRGB to match the studio preview and proof. The [16-bit PNG and RAW guide](raw.md) covers precision and the separate Display P3 export path. A P3 export can contain colors beyond the sRGB proof.
 
 ## Proof for the exact product
 
-Use a calibrated, profiled display. Select the lab’s ICC profile for the chosen surface as the **proofing device only**. Leave the delivery file in sRGB. The labs recommend different proof settings.
+1. Use a calibrated, profiled display. Download the ICC file for your lab, process and surface. Extract it from its archive if necessary.
+2. Click the filename below the photo and choose **Soft proofing**. Load the printer’s RGB or CMYK `.icc` or `.icm` file. Set the intent, black point compensation and paper white according to the table below.
+3. Choose **Create a print copy** the first time you prepare a separate grade for this paper. Click **Preview proof**. The copy has its own history and takes additional space in the browser library.
+4. Toggle **Gamut** on the photo to locate likely trouble spots. Pink marks the printer limit. If you also loaded an RGB display profile under **Check a monitor profile**, cyan marks the display limit and gold marks both. These boundaries are estimates. Clipping warnings identify tonal extremes separately.
+5. Turn the warnings off to judge the rendering. Click the profile name to change settings or **×** to leave the proof. Reopen **Soft proofing** to reuse the profile in the same tab. Leave **Create a print copy** unchecked when comparing profiles on the same edit.
 
 | Lab and product | Proof settings | Order settings for an intentional grade |
 | --- | --- | --- |
@@ -18,7 +22,13 @@ Use a calibrated, profiled display. Select the lab’s ICC profile for the chose
 | Bay Photo | Use [perceptual rendering with black point compensation](https://support.bayphoto.com/hc/en-us/articles/40340776767763-Bay-Photo-Lab-s-ICC-Profiles-and-Soft-Proofing). Disable paper and ink simulation. | Skip [color correction](https://support.bayphoto.com/hc/en-us/articles/40336165778067-What-is-Color-Correction) to keep deliberate exposure and white balance choices. |
 | Saal Digital, Hahnemühle Photo Rag | For this [matte cotton paper](https://www.saal-digital.com/service/professional-zone/hahnemuehle-fineart-photo-rag-r/), use relative colorimetric with black point compensation. Disable RGB number preservation and paper simulation. | Disable [automatic enhancement](https://www.saal-digital.com/service/professional-zone/guide-to-image-preparation/) on edited files. |
 
-Toggle the proof while watching saturated colors, skin and shadow separation. If a red fabric loses texture, use **Color mixer** to reduce red saturation on a separate print copy, then proof again. Order a small test print on the final stock. Include a crop at final print scale to judge sharpening. Check it under consistent light, then under the actual display lighting. [Bay Photo recommends 5000 K and a color rendering index of at least 90](https://support.bayphoto.com/hc/en-us/articles/55725273215891-The-Importance-of-Good-Lighting-When-Previewing-Test-Prints).
+## Adjust the print copy and deliver it
+
+If folds in red fabric merge in the proof, sample a red midtone in [Point Color](color-science.md). Turn on **Show range** and check whether the selection includes skin. If it does, restrict the point to a mask of the fabric. Turn off the range view and gently reduce **Chroma** until the folds separate. Compare with the original proof. Preserving detail matters more than clearing every warning.
+
+Export at the size the lab requests. For Bay Photo, use a flattened 8-bit RGB baseline JPEG at maximum quality with sRGB embedded. Check the [file requirements](https://support.bayphoto.com/hc/en-us/articles/40266583579795-How-Should-I-Prepare-My-Files-File-Size-File-Preparation-Guidelines) and select the order settings above. A proof left on screen will never bake the paper simulation into the file.
+
+Order a small test print on the final stock. Include a crop at final print scale to judge sharpening. Check it under consistent light, then under the actual display lighting. [Bay Photo recommends 5000 K and a color rendering index of at least 90](https://support.bayphoto.com/hc/en-us/articles/55725273215891-The-Importance-of-Good-Lighting-When-Previewing-Test-Prints).
 
 ## Compare two scans of the same negative
 

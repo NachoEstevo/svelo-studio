@@ -3,12 +3,12 @@
   <h1>Luma</h1>
   <p><strong>A local photo studio for the browser.</strong><br>
   Shape light, measure color and carry a look across a shoot.</p>
-  <p><a href="#start-editing">Get started</a> · <a href="#looks-and-luts">LUTs</a> · <a href="docs/color-science.md">Color science</a> · <a href="docs/ROADMAP.md">Roadmap</a></p>
+  <p><a href="#start-editing">Get started</a> · <a href="#point-color-and-skin">Point Color</a> · <a href="#looks-and-luts">LUTs</a> · <a href="docs/color-science.md">Color science</a> · <a href="docs/ROADMAP.md">Roadmap</a></p>
 </div>
 
 ![Luma editing the sunrise on Mount Fitz Roy, with the RGB histogram, light adjustments and filmstrip visible](docs/images/studio.jpg)
 
-Luma uses **Blood compiled to WebAssembly** for color calculations and **WebGL 2** for preview and tiled export. Photos, adjustments, presets and LUTs stay in your browser. The studio runs locally with the compiled engine, fonts and eight sample photos included.
+Luma uses **Blood compiled to WebAssembly** for color calculations and **WebGL 2** for preview and tiled export. Photos, adjustments, presets and LUTs stay in your browser. The engine, fonts, eight sample scenes and an optional portrait ship with the studio. Camera decoding, subject selection and printer proofing run on demand in local workers.
 
 ## Start editing
 
@@ -23,17 +23,33 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173/). No package installation or Blood 
 1. Start with **Fitz Roy** or drop photos onto the studio. The first sample has a reversible edit called *Andean light*. Imported photos start untouched. The filename menu includes photo information, copy and paste, sample visibility and removal.
 2. Choose **Edit**. Click **Auto** for a starting exposure, then drag sliders or type exact values. Double-click a label to reset its control. Hold the backslash key to see the original with the current framing.
 3. Press **I** and click a point. The inspector compares RGB, Lab and ΔE₀₀ before and after editing. Shift-click to move the sample. Use the eyedropper beside **Color** to neutralize a gray area.
-4. Choose **Crop** to reframe, rotate, flip or straighten. In **Masks**, add up to six radial or linear gradients. Drag the handles, feather the transition or invert the selection.
-5. Press **B** to find photos by filename, photographer or camera, filter by stars and apply global settings to a selection. Each target keeps its crop, masks, rating and undo history.
-6. **Export** at full size or set a long edge. JPEG and PNG support print-density tags and a physical-size preview. Changing ppi alone leaves pixel dimensions unchanged. [Prepare a lab print](docs/lab-workflows.md).
+4. Choose **Crop** to reframe, rotate, flip or straighten. Use [Optics & repair](docs/optics.md) to fix distortion, guide verticals, align color fringes and repair spots.
+5. Press **B** to search, filter by stars, sync a look or [export a selection](docs/project.md#export-a-shoot). Choose a naming pattern, check output sizes and download a ZIP. Each photo keeps its crop, masks, repairs and rating.
+6. Press **⌘ S** to open [Projects](docs/project.md). Save one photo with its original, history and LUTs, save a sidecar for the exact original, or set a local recovery point. Reopening creates a separate copy.
 
-| [Inspect a color](docs/images/inspector.jpg) | [Apply a saved LUT](docs/images/luts.jpg) |
+## Point Color and Skin
+
+![Point Color in Skin mode with a sampled cheek, three uniformity controls and a subject selection button](docs/images/skin.jpg)
+
+1. Press **D**, choose **Skin** and click **Try a sample portrait** or use your own photo. Sample a cheek in even light. Luma uses the person's own color as the reference. It starts at 45% hue uniformity, 24% chroma uniformity and zero lightness uniformity to keep natural shading. No blur is applied.
+2. Click **Limit to subject**. Press **O** to switch between the selected range and the result. For spill onto hair or clothing, open **Refine range** or edit the generated mask with **M**. Try **Amount** to blend the whole adjustment.
+3. For arbitrary colors, choose **Color** and adjust hue, chroma and lightness independently. Add up to six samples. The eyedropper next to a hex value replaces a reference. You can also pin a patch with **I** and choose **Edit this color**.
+
+| [Check the skin selection](docs/images/skin-selection.jpg) | [Select a subject](docs/images/subject.jpg) |
 | --- | --- |
-| ![Inspector reading a 5 × 5 area on Fitz Roy](docs/images/inspector.jpg) | ![Three saved LUTs and the intensity control on Tokyo at night](docs/images/luts.jpg) |
-| [Shape a radial mask](docs/images/masks.jpg) | [Organize a shoot](docs/images/library.jpg) |
-| ![Radial mask with local adjustments on dunes](docs/images/masks.jpg) | ![Photo grid with two selected images](docs/images/library.jpg) |
+| ![The sampled range limited to the person](docs/images/skin-selection.jpg) | ![Subject mask on a hiker](docs/images/subject.jpg) |
+| [Isolate the sky](docs/images/sky.jpg) | [Shape a radial mask](docs/images/masks.jpg) |
+| ![Sky selection on a landscape](docs/images/sky.jpg) | ![Radial mask on dunes](docs/images/masks.jpg) |
 
-[Three-way grading](docs/images/grading.jpg) · [Print export](docs/images/export.jpg) · [Mobile crop](docs/images/mobile.jpg)
+**Masks** supports up to six gradients or brush masks. [Subject and Sky](docs/subject.md) create editable brush masks. Paint, erase or intersect with pen pressure. Restrict the result by hue and lightness. Review edges at 100%, especially around hair and foliage.
+
+## Deliver a photo
+
+- Open the filename menu and choose [Soft proofing](docs/proof.md) to simulate a lab and paper ICC profile, inspect gamut warnings and create a print copy. The simulation stays out of the exported image.
+- Use **Export** for full size or a long edge. JPEG and PNG support print-density tags and a physical-size preview. Changing ppi alone leaves pixel dimensions unchanged. [Prepare a lab print](docs/lab-workflows.md).
+- For high precision, choose **PNG · 16-bit**. Keep sRGB to follow the preview, or choose **Display P3** to reprocess a supported original in a wider gamut. [RAW and precision guide](docs/raw.md).
+
+[Color inspector](docs/images/inspector.jpg) · [Saved LUTs](docs/images/luts.jpg) · [Library](docs/images/library.jpg) · [Three-way grading](docs/images/grading.jpg) · [Print export](docs/images/export.jpg) · [Mobile crop](docs/images/mobile.jpg)
 
 ## Looks and LUTs
 
@@ -44,6 +60,8 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173/). No package installation or Blood 
 | Keep a reusable color transform | **LUTs → Save LUT** | A named 33³ table in this browser. Applying one replaces global color so the grade is applied once. Geometry, masks, detail and effects remain. |
 | Share a look | **LUTs → Export .cube** | The current global color, including the selected LUT at its current strength. Spatial effects and local adjustments require an image export. |
 
+Global Point Color edits and monochrome mixing travel in a LUT. A sample tied to a mask stays with its photo. Presets and sync keep existing local samples and warn before applying a grade that would exceed the six-sample limit.
+
 You can rename LUTs. Removing a referenced LUT archives it so existing edits and presets can still render. Restore it from **Archived LUTs**. For large exposure boosts, a preset retains the exact settings while a uniform 33³ table can shift shadow tones. [See the measured difference](docs/color-accuracy.md).
 
 ## Controls worth exploring
@@ -51,6 +69,7 @@ You can rename LUTs. Removing a referenced LUT archives it so existing edits and
 - **Tone curve** supports a master curve and red, green and blue channels. Click to add points and double-click a point to remove it.
 - **Color mixer** covers eight overlapping hue bands. Choose a band present in the photo. **Color grading** separates shadows, midtones and highlights. Hue takes effect with saturation, and Balance redistributes the three zones.
 - **Calibration** changes the hue and saturation of RGB primaries in linear light. **Detail** includes noise reduction and sharpening. Increase sharpening to activate radius and edge masking. Judge fine texture and grain at 100%.
+- **Monochrome** mixes the three channels without discarding the color edit. Increase **Grain** under Effects to reveal size and roughness.
 - **Clipping** can be switched on separately for shadows and highlights at the corners of the histogram. These are tonal warnings. The inspector ignores the warning colors, comparison divider and mask overlay.
 - **Settings** offers five accent colors, four canvas backgrounds, reduced motion and shortcuts. The background never becomes part of the image.
 
@@ -59,13 +78,14 @@ You can rename LUTs. Removing a referenced LUT archives it so existing edits and
 
 | Keys | Action |
 | --- | --- |
-| E · R · M · P · L · H | Edit · Crop · Masks · Presets · LUTs · History |
+| E · D · R · M · P · L · H | Edit · Point Color · Crop · Masks · Presets · LUTs · History |
+| O in Point Color | Toggle the selected range |
 | I or Shift-click in Edit | Pin a color sample |
 | C · hold `\` · J | Split comparison · Original · Clipping warnings |
 | F · G · B | Focus · Filmstrip · Library |
 | ← / → · 1–5 · 0 | Previous / next · Rate · Clear rating |
 | + / − | Zoom in / out |
-| ⌘ O · ⌘ E | Import · Export |
+| ⌘ O · ⌘ S · ⌘ E | Import · Projects · Export |
 | ⌘ C · ⌘ V | Copy · Paste settings |
 | ⌘ Z · ⇧ ⌘ Z | Undo · Redo |
 | ? | Shortcut guide |
@@ -78,14 +98,14 @@ Use Ctrl in place of ⌘ on Windows and Linux.
 | Area | Current support |
 | --- | --- |
 | Browser | WebAssembly, WebGL 2 with hardware acceleration, IndexedDB and local storage. Tested on macOS with Chrome 159 and WebKit 26. Mobile layouts have been checked in emulation. |
-| Import | JPEG, PNG, WebP and AVIF through browser decoders. HEIC and HEIF require a compatible browser and OS. |
-| Export | 8-bit sRGB JPEG and PNG with color identification. WebP appears when the browser can encode it. EXIF from the source is omitted. |
-| Color | Rendered sRGB images. No camera RAW development, 16-bit output, HDR delivery or built-in printer ICC proofing yet. |
+| Import | JPEG, PNG, WebP and AVIF through browser decoders. HEIC and HEIF depend on browser and OS. LibRaw handles supported camera formats, including tested CR2, ARW, NEF, RAF and generated DNG fixtures. Model, shooting mode and compression matter. |
+| Export | Tagged sRGB JPEG and PNG. WebP and 16-bit PNG depend on browser and GPU capabilities. Display P3 is available for single 16-bit PNG exports. Source EXIF is omitted from rendered photos. |
+| Color | The preview and ICC proof use sRGB. P3 files can differ from the preview, especially with sRGB LUTs. Camera development is bounded. HDR output remains open. |
 | Library | Original plus up to 80 history steps per photo. Editing from an earlier step replaces later steps. The studio can continue in memory when browser storage fails. |
 
 **Keep your original files and download finished work.** IndexedDB holds the library and LUTs. Local storage holds presets and interface preferences. Reopen the same browser profile, host and port. Changing origins opens a different library. Clearing site data removes local work.
 
-If the preview fails, check WebGL 2 and hardware acceleration. If an export runs out of memory, reduce the long edge. Tiled processing still needs a decoded source and a final output canvas. See [verification and troubleshooting](docs/validation.md).
+If the preview fails, check WebGL 2 and hardware acceleration. If an export runs out of memory, reduce the long edge. Tiled rendering still needs a decoded original. The 16-bit encoder streams rows, while the browser encoders need an output canvas. See [verification and troubleshooting](docs/validation.md).
 
 ## Development
 
@@ -100,6 +120,8 @@ node tests/color-accuracy.mjs
 
 The [Blood engine](engine/src/) builds the color transform, samples curves, estimates neutral balance and computes the RGB histogram. The [GPU renderer](render/) applies it with spatial detail, masks and effects. A bounded window draws high-resolution zooms. The [test report](docs/validation.md) includes browser checks, measurements and reproduction steps.
 
+The bundled [LibRaw decoder](assets/raw/README.md), [Little CMS proof engine](assets/proof/LICENSE) and [MagicTouch model and runtime](assets/subject/NOTICE) handle camera files, ICC conversions and interactive subject selection. They load from the local server. Luma requires no cloud inference, account or external CDN.
+
 ### Research notebook
 
 - [Color science and product decisions](docs/color-science.md) compares workflows in Adobe, Capture One, Fujifilm and darktable.
@@ -110,4 +132,4 @@ The [Blood engine](engine/src/) builds the color transform, samples curves, esti
 
 ### Credits
 
-[Sample photographs and authors](assets/photos/sources.md) · [DM Sans, SIL Open Font License](assets/fonts/OFL.txt) · [Compact sRGB profile by Clinton Ingram, CC0](assets/profiles/srgb.js) · [Tool switcher inspiration by Fabian Albert](https://x.com/fabiuix/status/2136933518768795814)
+[Sample photographs and authors](assets/photos/sources.md) · [DM Sans, SIL Open Font License](assets/fonts/OFL.txt) · Compact [sRGB](assets/profiles/srgb.js) and [Display P3](assets/profiles/p3.js) profiles by Clinton Ingram, CC0 · [Tool switcher inspiration by Fabian Albert](https://x.com/fabiuix/status/2136933518768795814)

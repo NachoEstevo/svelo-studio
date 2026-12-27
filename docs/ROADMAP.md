@@ -1,55 +1,39 @@
 # Luma roadmap
 
-The priority is to get from a folder of photos to a consistent, exportable set of edits without losing the originals or interrupting a drag. The browser stays local. The editing canvas stays visible while adjusting a photo.
+Keep first edits simple. A photographer should be able to sample a cheek, see which pixels will change and limit the adjustment to one person without leaving the image. Detailed range controls and mask refinement stay available for harder photographs.
 
-## Shipped in this iteration
+## Available on main
 
-The [test report](validation.md) describes coverage and the remaining device checks. The [color science notes](color-science.md) separate observations from proposed algorithms.
-
-| Priority | Work | Acceptance check |
+| Area | Workflow | Check |
 | --- | --- | --- |
-| P0 | Verify the controls | Each independent color and spatial control changes the expected pixels in a representative fixture. Conditional controls are explained. Neutral settings preserve the source. |
-| P0 | Keep edits intact | Reopen old sessions, switch photos during edits, undo, branch history, and export with the same geometry. Report storage failures instead of implying a save succeeded. |
-| P0 | Measure performance | Separate LUT generation, preview with histogram, zoom and export. Keep large originals out of the per-frame path. Verify output size and tile boundaries. |
-| P1 | Simplify navigation | Use one compact tool switcher for editing, crop, masks, presets, LUTs and history. Keep selection visible, respect reduced motion and support keyboard navigation. |
-| P1 | Make the app speak English | Cover labels, warnings, shortcuts, accessibility text, help, sample data and docs. Preserve user filenames and named looks. |
-| P1 | Make LUTs a first-class workflow | Import, mix, name, save, reuse, rename and export. Prevent double application. Keep a clear boundary between a global LUT and a preset that includes detail and effects. |
-| P1 | Add controls with visible photographic value | Independent clipping overlays, live RGB sampling, primary calibration, sharpening radius and edge masking. |
-| P1 | Organize a shoot | Search a grid, filter by rating, identify edits, and reuse global adjustments across photos without overwriting local masks or crops. |
-| P1 | Measure an edit | Pin an opaque 5 × 5 sample. Compare before and after RGB, CIELAB D65 and ΔE00 without clipping warnings or overlays contaminating the measurement. |
-| P1 | Prepare a lab file | Tag JPEG and PNG exports as sRGB, set print density independently of pixel count and preview physical dimensions. |
+| [Point Color and Skin](color-science.md) | Choose up to six references. Adjust hue, chroma and lightness in OKLCH, refine the feathered range and limit a correction to a mask. Start with a person's own skin tone. | Red hue wrap, neutrals, skin lightness, same-colored background, independent samples and global LUT round trip. |
+| [Subject and sky](subject.md) | Select a subject from a click or isolate the sky. Refine with a pressure brush, eraser, intersection and hue or lightness restrictions. Duplicate and invert masks. | Local worker checks on a hiker and two landscapes. Undo after reloading a deleted sky mask restores the original pixels. |
+| [Optics and repair](optics.md) | Trace a perspective guide, adjust radial distortion and color fringes, or move a repair source. | Preview, native zoom and tiled export agree on tested fixtures. |
+| Looks and black & white | Mix monochrome channels, tune grain size and roughness, import or save LUTs and use global presets. | Local corrections stay with the image. A grade that exceeds the six-sample limit stops before replacing edits. |
+| [Camera files](raw.md) | Develop supported RAWs on a worker. Export 16-bit PNG with sRGB or, for a single file, opt into Display P3. | Real CR2, ARW, NEF and RAF smoke tests. Generated DNG ramps and a color outside sRGB survive the relevant high-precision path. |
+| [Soft proofing](proof.md) | Load a printer ICC profile and optionally a monitor profile. Set intent, black point compensation, paper simulation and gamut warnings. Create a separate print copy. | [Five profiles](paper-comparison.md), six intent/profile combinations. Proofing leaves the delivery file untouched. |
+| [Project exchange](project.md) | Save a photo with its history and LUTs, pair a sidecar with its original, or create a local recovery point. | Restore into a clean browser, validate older states, reject corrupt data and verify image identity. |
+| [Batch delivery](project.md#export-a-shoot) | Search and rate a library, sync global edits and export a selection with names, progress, cancel, resume, retry and ZIP. | Selected files keep their own geometry and local adjustments. Successful files survive a failed item. |
+| [Performance and recovery](validation.md) | Use a reduced preview and a bounded native zoom window. Stop imports after the current file. Restore WebGL resources after a graphics interruption. | 24 MP synthetic timing, preview and export parity, simulated context loss and subsequent edits on Chrome and WebKit. |
 
-## Next releases
+## Next work, in order
 
-The next two tracks can progress together. Versioned projects are a dependency for changing the default rendering pipeline. The first new editing tool builds on the inspector.
+### 1. Check results on more portraits and cameras
 
-### 1A. Selective color and proofing
+- Test different complexions under mixed light, makeup, backlighting, similar backgrounds and multiple subjects. Include a reference selection per scene. Compare spill, retained lightness detail and edge artifacts at 100% before changing defaults.
+- Measure peak memory, main-thread stalls and time to a usable preview for multiple camera modes. Start with the X-T4 RAF that took about 13 seconds. Evaluate a temporary embedded preview while developing the full image. Clearly identify when the final image is ready.
+- Exercise large shoots, 80-step mask histories, storage exhaustion and interrupted saves on low-memory devices. Test current Safari, Firefox, iOS and Android on hardware. Record input latency separately from GPU throughput.
 
-- Turn a pinned sample into a feathered hue, chroma and lightness range. Preview the selected pixels, intersect with a spatial mask and adjust individual tones. Test faces beside similarly colored walls and near-neutral highlights.
-- Give skin uniformity its own strength and limit the lightness change separately. Preserve local texture. Add a reversible monochrome channel mix and independent grain size and roughness.
-- Add an optional proof view by loading a user-selected output ICC profile locally. Expose rendering intent and black point compensation, distinguish monitor from destination gamut and support a proof copy. Compare against the [five-profile reference](paper-comparison.md). Proofing must leave the delivery file unchanged.
+### 2. Match working color to the display and delivery file
 
+- Version a scene-linear rendering path that retains negative and above-white data, with explicit camera white balance and highlight controls. Reopen old projects with their existing rendering behavior.
+- Add a validated wide-gamut display path. Match previews to exported ramps and charts, define how sRGB LUTs are converted and test monitors with independent measurements. Keep HDR delivery behind a verified display and file path.
+- Compare RAW development against a separate decoder and measured charts under known illuminants. Report per-camera errors and clipping. Maintain a small redistributable camera corpus with reference outputs.
 
-### 1B. Safe project exchange
+### 3. Validate print and larger deliveries
 
-- Bundle original files, edit parameters, named looks, renderer versions and referenced LUTs into a portable project. Support small sidecars when the original is already on disk.
-- Add recovery from a partial write, schema migration fixtures and clear storage usage. A project restored into an empty profile should match the reference render and all history steps.
-- Add a cancellable batch export queue with naming templates, output dimensions, progress per file and a failed-item retry. Bound memory to a single original plus working buffers.
+- Compare proof copies with physical lab prints under controlled light. Record the actual profile, stock, rendering intent and lab correction settings.
+- Test high-precision TIFF and profile-aware batch output against lab and application requirements. Extend project exchange to a multi-photo shoot with referenced originals and versioned migration fixtures.
+- Measure whether on-disk streaming is needed for large ZIP exports and long brush histories. Keep bounded memory, cancellation and recovery tests for each supported browser.
 
-### 2. High precision and camera files
-
-- Establish fixtures for linear ramps, near-black gradients, saturated primaries, wide-gamut charts and real RAW files with permission to redistribute them. Compare against a reference color-managed decoder.
-- Introduce scene-linear working buffers, input/output transforms, display profiles, gamut warnings and 16-bit TIFF or PNG export. Check that smooth gradients survive editing and round trips. Introduce HDR only with a verified display path.
-- Evaluate a maintained RAW decoder for camera coverage, binary size, local offline use and licensing. Isolate decoding in a worker. Support black and white levels, demosaicing, camera white balance and highlight recovery before promising camera support.
-
-### 3. Local retouching and lens tools
-
-- Add pressure-sensitive brush masks with add, subtract and intersect, luminance and hue range selection, and mask duplication. Test alignment after crops, flips, rotation, zoom and export.
-- Add lens distortion and chromatic aberration correction, guided perspective and healing with reversible source pins. Avoid an extra resampling pass when combining geometric edits.
-- Explore optional on-device subject and sky selection after brush refinement is reliable. Measure download size, latency and memory on integrated GPUs.
-
-### 4. Release gates
-
-- Test current Chrome, Safari and Firefox on desktop, then touch devices on iOS and Android. Include a real low-memory device, high-DPI display and WebGL context loss. Track input latency separately from render throughput.
-- Compare maximum-size previews and tile exports against reference renders. Add color accuracy and peak-memory budgets once there is a representative camera corpus. A synthetic 24 MP workload alone cannot establish camera support.
-- Keep a no-network editing path, a reproducible Wasm build and the previous stable renderer available for rollback.
+The [verification notes](validation.md) describe the current machines, sample files, limits and reproduction steps.

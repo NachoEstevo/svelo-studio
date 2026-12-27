@@ -2,7 +2,7 @@
 
 ## Move a photo between devices
 
-1. Click the filename beneath the image, then **Projects**. The dialog shows the current photo and the browser’s storage estimate when available.
+1. Press **⌘ S** on macOS or **Ctrl S** on Windows and Linux. You can also click the filename beneath the image and choose **Projects**. The dialog shows the current photo and the browser’s storage estimate when available.
 2. Choose **Save project** for a self-contained `.luma` file. It includes the original file with its source metadata, rating, current edit, undo and redo history and all LUTs referenced by any step. A project containing a RAW file requires a compatible RAW decoder when reopened.
 3. Choose **Save sidecar** for a smaller `.luma-sidecar` without the original image. Keep the exact original beside it. The sidecar still carries referenced LUTs and masks. Recompressing or changing metadata on the original changes its bytes.
 4. Drop a single project file onto the studio, use **Import**, or choose **Projects → Open project or sidecar**. For a sidecar, select the original when prompted. Renaming the original is fine.

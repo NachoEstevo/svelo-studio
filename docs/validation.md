@@ -8,12 +8,16 @@ Results from a local Apple M4 Pro on December 26, 2026. The reference run used N
 | --- | --- |
 | `(cd engine && blood check && blood test --release && blood lint)` | Type check, 8 native tests and lint. The reference build passed with zero findings. |
 | `npm run build` | Rebuilds the 29,472-byte WebAssembly binary with Blood and wasm-ld. The reference rebuild matched the committed file. |
-| `npm test` | 27 Node tests, followed by the compiled engine checks. Includes crop and mask transforms, history, Lab, CIEDE2000, export metadata, 56 global color controls and 96 tone ramps. |
+| `npm test` | 55 Node tests, followed by the compiled engine checks. Includes crop and mask transforms, history, Lab, CIEDE2000, export metadata, 56 global color controls and 96 tone ramps. |
 | `node tests/color-accuracy.mjs` | Compares an RGB16F interpolation model to an independent exposure reference. [Results and assumptions](color-accuracy.md). |
 | [Renderer and 24 MP benchmark](http://127.0.0.1:4173/tests/renderer.html?stress) | Geometry, alpha, split view, sample readings, overlays, masks, detail, supported encoders, seams, zoom versus export, and timings. |
-| [Library checks](http://127.0.0.1:4173/tests/library.html) | 20 checks including file retention, LUT naming and archival, thumbnail recovery, undo, history branching and storage fallback. Uses a temporary database. |
+| [Library checks](http://127.0.0.1:4173/tests/library.html) | 22 checks including file retention, LUT naming and archival, thumbnail recovery, undo, history branching and storage fallback. Uses a temporary database. |
+| [Point Color](http://127.0.0.1:4173/tests/points.html) | Skin uniformity, lightness, hue wrap, independent samples, mask scope, monochrome and LUTs. |
+| [RAW and PNG](http://127.0.0.1:4173/tests/raw.html) | Generated DNG, library reload, malformed inputs, precision through the GPU, P3 gamut and PNG metadata. |
+| [Selection](http://127.0.0.1:4173/tests/subject.html) | Skyline coverage, ground exclusion, an interactive subject mask and its saved image. |
+| [Optics and repair](http://127.0.0.1:4173/tests/optics.html) | Source pins across tiles, channel shifts, zoom, tile edges and export. |
 
-Run `npm start` before opening the two browser pages. Both completed on Chrome and WebKit. For a lighter check, omit `?stress` from the renderer URL.
+Run `npm start` before opening the six browser pages. All completed on Chrome and WebKit. The renderer page also simulates context loss when the browser exposes the test extension. For a lighter check, omit `?stress` from the renderer URL.
 
 ## Timing snapshot
 
@@ -22,19 +26,28 @@ The benchmark enlarges the first sample to 6000 × 4000. It uses a 2304 × 1536 
 | Workload | Chrome | WebKit |
 | --- | ---: | ---: |
 | Exposure | 2.60 / 2.80 | 3.00 / 3.00 |
-| Exposure with effects and a mask | 4.20 / 5.10 | 4.00 / 5.00 |
-| 100% zoom with effects and a mask | 3.20 / 3.30 | 3.00 / 4.00 |
-| Single 24 MP JPEG export at quality 94% | 237.90 | 341.00 |
+| Exposure with effects and a mask | 4.40 / 5.10 | 4.00 / 5.00 |
+| 100% zoom with effects and a mask | 3.30 / 5.70 | 3.00 / 4.00 |
+| Single 24 MP JPEG export at quality 94% | 255.60 | 358.00 |
 
 The export timing covers rendering and encoding. It excludes metadata tagging and writing to disk. The preview test excludes decoding, pointer events, layout and presentation to the display. The image is a synthetic workload made from a JPEG. Do not infer end-to-end frame rate or RAW throughput.
 
 A separate import experiment used a 6000 × 4000 JPEG of about 9.5 MiB, a test library with 1,000 entries and five runs in Chrome. Reusing the first decoded image took the median import through first decode from 246.2 ms to 151.3 ms. This excludes GPU upload and display. Treat this as a development comparison under one workload.
+
+## Camera, proof and recovery checks
+
+- The [RAW tests](raw.md#verification) include a Canon EOS 5D Mark III CR2 and a generated DNG. In both engines, opening the Canon original, zooming, exporting a 2048-pixel long-edge PNG in Display P3 and reopening the library succeeded. The P3 test chart contains a green patch that would clip in sRGB.
+- Chrome also opened and reloaded three [raw.pixls.us](https://raw.pixls.us/) originals. A single import took about 1.6 seconds for Sony ILCE-7M3 ARW 2415, 1.9 seconds for Nikon D750 NEF 898 and 13.1 seconds for Fujifilm X-T4 RAF 3914. These are observations for individual files. Camera support varies by compression and shooting mode.
+- [Proof tests](proof.md#implementation-and-validation) compared local ICC transforms against an independent reference. The output PNG for the test edit was byte-identical with proofing enabled and disabled. Physical prints were not measured.
+- In isolated Chrome and WebKit profiles, opening a [portable project](project.md#verification) recovered its rendered preview. Deleting an adjusted Sky mask, reloading, then undoing restored the same sampled sky pixels. Stopping a two-file import during RAW development kept the first file and skipped the second.
+- In the running editor, forcing WebGL loss and restoration preserved a 16 × 16 pixel patch in both browsers. Changing exposure afterward produced new pixels. A real device reset can still fail to return the graphics context.
 
 ## Interaction checks
 
 Use a fresh browser profile with sample photos for these steps. The editor saves changes automatically.
 
 - **Controls.** On a color chart, change all three controls in each of the eight mixer bands. Use a textured photo for edge masking, radius and sharpening. Increase saturation before changing a grading hue. Give the three zones different colors before changing Balance. Test the white balance picker on a neutral midtone. Enter a decimal value, undo, redo and double-click a slider label.
+- **Portrait.** Press **D**, choose **Skin** and try the sample portrait. Sample a cheek and choose **Limit to subject**. Toggle the range with **O**, undo and redo the mask, then use **M** to inspect it. Save a project, reopen a copy and check the correction. Test a six-point preset on a photo with a local sample. The editor should warn and keep all existing edits.
 - **Inspection.** Pin a patch with Shift-click. Reset the image and check for zero ΔE₀₀, then raise exposure. Switch clipping and comparison on and off. The sampled pair must exclude decorative overlays. A partly transparent area with no opaque sample should give a message. A crop or photo change clears the pin.
 - **Comparison and masks.** Zoom to 300%, pan and press C. The handle should start in the visible center. Create a radial mask, enable its overlay, then hide the mask. The red overlay should disappear. Undo while a checkbox has focus. Switch tools by keyboard.
 - **LUTs.** Try malformed input and a known red/blue swap cube. Vary intensity, save the result, rename it, archive an in-use entry and reopen it. Export and reimport the cube. Compare an ordinary saved grade to its original and test a strong positive exposure separately.
@@ -51,4 +64,4 @@ Use a fresh browser profile with sample photos for these steps. The editor saves
 | A LUT looks washed out or clips highlights | Verify the table expects sRGB. Log, scene-linear and camera-specific transforms require the correct input encoding. Check that the grade has been applied only once. |
 | A print differs from the display | Check the delivery tag, exact product, proofing intent and lab correction settings. Use the [lab workflow](lab-workflows.md) and a physical print under controlled light. |
 
-Still to validate on representative hardware are Firefox, physical iOS and Android devices, memory-limited sessions, display calibration and recovery from a lost WebGL context.
+Desktop checks used fresh browser profiles, including a clean clone of the private repository. Responsive checks included 320, 390, 768, 844, 886, 1060 and 1280 CSS-pixel widths. The local headless Firefox runner timed out at launch before opening the editor. Firefox, shipping Safari builds, physical iOS and Android devices, memory-limited sessions and calibrated display behavior still need verification.
