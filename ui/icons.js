@@ -1,4 +1,5 @@
 const paths = {
+  print:'M6 8V3h12v5M6 17H2V8h20v9h-4M6 14h12v7H6ZM17 11h1',
   point:'M15 5a5 5 0 1 1-6 0M12 2v5M3 4v4m-2-2h4M7.3 13.5a4.8 4.8 0 1 1-2.5 2M16.7 13.5a4.8 4.8 0 1 1-2.5 2',
   target:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 1v5M12 18v5M1 12h5M18 12h5M12 11v2',
   grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',

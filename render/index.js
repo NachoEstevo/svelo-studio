@@ -108,7 +108,7 @@ export async function createRenderer(canvas) {
 
   function histogram() {
     // A pan or a clipping overlay must not change the scope of the histogram.
-    const clean = frame?.region || frame?.options.clipping
+    const clean = frame?.region || frame?.options.clipping || frame?.options.proof
     const view = clean ? geometry(input.width, input.height, frame.settings, frame.options.uncropped) : canvas
     const scale = Math.min(1, 512 / Math.max(view.width, view.height))
     const width = Math.max(1, Math.round(view.width * scale))

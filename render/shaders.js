@@ -1,3 +1,4 @@
+import {proofShader} from './proof.js'
 import {pointShader} from './points.js'
 export const vertex = `#version 300 es
 void main() {
@@ -31,6 +32,7 @@ uniform vec4 corrections[6];  // exposure, contrast, saturation, temperature
 uniform float shadows[6];
 out vec4 pixel;
 
+${proofShader}
 float luminance(vec3 color) {
     return dot(color, vec3(0.2126, 0.7152, 0.0722));
 }
@@ -187,6 +189,7 @@ void main() {
         grain*=1.+(grainShape.y-.5)*(1.25*textureNoise+.65);
         color += grain * effects.z * 0.17;
     }
+    color=proofColor(color);
     if (clipping != 0) {
         float peak = max(max(color.r, color.g), color.b);
         if ((clipping & 2) != 0 && peak >= 0.998) color = vec3(1.0, 0.08, 0.04);

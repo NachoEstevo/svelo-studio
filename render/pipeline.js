@@ -1,3 +1,4 @@
+import {createProof} from './proof.js'
 import {bindPoints} from './points.js'
 import { fragment, vertex } from './shaders.js'
 
@@ -107,6 +108,7 @@ export function createPipeline(gl, engine) {
   const lattice = createTexture(gl, gl.TEXTURE_3D)
   gl.texStorage3D(gl.TEXTURE_3D, 1, gl.RGB16F, 33, 33, 33)
   gl.activeTexture(gl.TEXTURE0)
+  const proof=createProof(gl,u)
   let lastColors
 
   function draw(texture, settings, view, input, tile, options = {}) {
@@ -141,12 +143,14 @@ export function createPipeline(gl, engine) {
     gl.uniform1i(u.overlay, options.maskOverlay ?? -1)
     masks(gl, u, settings.masks)
     bindPoints(gl,u,settings,options)
+    proof.bind(options.proof)
     gl.uniform2f(u.grainShape,settings.grainSize??1,(settings.roughness??50)/100)
     gl.viewport(0, 0, tile.w, tile.h)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
 
   function dispose() {
+    proof.dispose()
     gl.deleteTexture(lattice)
     gl.deleteProgram(program)
   }

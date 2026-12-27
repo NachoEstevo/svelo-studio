@@ -1,3 +1,4 @@
+import {setupProof} from './ui/proof.js'
 import {applySettings} from './lib/batch.js'
 import {createRenderer} from './render/index.js'
 import {openLibrary} from './lib/library.js'
@@ -145,6 +146,7 @@ function showMenu(visible) {
 
 function wire() {
   dialogs(ctx,library,select)
+  setupProof(ctx)
   $('library').onclick=async()=>{
     const {openLibraryGrid}=await import('./ui/library.js')
     openLibraryGrid(ctx)
