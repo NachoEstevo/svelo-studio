@@ -1,4 +1,5 @@
 import {p3Context} from './p3.js'
+import {reconstructionHalo} from './reconstruct.js'
 import {uploadRaw} from '../lib/raw-upload.js'
 import { geometry, sourceBounds, sourceSize } from './geometry.js'
 import { createTexture, upload } from './pipeline.js'
@@ -36,7 +37,7 @@ export function planWindow(source, settings, viewport, proxy, limit, previous) {
   const [y,th] = interval(viewport.y, viewport.h, view.height, previous?.y, previous?.h)
   const tile = { x, y, w:tw, h:th }
   // Reserve the largest filter footprint even when clarity is currently off.
-  const halo = Math.ceil(Math.min(width, height) * .009) + 8
+  const halo = Math.max(Math.ceil(Math.min(width, height) * .009) + 8, source.scene ? reconstructionHalo : 0)
   const rect = sourceBounds(view, tile, width, height, halo)
   if (rect.w > limit || rect.h > limit) return null
   return { view, tile, input:{ ...rect, width, height } }

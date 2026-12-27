@@ -38,6 +38,8 @@ export function createScene(gl,u,engine){
     gl.uniformMatrix3fv(u.develop,false,plan.balanced)
     gl.uniform4fv(u.tone,plan.tone)
     gl.uniform4f(u.rawAdjust,(s.saturation||0)/100,(s.vibrance||0)/100,(s.recovery??rawDefaults.recovery)/100,rawDefaults.recovery/100)
+    const canRepair=scene.clipLevels && scene.whiteBalanceSource!=='monochrome'
+    gl.uniform1f(u.reconstruction,canRepair?Math.min(1,Math.max(0,s.reconstruction||0)/100):0)
     gl.uniform1i(u.rawWarning,!!options.rawWarning)
     gl.uniform1i(u.look,hasGrade)
     if(!plan.tone[2])return
@@ -57,6 +59,7 @@ uniform mat3 asShot, develop, toSRGB, fromSRGB;
 uniform vec4 tone, defaultTone;
 uniform vec4 rawAdjust;
 uniform vec3 sensorLimit;
+uniform float reconstruction;
 uniform highp sampler2D peakTable;
 `
 

@@ -1,4 +1,5 @@
 import {lensValues,radiusScale} from '../lib/optics.js'
+import {reconstructionShader} from './reconstruct.js'
 
 export function bindOptics(gl,u,settings) {
   const lens = lensValues(settings.optics)
@@ -18,6 +19,8 @@ uniform int healCount;
 uniform vec4 healPins[16];   // target and source centers in sensor space
 uniform vec4 healSettings[16];
 
+${reconstructionShader}
+
 vec2 opticalPoint(vec2 coord) {
     vec2 p = coord - .5;
     float d = lensWarp.z + 2. * dot(p,lensWarp.xy);
@@ -29,20 +32,27 @@ vec2 sensorUV(vec2 p) {
     return (p * sourceSize - sourceRect.xy) / sourceRect.zw;
 }
 
-vec3 fringe(vec3 color,vec2 p) {
+vec3 sensorColor(vec2 uv,vec3 raw,vec2 p) {
+    vec3 color = detailFilter(uv,raw);
+    vec2 redOffset = vec2(0.), blueOffset = vec2(0.);
     if (lensFringe.x != 0. || lensFringe.y != 0.) {
         vec2 v = p-.5;
         vec2 radial = v * 2. * dot(v,v);
         vec2 ur = sensorUV(p + radial*lensFringe.x);
         vec2 ub = sensorUV(p + radial*lensFringe.y);
         vec3 base = texture(photo,sensorUV(p)).rgb;
-        color.rb += vec2(texture(photo,ur).r,texture(photo,ub).b) - base.rb;
+        vec2 shift = vec2(texture(photo,ur).r,texture(photo,ub).b) - base.rb;
+        color.rb += shift;
+        raw.rb += shift;
+        redOffset = ur-uv;
+        blueOffset = ub-uv;
     }
+    if (sceneLinear && reconstruction>0.) color += reconstruct(uv,raw,redOffset,blueOffset);
     return color;
 }
 
 vec3 opticalColor(vec2 uv,vec3 raw,vec2 original) {
-    vec3 color = fringe(detailFilter(uv,raw),original);
+    vec3 color = sensorColor(uv,raw,original);
     for(int i=0;i<16;i++) {
         if(i>=healCount) break;
         vec4 pins = healPins[i];
@@ -54,7 +64,7 @@ vec3 opticalColor(vec2 uv,vec3 raw,vec2 original) {
         vec2 p = pins.zw + delta;
         vec2 srcUV = sensorUV(p);
         vec4 source = texture(photo,srcUV);
-        vec3 repair = fringe(detailFilter(srcUV,source.rgb),p);
+        vec3 repair = sensorColor(srcUV,source.rgb,p);
         if (settings.w>0.) {
             float difference=0.;
             float total=0.;

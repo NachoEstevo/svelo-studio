@@ -70,8 +70,12 @@ export function rawPanel(panel,ctx) {
   const controls=section.querySelector('.raw-adjustments')
   slider(controls,ctx,ctx.s,'rolloff',{name:'Highlight roll-off',range:[0,100],reset:rawDefaults.rolloff})
   if(scene.clipLevels){
+    if(scene.whiteBalanceSource==='camera'){
+      slider(controls,ctx,ctx.s,'reconstruction',{name:'Reconstruct channels',range:[0,100]})
+      controls.lastChild.title='Estimate missing color from nearby pixels and surviving channels. Fully clipped pixels stay unchanged.'
+    }
     slider(controls,ctx,ctx.s,'recovery',{name:'Highlight color blend',range:[0,100],reset:rawDefaults.recovery})
-    controls.insertAdjacentHTML('beforeend','<p class="hint">Reduce color casts near clipping. Check fine detail at 100%.</p>')
+    controls.insertAdjacentHTML('beforeend','<p class="hint">Reconstruct missing color, then blend to soften casts. Check edges at 100% zoom.</p>')
   }
   $('as-shot').onclick=()=>{
     ctx.s.temperature=ctx.s.tint=0

@@ -1,0 +1,123 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Luma · Saturated channel tests</title>
+<link rel="icon" href="../assets/luma.svg">
+<style>body{font:14px/1.6 system-ui;margin:32px;background:#151619;color:#eee}canvas{max-width:100%}</style>
+<h1>Saturated channel reconstruction</h1><canvas></canvas><pre></pre>
+<script type="module">
+import {createRenderer} from '../render/index.js'
+import {sceneProxy} from '../lib/raw-scene.js'
+import {readRow} from './read-png.js'
+
+const log=s=>document.querySelector('pre').textContent+=s+'\n'
+const check=(name,ok)=>{
+  if(!ok)throw Error(name)
+  log('✓ '+name)
+}
+const near=(c,ref,tol=1)=>ref.every((v,i)=>Math.abs(v-c[i])<=tol)
+const width=2304,height=96,y=48
+const limits=[.8,.4,1]
+const scene={matrix:[1,0,0,0,1,0,0,0,1],clipLevels:limits}
+const raw16=new Uint16Array(width*height*4)
+const source={width,height,raw16,scene}
+const ideal=[1.4,.63,.43],double=[1.4,1.5,.6]
+const half=c=>c.map(v=>v*.5)
+const clipped=c=>c.map(v=>Math.min(1,v))
+const encode=v=>Math.round(255*(1.055*v**(1/2.4)-.055))
+const expected=c=>c.map((v,i)=>encode(v*limits[i]*.5))
+
+function patch(x) {
+  if(x<100) return Math.abs(x-50)<=2 ? ideal.map(v=>v*(1+.1*(x-50))) : half(ideal)
+  if(x<200) return Math.abs(x-150)<=2 ? double : half(double)
+  if(x<300) return Math.abs(x-250)<=2 ? [1,1,1] : [.8,.8,.8]
+  if(x<400) return Math.abs(x-350)<=2 ? ideal : [.92,.05,.42]
+  if(x<500) return ideal
+  if(x<600) return Math.abs(x-550)<=2 ? ideal : x<550 ? [.92,.05,.42] : half(ideal)
+  if(x<700) return Math.abs(x-650)<=2 ? [1,0,0] : [.8,.04,.04]
+  if(x>=800&&x<900) return Math.abs(x-850)<=2 ? ideal : [x<850 ? .51 : .95,.315,.215]
+  if(x>=900&&x<1000) return Math.abs(x-950)<=2 ? [1,.81,.6] : [.82,.27,.2]
+  // The closest valid donor at these two seams is in the next export tile.
+  for(const edge of [768,2048]) if(x>=edge-24 && x<edge+6) return ideal
+  return half(ideal)
+}
+for(let x=0;x<width;x++){
+  const rgb=clipped(patch(x)).map((v,i)=>Math.round(v*limits[i]*65535))
+  for(let j=0;j<height;j++)raw16.set([...rgb,65535],(j*width+x)*4)
+}
+
+const base={exposure:-1,rolloff:0,recovery:0}
+const full={...base,reconstruction:100}
+let r
+try{
+  r=await createRenderer(document.querySelector('canvas'))
+  r.display.set('srgb')
+  r.setSource(source)
+  const sample=x=>r.sample((x+.5)/width,(y+.5)/height).slice(0,3)
+  r.draw(base)
+  const baseline=sample(50)
+  const normal=sample(20)
+  check('Unset reconstruction uses the clipped measurement',near(baseline,expected(clipped(ideal))))
+  r.draw({...base,reconstruction:0})
+  check('Zero is an exact bypass',near(sample(50),baseline,0))
+  r.draw({...base,reconstruction:50})
+  check('Amount blends in linear camera units',near(sample(50),expected([1.2,.63,.43])))
+  r.draw(full)
+  check('The surviving channels restore a gradient within a red plateau',
+    [48,49,50,51,52].every(x=>near(sample(x),expected(patch(x)))))
+  check('Unclipped colors do not change',near(sample(20),normal,0))
+  check('One reliable channel can guide two clipped channels',near(sample(150),expected(double)))
+  check('A fully saturated center stays untouched',near(sample(250),expected([1,1,1])))
+  check('No borrowing across an incompatible color edge',near(sample(350),baseline))
+  check('A broad clipped plateau without donors stays unchanged',near(sample(450),baseline))
+  check('A matching donor wins over an incompatible edge',near(sample(550),expected(ideal)))
+  check('Zero signal in the surviving channels is safe',near(sample(650),[encode(.4),0,0]))
+  const after=sample(50)
+  check('Disagreement between plausible donors attenuates the correction',sample(850)[0]<after[0]-10)
+  check('Extrapolation is limited to one additional stop',near(sample(950),expected([2,.81,.6])))
+  const before=r.sampleOriginal(50.5/width,(y+.5)/height)
+  r.draw(base)
+  check('Before comparison keeps measured channels',near(r.sampleOriginal(50.5/width,(y+.5)/height),before,0))
+  r.draw(full,{rawWarning:true})
+  check('Sensor clipping guide stays visible',near(sample(50),[255,15,56],2))
+  const heal={x:1100.5/width,y:(y+.5)/height,sx:50.5/width,sy:(y+.5)/height,radius:60,feather:10,opacity:100,match:0,enabled:true}
+  r.draw({...full,heals:[heal]})
+  check('Repair spots use the reconstructed donor',near(sample(1100),after))
+  const matrix=[.84,.12,.04,.25,.75,0,.04,.1,.86]
+  r.setSource({...source,scene:{...scene,matrix}})
+  r.draw(full)
+  const transformed=[0,3,6].map(j=>encode(ideal.reduce((v,c,i)=>v+matrix[j+i]*c*limits[i]*.5,0)))
+  check('Reconstructed channels reach the camera matrix before color conversion',near(sample(50),transformed))
+  for(const invalid of [{...scene,clipLevels:null},{...scene,whiteBalanceSource:'monochrome'}]){
+    r.setSource({...source,scene:invalid})
+    r.draw(full)
+    check('Bypass '+(invalid.whiteBalanceSource||'unknown limits'),near(sample(50),baseline))
+  }
+  r.setSource(source)
+  r.draw(full)
+  const preview=sample(2047)
+  check('The full preview samples across future tile edges',near(preview,expected(ideal)))
+  const png=await r.exportImage(source,full,{type:'image/png'})
+  const bitmap=await createImageBitmap(png)
+  const surface=document.createElement('canvas')
+  surface.width=width;surface.height=height
+  const ctx=surface.getContext('2d')
+  ctx.drawImage(bitmap,0,0)
+  bitmap.close()
+  const row=ctx.getImageData(0,y,width,1).data
+  const edgeMatches=(edge,rgba,scale)=>Array.from({length:32},(_,i)=>edge+i-24)
+    .every(x=>near(sample(x),rgba.slice(4*x,4*x+3).map(v=>Math.round(v/scale))))
+  check('8-bit export matches preview across the 2048 px seam',edgeMatches(2048,row,1))
+  if(r.highPrecision){
+    const png16=await r.exportImage(source,full,{type:'image/png',bitDepth:16})
+    const row16=await readRow(png16,width,y)
+    check('16-bit export matches preview across the 768 px seam',edgeMatches(768,row16,257))
+  }
+  r.setSource(sceneProxy(source,576),source)
+  const native=r.draw(full,{viewport:{x:.85,y:.2,w:.08,h:.6}})
+  check('Native zoom agrees with the full preview',native && near(sample(2047),preview))
+  document.body.dataset.result='pass'
+}catch(error){
+  document.body.dataset.result='fail'
+  log('ERROR '+error.message)
+  throw error
+}finally{r?.dispose()}
+</script></html>
