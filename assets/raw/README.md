@@ -22,3 +22,7 @@ The registry integrity value for the tarball is `sha512-n3nJM3Q6eO5Os1GulDV4uMCp
 The [Wasm artifact](wlibraw.wasm) is distributed under [LGPL 2.1](licenses/libraw-LICENSE.LGPL.txt). The bindings carry the [upstream wrapper license](licenses/wlibraw-LICENSE.txt). Keep the [copyright and dependency notices](licenses/) with the decoder. This software is based in part on the work of the Independent JPEG Group.
 
 The binary also contains LittleCMS, copyright (c) 2023 Marti Maria Saguer. Its full [permission notice](licenses/lcms2-LICENSE.txt) is included. The OPFS CLI is unused. All originals and decoded buffers remain local.
+
+## Optional X-Trans module
+
+Supported scene-linear Fujifilm RAF files can also use a [parallel LibRaw build](xtrans/README.md). Its source, patches, Wasm binary and rebuild instructions are in this repository. The stock decoder above remains available for fallback and comparison.

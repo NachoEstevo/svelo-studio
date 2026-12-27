@@ -1,0 +1,43 @@
+--- a/src/decoders/fuji_compressed.cpp
++++ b/src/decoders/fuji_compressed.cpp
+@@ -427,2 +427,19 @@
+ {
++  // Fast path for a complete unary prefix inside the current 32-bit window.
++  // Leave the last few bytes and cross-buffer refills to the original loop.
++  if (info->cur_pos + 4 <= info->cur_buf_size) {
++    unsigned word;
++    memcpy(&word, info->cur_buf + info->cur_pos, 4);
++    word = __builtin_bswap32(word) << info->cur_bit;
++    if (word) {
++      unsigned zeros = __builtin_clz(word);
++      unsigned next = zeros + info->cur_bit + 1;
++      if (next < 32) {
++        *count = zeros;
++        info->cur_bit = next & 7;
++        info->cur_pos += next >> 3;
++        return;
++      }
++    }
++  }
+   uchar zero = 0;
+@@ -452,2 +469,11 @@
+     return;
++  if (info->cur_pos + 4 <= info->cur_buf_size && (unsigned)bits_to_read <= 24) {
++    unsigned word;
++    memcpy(&word, info->cur_buf + info->cur_pos, 4);
++    *data = (__builtin_bswap32(word) << info->cur_bit) >> (32 - bits_to_read);
++    unsigned next = info->cur_bit + bits_to_read;
++    info->cur_bit = next & 7;
++    info->cur_pos += next >> 3;
++    return;
++  }
+   if (bits_to_read >= bits_left_in_byte)
+@@ -477,2 +503,8 @@
+ {
++  // Find the first shift that reaches the target, retaining the 15-bit cap.
++  if (value2 > 0 && value1 > value2) {
++    int n = __builtin_clz((unsigned)value2) - __builtin_clz((unsigned)value1);
++    if (n >= 15) return 15;
++    return n + (((unsigned)value2 << n) < (unsigned)value1);
++  }
+   int decBits = 0;

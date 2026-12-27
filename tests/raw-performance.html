@@ -10,9 +10,11 @@ button{color:#161819;background:#c0f880;font-weight:600}button:disabled{opacity:
 form{display:flex;align-items:center;flex-wrap:wrap;gap:8px}canvas{width:100%}pre{white-space:pre-wrap}
 </style>
 <h1>Measure RAW performance</h1>
-<p>Choose one local camera file and run each mode on the same machine. The test renders 60 frames per edit after 10 warm-ups. Measurements include the histogram readback. The photo stays out of the library.</p>
+<p>Choose one local camera file and run each mode on the same machine. The test renders 60 frames per edit after 10 warm-ups. Measurements include the histogram readback. The photo stays out of the library. Verify X-Trans runs five decodes to check every sample against the serial decoder. Allow extra time and memory.</p>
 <form><input type="file" aria-label="Camera file" required>
 <select aria-label="Process"><option value="scene">Scene linear · full</option>
+<option value="serial">Scene linear · serial</option>
+<option value="verify">Verify X-Trans</option>
 <option value="preview">Scene linear · interactive</option><option value="srgb">Legacy RAW</option></select>
 <button>Measure</button></form>
 <pre role="status"></pre>
@@ -41,7 +43,7 @@ function preview(image){
 async function measure(renderer,file,process) {
   const start=now()
   const interactive=process==='preview'
-  const image=await decodeRaw(file,interactive?'scene':process,{preview:interactive})
+  const image=await decodeRaw(file,process==='srgb'?'srgb':'scene',{preview:interactive,parallel:process!=='serial'})
   const decode=now()-start
   const small=preview(image)
   renderer.setSource(small,image===small?null:image)
@@ -49,7 +51,7 @@ async function measure(renderer,file,process) {
   renderer.histogram()
   const first=now()-start
   const mode=image.rawPreview?'X-Trans preview':process==='srgb'?'Legacy RAW':'Scene linear · full'
-  log(image.naturalWidth+' × '+image.naturalHeight+' → '+small.width+' × '+small.height+' · '+mode)
+  log(image.naturalWidth+' × '+image.naturalHeight+' → '+small.width+' × '+small.height+' · '+mode+' · '+image.rawThreads+' worker(s)')
   log('Decode '+decode.toFixed(1)+' ms · first render including decode '+first.toFixed(1)+' ms')
   const effects={contrast:14,highlights:-40,shadows:30,saturation:15,texture:20,clarity:10,sharpen:20,temperature:3}
   const zoom={viewport:{x:.4,y:.4,w:1280/image.naturalWidth,h:800/image.naturalHeight}}
@@ -74,6 +76,11 @@ $('form').onsubmit=async e=>{
   $('pre').textContent='Developing…\n'
   let renderer
   try{
+    if ($('select').value==='verify') {
+      const {verifyRaf} = await import('./raf-verify.js')
+      await verifyRaf($('input').files[0],log)
+      return
+    }
     renderer=await createRenderer($('canvas'))
     $('pre').textContent=''
     await measure(renderer,$('input').files[0],$('select').value)
