@@ -32,3 +32,5 @@
 @media(max-width:350px){#switcher{--unit:32px}}
 @media(max-width:980px){.points .sample-options{font-size:11px}.sample-strip{gap:4px}}
 #isolate{width:100%;margin:-5px 0 12px;border-radius:8px;font-size:12.5px}
+#try-portrait{width:100%;margin-top:15px;gap:11px;padding:8px 12px;font-size:12px}
+#try-portrait img{width:27px;height:32px;object-fit:cover;border-radius:4px}

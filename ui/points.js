@@ -93,6 +93,17 @@ export function pointPanel(panel,ctx) {
     area.insertAdjacentHTML('beforeend',`<div class="pick-guide">${icon('target',28)}<h3>Click on the photo</h3>
       <p class="hint">${pickingSubject?'Click inside the person or object to limit this sample to the subject.':ctx.skin?'Sample a cheek or forehead in even light. Use the person’s own skin tone as your reference.':'Choose a color to adjust. Similar colors will respond together.'}</p>
       <div id="live-color"></div>${p?button('cancel-point','Cancel sampling','x','Cancel','outline',14):''}</div>`)
+    if(!p&&ctx.skin&&ctx.photo.id!=='demo-portrait'){
+      area.insertAdjacentHTML('beforeend','<button class="outline" id="try-portrait"><img src="./assets/photos/portrait.jpg" alt="">Try a sample portrait</button>')
+      $('try-portrait').onclick=async()=>{
+        const portrait=ctx.library.portraitSample()
+        await ctx.select(portrait)
+        if(ctx.photo!==portrait)return
+        ctx.switchMode('point')
+        ctx.skin=true
+        ctx.refresh()
+      }
+    }
     if(p)$('cancel-point').onclick=()=>{ctx.sampling=null;ctx.refresh()}
     return
   }

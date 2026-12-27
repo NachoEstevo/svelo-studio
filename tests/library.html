@@ -115,6 +115,16 @@ async function verify() {
   check('Removing the last photo restores all clean samples', library.photos.length === 8 &&
     library.photos.every(p => p.demo && !p.rating && !p.data) && !warnings.length)
 
+  const portrait=library.portraitSample()
+  check('Portrait opens on request without duplicate entries',portrait===library.portraitSample()&&library.photos.length===9)
+  await library.save(portrait)
+  await reopen()
+  const saved=library.portraitSample()
+  const pixels=await createImageBitmap(await library.original(saved.id))
+  check('Portrait reopens from the bundled photo',saved.id===portrait.id&&library.photos.length===9&&
+    saved.width===pixels.width&&saved.height===pixels.height&&saved.name==='Portrait.jpg')
+  pixels.close()
+
   // A newer schema version forces the same fallback as unavailable storage.
   library.dispose()
   await new Promise((resolve, reject) => {
