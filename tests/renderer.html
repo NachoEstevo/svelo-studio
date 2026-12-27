@@ -279,12 +279,15 @@ try {
   button.disabled = false
   button.onclick = async ()=>{
     button.disabled = true
-    try { await benchmark(renderer) }
-    catch (err) { log('ERROR '+err.message); throw err }
+    delete document.body.dataset.result
+    try { await benchmark(renderer); document.body.dataset.result='pass' }
+    catch (err) { document.body.dataset.result='fail'; log('ERROR '+err.message); throw err }
     finally { button.disabled = false }
   }
   if (location.search.includes('stress')) button.click()
+  else document.body.dataset.result='pass'
 } catch (err) {
+  document.body.dataset.result='fail'
   log('ERROR '+err.message)
   throw err
 }
