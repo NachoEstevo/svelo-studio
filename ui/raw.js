@@ -1,3 +1,4 @@
+import {cameraPanel} from './camera.js'
 import {rawDefaults} from '../lib/settings.js'
 import {slider} from './controls.js'
 import {$,notify} from './shell.js'
@@ -42,6 +43,7 @@ export function rawPanel(panel,ctx) {
   const scene=ctx.scene
   section.innerHTML=`<details id="raw-controls">
     <summary><b>RAW</b><strong id="raw-status">${ctx.rawStatus||'Scene linear'}</strong><span id="raw-meter"></span>${icon('down',15)}</summary>
+    <div class="camera-slot"></div>
     <div class="row sensor-readout"><span>Estimated clipping</span><span id="raw-clip"></span></div>
     <label class="row"><span>Highlight guide</span><input type="checkbox" id="raw-warning"></label>
     <p class="hint"><i class="over-white"></i>Above white before roll-off${scene.clipLevels?'<br><i class="sensor-clip"></i>Likely clipped camera channel':''}</p>
@@ -51,6 +53,7 @@ export function rawPanel(panel,ctx) {
     <button class="outline" id="as-shot">Reset white balance</button>
   </details>`
   const details=$('raw-controls')
+  cameraPanel(section.querySelector('.camera-slot'),ctx)
   details.open=!!ctx.rawOpen
   details.ontoggle=()=>{
     if(!details.isConnected)return
@@ -75,10 +78,11 @@ export function rawPanel(panel,ctx) {
       controls.lastChild.title='Estimate missing color from nearby pixels and surviving channels. Fully clipped pixels stay unchanged.'
     }
     slider(controls,ctx,ctx.s,'recovery',{name:'Highlight color blend',range:[0,100],reset:rawDefaults.recovery})
-    controls.insertAdjacentHTML('beforeend','<p class="hint">Reconstruct missing color, then blend to soften casts. Check edges at 100% zoom.</p>')
+    const hint=scene.whiteBalanceSource==='camera'?'Reconstruct missing color, then blend to soften casts.':'Blend to soften color casts.'
+    controls.insertAdjacentHTML('beforeend','<p class="hint">'+hint+' Check edges at 100% zoom.</p>')
   }
   $('as-shot').onclick=()=>{
-    ctx.s.temperature=ctx.s.tint=0
+    ctx.s.kelvin=ctx.s.wbTint=ctx.s.temperature=ctx.s.tint=0
     ctx.commit('Reset camera white balance')
     ctx.refresh()
   }

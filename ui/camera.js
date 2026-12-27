@@ -1,0 +1,118 @@
+import {cameraProfiles,activeProfile} from '../lib/local-profiles.js'
+import {cameraMatches} from '../lib/camera-profile.js'
+import {slider} from './controls.js'
+import {icon} from './icons.js'
+import {$,clamp,notify} from './shell.js'
+
+const presets=[
+  ['As shot',0,0],['Tungsten',2856,0],['Studio',3200,0],
+  ['Daylight',5500,16],['Flash',6000,16],['Cloudy',6500,16],['Shade',7500,16],
+]
+
+export function showIlluminants(ctx) {
+  const scale=$('illuminants')
+  if(!scale&&!$('wb-limit'))return
+  const plan=ctx.engine.cameraPlan(ctx.scene,ctx.s)
+  if(!plan)return
+  const warning=$('wb-limit')
+  if(warning){
+    warning.hidden=!plan.limited
+    if(plan.limited)warning.textContent='Camera limit · '+Math.round(plan.kelvin)+' K at tint '+plan.wbTint.toFixed(1)
+  }
+  if(!scale)return
+  const amount=Math.round(plan.weight*100)
+  scale.style.setProperty('--balance',amount+'%')
+  $('illuminant-a').textContent=(100-amount)+'%'
+  $('illuminant-b').textContent=amount+'%'
+}
+
+export function cameraPanel(parent,ctx) {
+  const {scene,photo,s}=ctx
+  if(scene.whiteBalanceSource!=='camera'||!scene.model)return
+  const profile=activeProfile(scene,s)
+  parent.insertAdjacentHTML('afterbegin',`<div class="camera-profile">
+    <div class="row"><label for="camera-profile">Camera profile</label><span id="camera-mode"></span></div>
+    <div class="row camera-select"><select id="camera-profile"></select>
+      <button id="load-dcp" class="outline" title="Import a dual-illuminant .dcp for this camera" aria-label="Import camera profile">${icon('import',14)} DCP</button>
+      <input hidden type="file" id="dcp-file" accept=".dcp">
+    </div></div>`)
+  const select=$('camera-profile'),file=$('dcp-file')
+  select.add(new Option('Camera default',''))
+  if(scene.embeddedProfile)select.add(new Option('Embedded · '+scene.embeddedProfile.name,'embedded'))
+  for(const [id,p] of cameraProfiles)if(cameraMatches(p,scene.model))select.add(new Option(p.name,id))
+  select.value=s.cameraProfile
+  select.title=scene.model+' · '+(profile?.name||'Camera default')
+  $('camera-mode').textContent=profile?'Dual illuminant':''
+  if(profile){
+    const [a,b]=profile.temperatures
+    select.parentNode.insertAdjacentHTML('afterend',`<div id="illuminants" title="Calibration weights at the current white balance">
+      <span>${a} K <b id="illuminant-a"></b></span><i></i><span><b id="illuminant-b"></b> ${b} K</span>
+    </div>`)
+    showIlluminants(ctx)
+  }
+  function apply(id){
+    if(photo!==ctx.photo||s!==ctx.s)return
+    const next={...s,cameraProfile:id}
+    if(id&&!ctx.engine.cameraPlan(ctx.scene,next)){
+      select.value=s.cameraProfile
+      return notify('This profile cannot resolve the current white balance.',5000)
+    }
+    s.cameraProfile=id
+    ctx.commit('Camera profile')
+    ctx.refresh()
+  }
+  select.onchange=()=>apply(select.value)
+  $('load-dcp').onclick=()=>file.click()
+  file.onchange=async()=>{
+    if(!file.files.length)return
+    try {apply(await ctx.library.addProfile(file.files[0],scene.model))}
+    catch(error){notify(error.message,5500)}
+    finally {file.value=''}
+  }
+}
+
+// Keep the original camera multipliers until the first explicit edit. A
+// rounded Kelvin readout is an estimate and cannot replace those multipliers.
+export function whiteBalance(body,ctx) {
+  const {s,scene}=ctx
+  const shot=ctx.engine.cameraPlan(scene,{cameraProfile:s.cameraProfile})
+  if(!shot)return false
+  const k=clamp(Math.round(shot.kelvin),2000,25000)
+  const t=clamp(Math.round(shot.wbTint*10)/10,-150,150)
+  const values={kelvin:s.kelvin||k,wbTint:s.kelvin?s.wbTint:t}
+  body.insertAdjacentHTML('beforeend',`<label class="row camera-select wb-mode">White balance
+    <select id="wb-mode" aria-label="White balance preset"></select></label>`)
+  const menu=$('wb-mode')
+  for(const [name,temp] of presets)menu.add(new Option(name+(temp?' · '+temp+' K':''),String(temp)))
+  menu.add(new Option('Custom','custom'))
+  menu.title='As shot uses recorded camera gains. Temperature and tint are estimates.'
+  const sync=()=>{
+    menu.value=!s.kelvin?'0':presets.some(([,v,t])=>v===s.kelvin&&t===s.wbTint)?String(s.kelvin):'custom'
+    showIlluminants(ctx)
+  }
+  menu.onchange=()=>{
+    const [,kelvin,wbTint]=presets.find(([,v])=>v===+menu.value)??['Custom',values.kelvin,values.wbTint]
+    Object.assign(s,{kelvin,wbTint})
+    if(!kelvin)s.temperature=s.tint=0
+    ctx.commit('White balance')
+    ctx.refresh()
+  }
+  const edit=()=>{
+    const same=values.kelvin===k&&values.wbTint===t
+    s.kelvin=same?0:values.kelvin
+    s.wbTint=same?0:values.wbTint
+    sync()
+  }
+  slider(body,ctx,values,'kelvin',{name:'Temperature · K',range:[2000,25000],reset:k,onInput:edit,log:true})
+  slider(body,ctx,values,'wbTint',{name:'Tint',range:[-150,150,.1],reset:t,onInput:edit})
+  body.insertAdjacentHTML('beforeend','<p id="wb-limit" class="hint" hidden></p>')
+  const extra=document.createElement('details')
+  extra.className='relative-wb'
+  extra.open=!!(s.temperature||s.tint)
+  extra.innerHTML='<summary>Creative shifts</summary>'
+  slider(extra,ctx,s,'temperature',{name:'Warmth'})
+  slider(extra,ctx,s,'tint',{name:'Tint shift'})
+  body.append(extra)
+  sync()
+  return true
+}

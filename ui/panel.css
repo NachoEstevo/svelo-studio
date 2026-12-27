@@ -50,8 +50,8 @@ aside{grid-area:panel;background:var(--panel);border-left:1px solid var(--edge);
 .slider input[type=range]::-webkit-slider-thumb{appearance:none;width:11px;height:11px;border-radius:50%;background:#f2f3f4;box-shadow:0 0 0 1.5px #1d1d21,0 1px 3px #1117}
 .slider input[type=range]::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:#f2f3f4;border:1.5px solid #1d1d21}
 .slider input[type=range]:active::-webkit-slider-thumb{background:var(--lime);transform:scale(1.18)}
-.temperature{--track:linear-gradient(90deg,#478ff7,#a4acca,#ffd058)}
-.tint{--track:linear-gradient(90deg,#6edb8c,#b1acbc,#ed6adb)}
+.temperature,.kelvin{--track:linear-gradient(90deg,#478ff7,#a4acca,#ffd058)}
+.tint,.wbTint{--track:linear-gradient(90deg,#6edb8c,#b1acbc,#ed6adb)}
 .vibrance{--track:linear-gradient(90deg,#606870,#8aabbd,#93bdb0,#e9d490,#ea7973)}
 .saturation{--track:linear-gradient(90deg,#71717b,#997597,#8f88db,#52bfe6,#67d987,#e7cd6c,#f26758)}
 .hue{--track:linear-gradient(90deg,#ff4242,yellow,lime,cyan,blue,magenta,#ff4242)}
@@ -104,3 +104,20 @@ aside{grid-area:panel;background:var(--panel);border-left:1px solid var(--edge);
 .raw-panel .outline{font-size:12px;min-height:28px}
 .raw-panel .raw-wb{color:var(--muted)}
 #as-shot{width:100%;margin:5px 0 15px}
+.camera-profile{padding-bottom:12px;margin-bottom:8px;border-bottom:1px solid var(--edge)}
+#camera-mode{color:var(--muted);font-size:11px}
+.camera-select{display:flex;gap:8px;align-items:center}
+.camera-select select{
+  min-width:0;flex:1;height:32px;background:var(--field);color:var(--text);border:1px solid #404147;
+  border-radius:7px;font-size:12px;padding:0 7px;text-overflow:ellipsis
+}
+#load-dcp{min-height:32px;gap:5px}
+#illuminants{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:11px;margin-top:10px}
+#illuminants b{font-weight:500;color:var(--text)}
+#illuminants i{flex:1;height:3px;background:linear-gradient(90deg,#ffc476,#80baff);border-radius:3px;position:relative}
+#illuminants i:after{content:"";position:absolute;left:var(--balance);top:50%;transform:translate(-50%,-50%);width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px var(--panel)}
+.wb-mode{margin:0 0 11px;font-size:12.5px}
+.wb-mode select{max-width:58%}
+.relative-wb{font-size:12px;color:var(--muted);margin:0 0 12px}
+.relative-wb summary{cursor:pointer;padding:3px 0}
+.relative-wb[open] summary{margin-bottom:9px}

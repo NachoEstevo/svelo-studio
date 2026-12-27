@@ -25,10 +25,16 @@ export function slider(parent,ctx,target,key,opts={}) {
   const [field,range]=row.querySelectorAll('input')
   if(opts.track) row.style.setProperty('--track',opts.track)
   const format=value=>(value>0&&min<0?'+':'')+value.toFixed(digits)+(key==='straighten'?'°':'')
+  // A logarithmic track gives low color temperatures room for precise edits.
+  function fromTrack(){
+    const v=range.valueAsNumber
+    return opts.log?min*(max/min)**((v-min)/(max-min)):v
+  }
   function sync() {
     const value=target[key]
     field.value=format(value)
-    range.value=value
+    range.value=opts.log?min+(max-min)*Math.log(value/min)/Math.log(max/min):value
+    if(opts.log)range.setAttribute('aria-valuetext',value+' K')
     const pos=100*(value-min)/(max-min)
     const start=100*(reset-min)/(max-min)
     row.style.setProperty('--lo',Math.min(start,pos)+'%')
@@ -43,8 +49,14 @@ export function slider(parent,ctx,target,key,opts={}) {
     ctx.draw()
     if(done) ctx.commit(opts.label||name)
   }
-  range.oninput=()=>update(range.valueAsNumber,false)
-  range.onchange=()=>update(range.valueAsNumber,true)
+  if(opts.log)range.onkeydown=e=>{
+    if(!['ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.key))return
+    e.preventDefault()
+    const direction=e.key==='ArrowUp'||e.key==='ArrowRight'?1:-1
+    update(target[key]+direction*(e.shiftKey?100:10),true)
+  }
+  range.oninput=()=>update(fromTrack(),false)
+  range.onchange=()=>update(fromTrack(),true)
   field.onfocus=()=>{field.value=target[key];field.select()}
   field.onkeydown=e=>{
     if(e.key==='Enter') field.blur()

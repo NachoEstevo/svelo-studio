@@ -28,7 +28,7 @@ export function createScene(gl,u,engine){
     const plan=engine.scenePlan(s,scene)
     if(source!==scene){
       source=scene
-      base=engine.scenePlan({},scene)
+      base=engine.scenePlan({cameraProfile:scene.beforeProfile},scene)
       gl.uniformMatrix3fv(u.asShot,false,base.input)
       gl.uniformMatrix3fv(u.toSRGB,false,base.output)
       gl.uniformMatrix3fv(u.fromSRGB,false,base.inverse)

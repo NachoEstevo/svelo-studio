@@ -117,6 +117,7 @@ async function select(photo) {
     const original=library.takePreview(photo.id)??await decode(await library.original(photo.id),photo.data?.process,{preview:true,signal})
     await prepareMasks(photo.data?.history[photo.data.cursor].settings||{})
     if(token!==loadId) return
+    if(original.scene)original.scene.beforeProfile=photo.data?.history[0].settings.cameraProfile||''
     ctx.setImage(original)
     ctx.photo=photo
     const first=!photo.data

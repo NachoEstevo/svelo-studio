@@ -124,8 +124,9 @@ export function viewport(ctx,renderer) {
       return
     }
     if(ctx.picking){
-      const rgba=renderer.sampleOriginal((e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height)
-      const wb=rgba&&ctx.engine.neutralBalance(rgba)
+      const x=(e.clientX-rect.left)/rect.width,y=(e.clientY-rect.top)/rect.height
+      const raw=ctx.scene&&ctx.engine.cameraPlan(ctx.scene,ctx.s)
+      const wb=raw?ctx.pickRaw(x,y):ctx.engine.neutralBalance(renderer.sampleOriginal(x,y))
       if(!wb) {ctx.notify('Choose a midtone without clipped channels.');return}
       Object.assign(ctx.s,wb)
       pick(false);ctx.notify('White balance applied.');ctx.commit('White balance');ctx.refresh()

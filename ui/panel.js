@@ -1,3 +1,4 @@
+import {whiteBalance} from './camera.js'
 import {rawPanel} from './raw.js'
 import {opticsPanel} from './optics.js'
 import {pointPanel} from './points.js'
@@ -77,6 +78,9 @@ function adjustments(panel,ctx) {
       toggle.setAttribute('aria-expanded',visible)
       if(!visible||body.childElementCount) return
       if(custom) custom(body,ctx)
+      else if(name==='color'&&ctx.scene&&whiteBalance(body,ctx)){
+        for(const key of ['vibrance','saturation'])slider(body,ctx,ctx.s,key)
+      }
       else keys.forEach(key=>slider(body,ctx,ctx.s,key))
       if(name==='detail'){
         const sync=()=>{
@@ -106,6 +110,7 @@ function adjustments(panel,ctx) {
     section.querySelector('.mini').onclick=()=>{
       const base=defaults()
       keys.forEach(key=>ctx.s[key]=base[key])
+      if(name==='color')ctx.s.kelvin=ctx.s.wbTint=0
       ctx.commit('Reset '+label.toLowerCase())
       ctx.refresh()
     }
@@ -136,6 +141,7 @@ export function buildPanel(ctx,resetScroll=false) {
   if(done) $('done').onclick=()=>ctx.switchMode('edit')
   else $('reset').onclick=()=>{
     ctx.s=defaults()
+    ctx.s.cameraProfile=ctx.photo.data.history[0].settings.cameraProfile||''
     ctx.commit('Reset all edits')
     ctx.refresh()
   }
