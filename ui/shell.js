@@ -17,7 +17,7 @@ export function mount() {
   $('studio').innerHTML = `
   <header>
     <div class="head-group">
-      <div class="brand"><img alt="" src="./assets/luma.svg">Luma</div>
+      <div class="brand">Svelo</div>
       <i class="divider"></i>
       ${button('import','Import photos ('+modKey+' O)','plus','<span>Import</span>','outline')}
       ${button('library','Photo library (B)','grid','','',19)}

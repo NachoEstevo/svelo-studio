@@ -38,7 +38,7 @@ const paths = {
   full:'M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5',
   exit:'M9 3v6H3m18 0h-6V3M3 15h6v6m6 0v-6h6',
   film:'M3 5h18v14H3zM3 15h18m-12 0v4m6-4v4',
-  spark:'m9 6 2.2 6L17 14l-5.8 2L9 22l-2.2-6L1 14l5.8-2ZM18 1l1.25 3.75L23 6l-3.75 1.25L18 11l-1.25-3.75L13 6l3.75-1.25Z',
+  meter:'M4 19a10 10 0 1 1 16 0H4ZM12 4v2M4.9 7l1.5 1.5M19.1 7l-1.5 1.5M12 15l4-5M13 15a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
   check:'m4 12 5 5L20 6',trash:'M3 6h18M9 6V3h6v3m-9 0 1 15h10l1-15m-8 4v7m4-7v7',
   copy:'M9 9h11v12H9zM5 16H3V3h11v2',
   paste:'M8 5H4v16h16V5h-4M8 3h8v4H8zm0 9h8m-8 4h5',

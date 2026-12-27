@@ -66,7 +66,7 @@ export function detailPanel(body,ctx) {
         <option value="classic">Classic</option>
       </select>
       ${button('detail-zoom','Toggle 100% zoom','search','100%','outline',14)}
-      ${button('auto-detail','Auto detail','spark','Auto','outline',14)}
+      ${button('auto-detail','Auto detail','meter','Auto','outline',14)}
     </div><div class="detail-sliders"></div>`
   const mode=body.querySelector('#detail-mode')
   const zoom=body.querySelector('#detail-zoom')

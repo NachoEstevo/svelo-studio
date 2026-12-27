@@ -5,7 +5,7 @@ Open **Edit → Optics & repair**. All changes are reversible. A photo keeps the
 ## Align architecture
 
 1. Use **Crop → Straighten** first if the whole camera was tilted. Open **Optics & repair** and adjust **Distortion** until bowed lines appear straight.
-2. Choose **Vertical** and trace a vertical edge of the building near either side of the photo. Luma estimates the correction as you release the pointer. Use **Horizontal** on a receding horizontal edge near the top or bottom. Longer lines away from the center give more reliable estimates.
+2. Choose **Vertical** and trace a vertical edge of the building near either side of the photo. Svelo estimates the correction as you release the pointer. Use **Horizontal** on a receding horizontal edge near the top or bottom. Longer lines away from the center give more reliable estimates.
 3. Refine either slider as needed. The image automatically enlarges to keep the corrected frame covered. For a line through the image center, use the manual sliders.
 4. Check a high-contrast edge near the outer frame at 100% and adjust **Red fringe** and **Blue fringe** separately. These sliders shift the matching channels radially. They target lateral chromatic aberration. Defocus and purple fringing can require different corrections.
 

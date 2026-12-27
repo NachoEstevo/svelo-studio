@@ -2,7 +2,7 @@
 
 ## Adjust one color
 
-1. Set white balance, exposure and the creative look first. Open **Point Color** with **D**, choose **Color** and click a colored midtone. Luma skips near-neutral samples because their hue is unstable.
+1. Set white balance, exposure and the creative look first. Open **Point Color** with **D**, choose **Color** and click a colored midtone. Svelo skips near-neutral samples because their hue is unstable.
 2. Press **O** for **Show range**. The selection stays in color while the surroundings dim. Under **Refine range**, narrow **Hue width** to exclude adjacent hues, **Chroma range** to separate vivid and muted colors, or **Lightness range** to separate highlights from shadows. Increase **Softness** if an edge is visible.
 3. If the same orange appears in a jacket and a wall, use [Masks → Subject](subject.md), click the jacket and refine the overlay with the brush. Return to the swatch and change **Whole photo** to that mask. Hiding the mask pauses its linked corrections. Deleting it disables the linked samples.
 4. Press **O** again. Adjust **Hue shift**, **Chroma** or **Lightness**, then blend with **Amount**. Use the eye button to compare. The picker beside the hex value replaces the reference. **Sample a new color** adds a separate point, up to six per photo.
@@ -15,15 +15,15 @@ Start with **Even hue** at 45%, **Even chroma** at 24% and **Even lightness** at
 
 ## What we could measure
 
-- [4,304 installed Camera Raw profiles](profile-analysis.md) exposed two illuminants and two color matrices each. Only 1,119 declared a hue/saturation map, while 4,299 declared a look table and 2,927 a tone curve. These are structural observations from published DNG tags. The survey recorded tag counts and dimensions. [Luma’s HueSatMap reader](huesat.md) loads the user’s own tables locally. The repository contains no vendor profiles. The distribution says nothing about which profile a user actually chooses.
+- [4,304 installed Camera Raw profiles](profile-analysis.md) exposed two illuminants and two color matrices each. Only 1,119 declared a hue/saturation map, while 4,299 declared a look table and 2,927 a tone curve. These are structural observations from published DNG tags. The survey recorded tag counts and dimensions. [Svelo’s HueSatMap reader](huesat.md) loads the user’s own tables locally. The repository contains no vendor profiles. The distribution says nothing about which profile a user actually chooses.
 - [Five lab profiles and 4,913 test colors](paper-comparison.md) showed materially different soft proofs. In one matched-intent comparison, the same blue patch came back as RGB 69,104,205 through Bay Photo Rag and 48,100,201 through WhiteWall Photo Rag. A proof needs a lab, process, surface, profile revision and rendering intent. These were software simulations.
 - [An exposure test](color-accuracy.md) isolated our own interpolation error. With the same number of samples, placing more near black and at the clipping transition brought the largest gray-ramp error from 18 to 1 level out of 255. This conclusion is limited to exposure alone. It gives us a practical test for future renderer changes.
 
 ## Adobe and other reference workflows
 
-The middle column summarizes public behavior. The right column records current choices and open tests for Luma. We did not run Lightroom or Capture One on paired RAW images or identify their internal equations.
+The middle column summarizes public behavior. The right column records current choices and open tests for Svelo. We did not run Lightroom or Capture One on paired RAW images or identify their internal equations.
 
-| Workflow | Observed or documented behavior | Implications for Luma |
+| Workflow | Observed or documented behavior | Implications for Svelo |
 | --- | --- | --- |
 | Camera Raw profiles | A profile establishes a starting rendering independently of the slider positions. Camera Matching and Adobe Raw are camera-file workflows. Some creative profiles expose an amount. [Adobe profiles](https://helpx.adobe.com/camera-raw/desktop/edit-and-enhance-images/tone-and-color/adjust-color-rendering-camera-camera.html) | Give the file its own input characterization. Put a separately adjustable creative look after it. Exposure and white balance should survive look changes. A camera-specific input transform must never be pasted onto an unrelated model. |
 | Adaptive tone | Adobe documents image-adaptive Basic adjustments in several process versions and offers adaptive profiles for eligible RAW images. [Tone controls](https://helpx.adobe.com/lightroom-classic/desktop/help/tone-control-adjustment.html) and [profiles](https://helpx.adobe.com/ca/lightroom-classic/desktop/process-and-develop-photos/image-tone-color.html) | Separate a fixed RGB mapping from analysis of the frame and its neighborhoods. Place an identical gray square in two surrounds. A fixed LUT must return the same RGB. Any difference under a local tool must be deliberate and tested across tile boundaries. |
@@ -32,7 +32,7 @@ The middle column summarizes public behavior. The right column records current c
 | Base rendering | Capture One separates the input ICC choice from the [base tone curve](https://support.captureone.com/hc/en-us/articles/360002593758-Selecting-an-alternative-tone-curve). | Offer an explicit neutral starting point and a separately named rendering curve. Double-applying a contrast curve should be detectable with a gray wedge. |
 | Saturated highlights | Fujifilm describes tonal separation in strong colors and a separate grain effect. [Fujifilm Color Chrome](https://www.fujifilm-x.com/en-us/stories/advanced-month-4-camera-features-13-color-chrome-and-film-grain-effects/). darktable documents a scene-to-display [sigmoid transform](https://docs.darktable.org/usermanual/development/en/module-reference/processing-modules/sigmoid/). | Compare a soft highlight shoulder and a hue-preserving gamut compressor against channel clipping. Use red flowers, blue LEDs, orange fabric and neutral speculars. Check hue drift and whether adjacent saturated patches remain distinguishable. |
 
-## What happens in Luma today
+## What happens in Svelo today
 
 1. **Decode.** A JPEG or lab scan includes previous rendering decisions. New [RAW imports](raw.md) retain a 16-bit linear camera source and a 16-bit preview. The browser decodes raster files. Recognized P3 images can keep their gamut through [explicit P3 uploads](display.md). Clipped highlights or an unknown scanner transform cannot be reconstructed from rendered RGB.
 2. **Establish the sample color.** WebGL maps [geometry and optics](optics.md). For RAWs, the optional [channel reconstruction](reconstruction.md) precedes [camera calibration and white balance](white-balance.md). [Blood](../engine/src/scene.blood) composes the resulting matrix with primary adjustments and exposure. A separate scalar response handles tonal controls. The GPU applies local light changes before the shoulder. The 33³ creative table covers curves, HSL, three-zone grading and any imported cube. Earlier processes keep the [original 33³ engine](../engine/src/color.blood). Point Color samples the result. Recheck the selected range after changing an upstream adjustment.

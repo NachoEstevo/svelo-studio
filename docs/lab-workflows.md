@@ -1,6 +1,6 @@
-# Preparing Luma edits for a photo lab
+# Preparing Svelo edits for a photo lab
 
-For a lab that accepts sRGB, make the main edit first, preview the paper with the lab’s ICC profile, then make paper-specific corrections on a print copy. Luma’s [soft proof](proof.md) changes the preview only. Keep the lab profile out of the delivery file. The [five-paper comparison](paper-comparison.md) shows how much the same blue can change between two finishes.
+For a lab that accepts sRGB, make the main edit first, preview the paper with the lab’s ICC profile, then make paper-specific corrections on a print copy. Svelo’s [soft proof](proof.md) changes the preview only. Keep the lab profile out of the delivery file. The [five-paper comparison](paper-comparison.md) shows how much the same blue can change between two finishes.
 
 ## Prepare the file
 

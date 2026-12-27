@@ -1,6 +1,6 @@
 # What 4,304 camera profiles tell us about color processing
 
-**The most useful design choice for Luma is to keep camera characterization, a creative look and a tone curve independently selectable.** The installed profiles vary substantially in which of those stages they describe. A single RGB cube can capture a fixed rendering of some color operations. It cannot recover a camera's native channels or select a calibration for a new light source.
+**The most useful design choice for Svelo is to keep camera characterization, a creative look and a tone curve independently selectable.** The installed profiles vary substantially in which of those stages they describe. A single RGB cube can capture a fixed rendering of some color operations. It cannot recover a camera's native channels or select a calibration for a new light source.
 
 ## Local measurement
 
@@ -58,16 +58,16 @@ Only 49 profiles carried a hue/saturation map, a look table and a tone curve tog
 
 One profile declared a `ProfileGainTableMap2`. The 2,252 baseline exposure offsets used TIFF type 10 (signed rational). Adobe lists RATIONAL for that tag while describing a signed EV adjustment. A future reader should handle both representations and reject zero denominators. The survey measured only the stored type. [DNG baseline exposure offset][encoding]
 
-## Implications for Luma
+## Implications for Svelo
 
 1. **Keep input color spaces explicit.** A DNG color matrix maps XYZ to a camera basis. For the reverse path, follow the forward-matrix or adaptation branch specified for that camera. The [camera path](white-balance.md) now reads dual-illuminant matrices for supported RAWs. The [primary controls](../engine/src/calibration.blood) remain a separate creative adjustment in linear sRGB. [DNG camera conversion][conversion]
-2. **Separate interpolation between lights from interpolation within a table.** Luma’s [HueSatMap path](huesat.md) uses the calibration weights to blend two tables or applies a single table across both lights. It samples HSV corrections in ProPhoto coordinates before exposure. Hue wraps. Saturation is the fastest-varying index. The correction adds a hue offset and multiplies saturation and value. Luma's [.cube path](../engine/src/cube.blood) samples output RGB with red varying fastest. [DNG mapping procedure][application]
-3. **Keep processing order testable.** The profile look belongs after exposure compensation and before the profile curve. For SDR, profile tone pairs use linear coordinates and the specification recommends cubic splines. Luma's [editable curves](../engine/src/curves.blood) use shape-preserving Hermite interpolation in its sRGB editing pipeline. Retain that behavior for existing projects and test a future RAW path independently. [DNG look table][look] and [tone curve][curve]
+2. **Separate interpolation between lights from interpolation within a table.** Svelo’s [HueSatMap path](huesat.md) uses the calibration weights to blend two tables or applies a single table across both lights. It samples HSV corrections in ProPhoto coordinates before exposure. Hue wraps. Saturation is the fastest-varying index. The correction adds a hue offset and multiplies saturation and value. Svelo's [.cube path](../engine/src/cube.blood) samples output RGB with red varying fastest. [DNG mapping procedure][application]
+3. **Keep processing order testable.** The profile look belongs after exposure compensation and before the profile curve. For SDR, profile tone pairs use linear coordinates and the specification recommends cubic splines. Svelo's [editable curves](../engine/src/curves.blood) use shape-preserving Hermite interpolation in its sRGB editing pipeline. Retain that behavior for existing projects and test a future RAW path independently. [DNG look table][look] and [tone curve][curve]
 4. **Preserve earlier edits.** Newly selected profiles enable a supported SDR map automatically. [Earlier projects](project.md) keep their original input transform with the map off. Separate profile look tables, tone curves, exposure offsets and HDR map processing remain outside the [supported camera input](camera-profile-input.md).
 
 ## Test the production reader
 
-Run `node tests/profile-sweep.mjs "/Library/Application Support/Adobe/CameraRaw/CameraProfiles"` or supply another local folder. This second check reads the actual matrices and supported map payloads through Luma’s parser. It prints aggregate counts only.
+Run `node tests/profile-sweep.mjs "/Library/Application Support/Adobe/CameraRaw/CameraProfiles"` or supply another local folder. This second check reads the actual matrices and supported map payloads through Svelo’s parser. It prints aggregate counts only.
 
 In the installation surveyed above, the reader accepted 4,296 three-channel profiles and skipped eight four-channel profiles. All 1,119 mapped profiles parsed successfully. The sweep counted four with one table (`oneMap`), 1,115 with two (`twoMaps`) and zero warnings (`mapWarnings`). Only profiles with map tags enter the table checks. A warning means the reader kept the matrices and skipped an unsupported or malformed map.
 

@@ -9,7 +9,7 @@ function fields(photos,highPrecision) {
   return `<div class="row"><h2 id="batch-heading">Export ${photos.length} ${photos.length===1?'photo':'photos'}</h2>
     ${button('batch-close','Close batch export','x')}</div>
     <form id="batch-form">
-      <label>File names<input type="text" id="batch-name" value="{name}-Luma" required maxlength="120" spellcheck="false"></label>
+      <label>File names<input type="text" id="batch-name" value="{name}-Svelo" required maxlength="120" spellcheck="false"></label>
       <p class="hint">Use {name}, {n} for sequence or {stars} for rating.</p>
       <div class="batch-options">
         <label>Format<select id="batch-format">
@@ -115,7 +115,7 @@ function queue(ctx,dialog,jobs,options) {
   zip.onclick=()=>{
     try {
       const done=jobs.filter(j=>j.blob)
-      download(zipPhotos(done),'Luma-'+done.length+'.zip')
+      download(zipPhotos(done),'Svelo-'+done.length+'.zip')
     } catch (error) { $('batch-error').textContent=error.message }
   }
   start()

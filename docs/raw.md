@@ -1,6 +1,6 @@
 # Camera RAW and 16-bit PNG
 
-Luma develops supported camera files locally in a dedicated Web Worker. The [vendored decoder](../assets/raw/README.md) uses Wasmedia's single-threaded WebAssembly build of LibRaw 0.22.2. Its browser-facing assets load only when needed. A project or reopened library uses the original camera bytes.
+Svelo develops supported camera files locally in a dedicated Web Worker. The [vendored decoder](../assets/raw/README.md) uses Wasmedia's single-threaded WebAssembly build of LibRaw 0.22.2. Its browser-facing assets load only when needed. A project or reopened library uses the original camera bytes.
 
 ## Scene-linear processing
 
@@ -48,5 +48,5 @@ A synthetic wide-gamut mosaic exercises an important edge case. Its green patch 
 ## Verification
 
 - `node --test tests/raw.test.js tests/png16.test.js` exercises an original uncompressed [RGGB DNG generator](../tests/raw-fixture.js) without an embedded preview. It checks orientation, calibrated black and white levels, a linear wedge with more than 1,000 distinct rendered values, red/green/blue patches, and independently decoded PNG samples.
-- With Luma running, open [browser RAW tests](http://127.0.0.1:4173/tests/raw.html). The Worker, IndexedDB reopen, texture uploads, browser PNG decoding and invalid file checks passed in Chrome 159 and WebKit 26 on macOS. In both engines the production GPU path carried 994 distinct green values through a generated 1024-pixel linear wedge. The largest deviation from the developed 16-bit green channel was 20/65535 after export. The test decompresses the actual 16-bit PNG and reverses its row filter.
+- With Svelo running, open [browser RAW tests](http://127.0.0.1:4173/tests/raw.html). The Worker, IndexedDB reopen, texture uploads, browser PNG decoding and invalid file checks passed in Chrome 159 and WebKit 26 on macOS. In both engines the production GPU path carried 994 distinct green values through a generated 1024-pixel linear wedge. The largest deviation from the developed 16-bit green channel was 20/65535 after export. The test decompresses the actual 16-bit PNG and reverses its row filter.
 - Both browser engines also developed [Canon EOS 5D Mark III sample 771](https://raw.pixls.us/getfile.php/771/nice/Canon%20-%20EOS%205D%20Mark%20III.CR2) from [raw.pixls.us](https://raw.pixls.us/) into 5796 × 3870 pixels, with ISO 200, 70 mm, f/2.8 and 1/125 s metadata. The repository lists that specific input as CC0. Chrome also completed a full-size PNG export. macOS identified 16 bits per sample, sRGB and 300 ppi on that file. The 24.76 MiB CR2 is excluded from this project. Its SHA-256 is `ec069b178b9383d80c72f8cdc1b79bd54ca451e7c20793b109d8ad73bef6bdf6`.

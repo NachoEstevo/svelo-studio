@@ -30,7 +30,7 @@ function exportDialog(ctx) {
   const {photo,s}=ctx
   const {width,height}=dimensions(photo.width,photo.height,s)
   const webp=document.createElement('canvas').toDataURL('image/webp').startsWith('data:image/webp')
-  const basename=photo.name.replace(/\.[^.]+$/,'')+'-Luma'
+  const basename=photo.name.replace(/\.[^.]+$/,'')+'-Svelo'
   modal('Export photo',`<form id="export-form">
     <div class="export-preview"><img alt="" src="${photo.thumb}"><div><strong id="output-size"></strong>
       <span id="download-size" class="hint"></span></div></div>
@@ -128,7 +128,7 @@ export function shortcuts(){
 }
 
 function about(){
-  modal('About Luma',`<p>Luma is a local photo editor. The color engine runs on Blood 0.0.24 and WebAssembly. WebGL 2 renders the preview and export.</p>
+  modal('About Svelo',`<p>Svelo is a local photo editor. The color engine runs on Blood 0.0.24 and WebAssembly. WebGL 2 renders the preview and export.</p>
     <p>Your photos and edits live in this browser. Clearing site data removes your library. Keep your originals and download finished work.</p>
     <p class="hint">Import supported camera RAW files, JPEG, PNG, WebP and AVIF. HEIC and HEIF depend on your browser. Sample photos courtesy of Unsplash.</p>`)
 }

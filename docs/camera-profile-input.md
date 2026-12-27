@@ -1,6 +1,6 @@
 # Dual-illuminant camera input
 
-Luma reads the calibration matrices and optional HueSatMap of a local DCP or the primary profile in a scene-referred DNG. Match the whole camera model, including any generation suffix. A failed DCP import reports an error. A missing, unsupported or damaged embedded profile leaves the normal RAW decoder available.
+Svelo reads the calibration matrices and optional HueSatMap of a local DCP or the primary profile in a scene-referred DNG. Match the whole camera model, including any generation suffix. A failed DCP import reports an error. A missing, unsupported or damaged embedded profile leaves the normal RAW decoder available.
 
 ## What the reader accepts
 
@@ -9,21 +9,21 @@ Luma reads the calibration matrices and optional HueSatMap of a local DCP or the
 - A DNG can add three `AnalogBalance` gains and per-body `CameraCalibration` matrices. Only the matrices require an exact match between the camera and profile calibration signatures. Missing matrices default to identity. [DNG signatures][signature]
 - The reader exposes `ProfileEmbedPolicy` with the specified default of 0. Use profiles you have permission to process and distribute. [DNG embedding rules][policy]
 
-Luma keeps illuminants in file order, including reversed pairs. It uses 2856 K for standard A and 6504 K for D65. Other named sources such as flash use approximate temperatures. These values set the interpolation endpoints. The scene temperature depends on the selected white balance. [CIE standard illuminants][cie] and [DNG SDK temperature mapping][sdk]
+Svelo keeps illuminants in file order, including reversed pairs. It uses 2856 K for standard A and 6504 K for D65. Other named sources such as flash use approximate temperatures. These values set the interpolation endpoints. The scene temperature depends on the selected white balance. [CIE standard illuminants][cie] and [DNG SDK temperature mapping][sdk]
 
-The dual-illuminant reader uses the first two compatible calibrations. A single-light DNG can still supply a fixed XYZ-to-camera matrix for Kelvin controls. If the decoder lacks that matrix, Luma uses the available endpoint closest to D65 with its analog and per-body corrections. An imported DCP inherits eligible per-body corrections from the original DNG. The camera and profile can have different endpoint temperatures and order.
+The dual-illuminant reader uses the first two compatible calibrations. A single-light DNG can still supply a fixed XYZ-to-camera matrix for Kelvin controls. If the decoder lacks that matrix, Svelo uses the available endpoint closest to D65 with its analog and per-body corrections. An imported DCP inherits eligible per-body corrections from the original DNG. The camera and profile can have different endpoint temperatures and order.
 
 ## HueSatMap
 
 A map corrects camera color in ProPhoto HSV. Each cell holds a hue shift in degrees, a saturation multiplier and a value multiplier. Saturation varies fastest, then hue, then value. The reader preserves this layout in 32-bit floats. With both `ProfileHueSatMapData1` and `ProfileHueSatMapData2`, each table follows its corresponding calibration light. A lone table in either tag applies across the full white balance range. [DNG map tags][maps] and [processing order][look]
 
-One value slice still allows a brightness correction. It ignores `ProfileHueSatMapEncoding`. With multiple slices, the supported SDR value encodings are linear (0, the default) and sRGB (1). Luma also reads older two-dimensional declarations and compact tables that omit the zero-saturation entries. For each omitted entry, Luma uses the hue and saturation corrections from the next saturation step and sets the value multiplier to 1. [Value encoding][encoding], [SDK dimensions][shape], [compact tables][compact] and [neutral entries][neutral]
+One value slice still allows a brightness correction. It ignores `ProfileHueSatMapEncoding`. With multiple slices, the supported SDR value encodings are linear (0, the default) and sRGB (1). Svelo also reads older two-dimensional declarations and compact tables that omit the zero-saturation entries. For each omitted entry, Svelo uses the hue and saturation corrections from the next saturation step and sets the value multiplier to 1. [Value encoding][encoding], [SDK dimensions][shape], [compact tables][compact] and [neutral entries][neutral]
 
-Luma bounds each grid to 1–1,024 hue divisions, 2–256 saturation divisions, 1–256 value slices and 262,144 cells in total (3 MiB per table). It accepts finite shifts up to ±360° and multipliers from 0 to 32. At zero saturation, the value multiplier must equal 1. An invalid table, an unsupported encoding or an [HDR profile][range] disables the whole map and leaves the valid matrices available with a warning.
+Svelo bounds each grid to 1–1,024 hue divisions, 2–256 saturation divisions, 1–256 value slices and 262,144 cells in total (3 MiB per table). It accepts finite shifts up to ±360° and multipliers from 0 to 32. At zero saturation, the value multiplier must equal 1. An invalid table, an unsupported encoding or an [HDR profile][range] disables the whole map and leaves the valid matrices available with a warning.
 
 An imported DCP stays in the local browser library. Projects refer to its fingerprint and store the map switch in edit history. Embedded maps travel with their original DNG. Existing edits keep their matrix-only rendering. Reimport the exact DCP once to recover tables from an older matrix-only cache. Restoring a project checks every revision, including redo, and requests that DCP if a revision needs a missing map.
 
-Four-channel matrices and custom illuminant spectra fall outside this path. Luma skips separate look tables, profile tone curves and baseline exposure offsets. Two profiles with different looks can therefore give the same result. [DNG profile processing][look]
+Four-channel matrices and custom illuminant spectra fall outside this path. Svelo skips separate look tables, profile tone curves and baseline exposure offsets. Two profiles with different looks can therefore give the same result. [DNG profile processing][look]
 
 ## Verification
 

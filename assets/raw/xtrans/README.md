@@ -1,6 +1,6 @@
 # Optional X-Trans worker
 
-This module accelerates the three-pass Fujifilm X-Trans development in [Luma](../../../docs/fuji.md). The app fetches the compiled code for a supported RAF, once per development worker, then shares the compiled module with its children. Each worker has private memory. Replacing or deleting this decoder leaves the original [serial decoder](../README.md) available.
+This module accelerates the three-pass Fujifilm X-Trans development in [Svelo](../../../docs/fuji.md). The app fetches the compiled code for a supported RAF, once per development worker, then shares the compiled module with its children. Each worker has private memory. Replacing or deleting this decoder leaves the original [serial decoder](../README.md) available.
 
 ## Rebuild
 

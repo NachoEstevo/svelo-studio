@@ -3,7 +3,7 @@
 Click the filename below the photo and choose **Soft proofing**. Choose an RGB or CMYK printer ICC file for the exact lab, process and paper. Settings start at relative colorimetric with black point compensation. Select the intent recommended by the lab. The [lab guide](lab-workflows.md) covers Bay Photo, WhiteWall and Saal Digital.
 
 - Turn on **Gamut warning** to mark colors outside the printer's estimated gamut in pink. The on-photo Gamut button toggles the warning instantly. Clipping warnings are a different overlay.
-- Optionally open **Check a monitor profile** and load the current RGB monitor ICC file. The overlay compares edited sRGB to each profile independently. Cyan marks the monitor limit alone, pink the print limit alone and gold both. The browser still handles the actual display. Luma cannot detect whether a chosen profile represents the current screen.
+- Optionally open **Check a monitor profile** and load the current RGB monitor ICC file. The overlay compares edited sRGB to each profile independently. Cyan marks the monitor limit alone, pink the print limit alone and gold both. The browser still handles the actual display. Svelo cannot detect whether a chosen profile represents the current screen.
 - **Simulate paper white** uses an absolute colorimetric return to sRGB. Leave it off when the lab calls for a relative white.
 - **Create a print copy** duplicates the original and edit history into the local library. Adjust the copy for this paper. The original edit stays intact. Duplicating a large image requires additional browser storage.
 - Click the profile name on the image to change settings. **×** switches the proof off. The last profile can be reused in the same tab. It is never embedded in an export, a preset or a project.

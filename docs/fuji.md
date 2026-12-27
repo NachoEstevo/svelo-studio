@@ -1,6 +1,6 @@
 # Editing a Fujifilm X-Trans RAF
 
-While **Refining…** is visible, you can adjust exposure, color and crop at the final pixel dimensions. Wait for the indicator to clear before judging hair, foliage, fine fabric and sharpening at 100%. If you request an export during development, Luma waits for the same full-quality result. **Preview only** means refinement failed. Export will retry and report an error if the full pass fails again.
+While **Refining…** is visible, you can adjust exposure, color and crop at the final pixel dimensions. Wait for the indicator to clear before judging hair, foliage, fine fabric and sharpening at 100%. If you request an export during development, Svelo waits for the same full-quality result. **Preview only** means refinement failed. Export will retry and report an error if the full pass fails again.
 
 ## What runs in the browser
 
@@ -16,7 +16,7 @@ The [optional LibRaw build](../assets/raw/xtrans/README.md) unpacks the RAF once
 
 The [scheduler](../lib/xtrans.js) assigns 512 × 512 tiles with 16 pixels of overlap and three extra input pixels on every side. Each tile preserves the 6 × 6 pattern phase. The [original algorithm](https://github.com/LibRaw/LibRaw/blob/0.22.2/src/demosaic/xtrans_demosaic.cpp) updates the image in place. A tile waits for its left neighbor and for the previous row through the upper-right neighbor. This preserves the samples a serial scan would see at the seams. LibRaw finishes the outer border before orientation and display conversion.
 
-Luma caps the pool at six workers and at two when the browser reports at most 4 GiB of device memory. Each task uses an independent Wasm heap. Sharing the compiled module needs no shared memory or server header changes. The original full-quality decoder remains available when resources, file layout, Wasm SIMD or worker support prevent acceleration. Blocking the child worker script in Chrome and WebKit produced a complete single-worker X-T1 development.
+Svelo caps the pool at six workers and at two when the browser reports at most 4 GiB of device memory. Each task uses an independent Wasm heap. Sharing the compiled module needs no shared memory or server header changes. The original full-quality decoder remains available when resources, file layout, Wasm SIMD or worker support prevent acceleration. Blocking the child worker script in Chrome and WebKit produced a complete single-worker X-T1 development.
 
 On the X-T4 each native RGBA16 frame occupies about 199 MiB and each Fit buffer about 33 MiB. A packed mosaic costs about 50 MiB until transferred. Each worker adds about 28 MiB of scratch and tile buffers. These sizes exclude decoder overhead, the original file, canvases and GPU textures. Peak process memory was not measured.
 

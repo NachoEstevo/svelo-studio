@@ -2,15 +2,17 @@
 
 ## Move a photo between devices
 
+Svelo also opens existing `.luma` and `.luma-sidecar` files. Your browser library, presets, display preferences and original files stay in place.
+
 1. Press **⌘ S** on macOS or **Ctrl S** on Windows and Linux. You can also click the filename beneath the image and choose **Projects**. The dialog shows the current photo and the browser’s storage estimate when available.
-2. Choose **Save project** for a `.luma` file with the original, source metadata, rating, current edit, undo and redo history and all LUTs referenced by any step. A project containing a RAW file requires a compatible RAW decoder when reopened.
-3. Choose **Save sidecar** for a smaller `.luma-sidecar` without the original image. Keep the exact original beside it. The sidecar still carries referenced LUTs and masks. Recompressing or changing metadata on the original changes its bytes.
+2. Choose **Save project** for a `.svelo` file with the original, source metadata, rating, current edit, undo and redo history and all LUTs referenced by any step. A project containing a RAW file requires a compatible RAW decoder when reopened.
+3. Choose **Save sidecar** for a smaller `.svelo-sidecar` without the original image. Keep the exact original beside it. The sidecar still carries referenced LUTs and masks. Recompressing or changing metadata on the original changes its bytes.
 4. Drop a single project file onto the studio, use **Import**, or choose **Projects → Open project or sidecar**. For a sidecar, select the original when prompted. Renaming the original is fine.
 5. If prompted, select each missing camera profile. Review the filename and number of history steps, optionally add used presets to your preset list, then choose **Open copy**. Opening always adds a separate photo. A matching LUT can be reused. Other tables receive independent identifiers and unique names. Presets are reconstructed from the named steps on this photo only.
 
-Keep any external `.dcp` files with the project or sidecar. Both formats link them by name and SHA-256 hash, including profiles used only in undo or redo steps. Luma stores normalized profile data locally in this browser. On another device, relink each missing file using the same bytes. A renamed file works. A different profile with the same name fails verification. An [embedded DNG profile](camera-profile-input.md) travels with its RAW original.
+Keep any external `.dcp` files with the project or sidecar. Both formats link them by name and SHA-256 hash, including profiles used only in undo or redo steps. Svelo stores normalized profile data locally in this browser. On another device, relink each missing file using the same bytes. A renamed file works. A different profile with the same name fails verification. An [embedded DNG profile](camera-profile-input.md) travels with its RAW original.
 
-If an older browser library has only the camera matrices, Luma may request the same DCP again to read its [HueSatMap](huesat.md). A history step that uses a map requires a supported table in that profile. Opening stops if the table is unavailable. Presets and copied settings leave each destination photo’s camera profile and map switch in place.
+If an older browser library has only the camera matrices, Svelo may request the same DCP again to read its [HueSatMap](huesat.md). A history step that uses a map requires a supported table in that profile. Opening stops if the table is unavailable. Presets and copied settings leave each destination photo’s camera profile and map switch in place.
 
 Keep the downloaded file as a backup. Browser edits after a download stay in the local library. Save a new project to update the backup. Opening a project never writes to the original on disk.
 

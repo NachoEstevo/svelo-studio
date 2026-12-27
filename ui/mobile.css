@@ -78,7 +78,7 @@
   #styles{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
   #menu{left:-23px}
 }
-@media(max-width:350px){
+@media(max-width:365px){
   .brand{font-size:0;gap:0}
   #export span{display:none}
   #switcher{--unit:34px}

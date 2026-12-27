@@ -27,7 +27,6 @@ button.active:not(:disabled),button.selected{color:var(--lime);background:color-
 button.danger{color:#ff958a}
 .i{flex:none}
 .i-masks{stroke-dasharray:2.35 2.36}
-.i-spark{fill:currentColor;stroke-width:1}
 .i-star{stroke-width:1.55}
 .divider{display:block;height:20px;width:1px;background:#38393d}
 .flex{flex:1}
@@ -39,8 +38,7 @@ header{
   grid-area:head;display:flex;justify-content:space-between;align-items:center;
   background:var(--panel);padding:0 22px 0 20px;border-bottom:1px solid var(--edge);position:relative;z-index:5
 }
-.brand{display:flex;align-items:center;gap:8px;font-size:23px;letter-spacing:-1.05px;font-weight:720}
-.brand img{width:32px}
+.brand{display:flex;align-items:center;gap:7px;font-size:24px;letter-spacing:-1.28px;font-weight:740}
 .head-group .divider{margin:0 12px;height:24px}
 .head-group.end{gap:14px}
 #import,#export{height:36px;padding:0 16px 0 14px;border-radius:25px;font-size:13px}

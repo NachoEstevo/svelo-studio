@@ -1,6 +1,6 @@
 # Local LibRaw decoder
 
-[Wasmedia wlibraw 0.3.0](https://www.npmjs.com/package/@wasmedia/wlibraw/v/0.3.0) packages LibRaw 0.22.2 for browsers. Luma uses the synchronous file interface inside a dedicated module worker. Browser-native image decoders cannot reliably provide demosaiced 16-bit camera data. The worker loads these files only for camera RAW input. They remain replaceable as a directory, with no remote requests or bundler plugin.
+[Wasmedia wlibraw 0.3.0](https://www.npmjs.com/package/@wasmedia/wlibraw/v/0.3.0) packages LibRaw 0.22.2 for browsers. Svelo uses the synchronous file interface inside a dedicated module worker. Browser-native image decoders cannot reliably provide demosaiced 16-bit camera data. The worker loads these files only for camera RAW input. They remain replaceable as a directory, with no remote requests or bundler plugin.
 
 ## Provenance and reproduction
 

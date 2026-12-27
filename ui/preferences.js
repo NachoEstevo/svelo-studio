@@ -26,7 +26,7 @@ export function preferences(shortcuts,about) {
     <h3>Canvas background</h3><div id="mattes"></div>
     <div id="display-controls"></div>
     <h3>Motion</h3><div id="motion"></div>
-    <div class="row">${button('keys','Keyboard shortcuts','keyboard','Shortcuts','outline')}${button('about','About Luma','info','About','outline')}</div>
+    <div class="row">${button('keys','Keyboard shortcuts','keyboard','Shortcuts','outline')}${button('about','About Svelo','info','About','outline')}</div>
     <p class="hint">Appearance is saved in this browser. The canvas background stays outside your export.</p></div>`)
   swatches($('accents'),colors,prefs.accent,i=>change('accent',i))
   tabs($('mattes'),mattes,prefs.matte,i=>change('matte',i))

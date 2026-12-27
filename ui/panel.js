@@ -130,7 +130,7 @@ export function buildPanel(ctx,resetScroll=false) {
   panel.replaceChildren()
   const done=['point','crop','masks'].includes(mode)
   $('panel-title').innerHTML=`<h2>${modes[mode]}</h2><div class="flex"></div>
-    ${mode==='edit'?button('inspect','Inspect color (I or Shift-click)','target','', '',18)+button('auto','Auto light','spark','Auto','outline',15):''}
+    ${mode==='edit'?button('inspect','Inspect color (I or Shift-click)','target','', '',18)+button('auto','Auto light','meter','Auto','outline',15):''}
     ${done?button('done','Done','check','Done','primary',16):button('reset','Reset all edits','reset','','',17)}`
   setupInspector(ctx)
   if(done) $('done').onclick=()=>ctx.switchMode('edit')

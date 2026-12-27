@@ -70,7 +70,7 @@ export function encodeCube(table) {
   if (!(table instanceof Float32Array) || table.length !== 33 ** 3 * 3 || !table.every(Number.isFinite)) {
     throw Error('Export requires a valid 33-point RGB LUT.')
   }
-  const lines = ['TITLE "Luma"', 'LUT_3D_SIZE 33', 'DOMAIN_MIN 0 0 0', 'DOMAIN_MAX 1 1 1']
+  const lines = ['TITLE "Svelo"', 'LUT_3D_SIZE 33', 'DOMAIN_MIN 0 0 0', 'DOMAIN_MAX 1 1 1']
   // Nine significant digits preserve all float32 values through text round trips.
   for (let i = 0; i < table.length; i += 3) {
     lines.push(`${table[i].toPrecision(9)} ${table[i+1].toPrecision(9)} ${table[i+2].toPrecision(9)}`)

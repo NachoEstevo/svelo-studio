@@ -57,8 +57,8 @@ export function openProject(ctx, file) {
     <p class="hint">A project includes the original with its metadata, rating, history and LUTs. A sidecar keeps the edits and LUTs and needs the exact original file.</p>
     ${profileIds(photo.data).size ? '<p class="hint">Keep the original DCP files with this project. Camera profiles are linked by file hash.</p>' : ''}
     <div class="project-actions">
-      ${button('project-open','Choose a Luma file','folder','Open project or sidecar','outline')}
-      <input id="project-input" type="file" hidden accept=".luma,.luma-sidecar">
+      ${button('project-open','Choose a Svelo file','folder','Open project or sidecar','outline')}
+      <input id="project-input" type="file" hidden accept=".svelo,.svelo-sidecar,.luma,.luma-sidecar">
     </div>
     <details id="recovery-point">
       <summary>Local recovery point</summary>
@@ -91,7 +91,7 @@ export function openProject(ctx, file) {
       const original=await library.original(photo.id)
       const blob=await packProject(photo,original,sidecar)
       if (!control.isConnected || !$('dialog').open) return
-      download(blob,photo.name.replace(/\.[^.]+$/,'')+(sidecar?'.luma-sidecar':'.luma'))
+      download(blob,photo.name.replace(/\.[^.]+$/,'')+(sidecar?'.svelo-sidecar':'.svelo'))
       $('dialog').close()
     },control,'Preparing…')
   }

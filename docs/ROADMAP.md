@@ -1,4 +1,4 @@
-# Luma roadmap
+# Svelo roadmap
 
 Keep first edits simple. A photographer should be able to sample a cheek, see which pixels will change and limit the adjustment to one person without leaving the image. Detailed range controls and mask refinement stay available for harder photographs.
 

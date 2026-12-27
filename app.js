@@ -148,7 +148,7 @@ function wire() {
   dialogs(ctx,library,select)
   setupDisplay(ctx)
   setupProof(ctx)
-  $('files').accept+=','+rawAccept+',.luma,.luma-sidecar'
+  $('files').accept+=','+rawAccept+',.svelo,.svelo-sidecar,.luma,.luma-sidecar'
   $('project').onclick=async()=> (await import('./ui/project.js')).openProject(ctx)
   $('library').onclick=async()=>{
     const {openLibraryGrid}=await import('./ui/library.js')

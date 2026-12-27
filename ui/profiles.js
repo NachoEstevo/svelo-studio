@@ -113,7 +113,7 @@ export function profiles(parent,ctx) {
   }
   $('save-cube').onclick=()=>{
     const text=encodeCube(bake(ctx))
-    download(new Blob([text],{type:'application/octet-stream'}),base+'-Luma.cube')
+    download(new Blob([text],{type:'application/octet-stream'}),base+'-Svelo.cube')
   }
   const list=$('lut-list')
   if(!tables.some(c=>!c.archived)) {

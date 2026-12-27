@@ -1,18 +1,18 @@
 <div align="center">
-  <img src="assets/luma.svg" width="56" alt="">
-  <h1>Luma</h1>
+  <img src="assets/svelo.svg" width="56" alt="">
+  <h1>Svelo</h1>
   <p><strong>A local photo studio for the browser.</strong><br>
   Shape light, measure color and carry a look across a shoot.</p>
   <p><a href="#start-editing">Get started</a> · <a href="#develop-a-raw">RAW</a> · <a href="#point-color-and-skin">Point Color</a> · <a href="#looks-and-luts">LUTs</a> · <a href="docs/color-science.md">Color science</a> · <a href="docs/ROADMAP.md">Roadmap</a></p>
 </div>
 
-![Luma editing the sunrise on Mount Fitz Roy, with the RGB histogram, light adjustments and filmstrip visible](docs/images/studio.jpg)
+![Svelo editing the sunrise on Mount Fitz Roy, with the RGB histogram, light adjustments and filmstrip visible](docs/images/studio.jpg)
 
-Luma uses **Blood compiled to WebAssembly** for color calculations and **WebGL 2** for preview and tiled export. Photos, adjustments, presets and LUTs stay in your browser. The engine, fonts, eight sample scenes and an optional portrait ship with the studio. Camera decoding, subject selection and printer proofing run on demand in local workers.
+Svelo uses **Blood compiled to WebAssembly** for color calculations and **WebGL 2** for preview and tiled export. Photos, adjustments, presets and LUTs stay in your browser. The engine, fonts, eight sample scenes and an optional portrait ship with the studio. Camera decoding, subject selection and printer proofing run on demand in local workers.
 
 ## Start editing
 
-On macOS, double-click **Open Luma.command**. On any platform with Node.js and npm, run the following from the project folder.
+On macOS, double-click **Open Svelo.command**. On any platform with Node.js and npm, run the following from the project folder.
 
 ```sh
 npm start
@@ -29,7 +29,7 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173/). No package installation or Blood 
 
 ## Develop a RAW
 
-![Luma with dual-illuminant weights, HueSatMap, channel reconstruction and a 4900 K P3 edit from a Nikon D750](docs/images/scene-linear.jpg)
+![Svelo with dual-illuminant weights, HueSatMap, channel reconstruction and a 4900 K P3 edit from a Nikon D750](docs/images/scene-linear.jpg)
 
 1. Drop in a supported camera file. **Auto** meters the scene and sets exposure. On a Fujifilm X-Trans RAF you can start editing while **Refining…** is visible. On an M4 Pro in Chrome, a 26 MP X-T4 RAF was editable in 1.59 seconds and fully developed in 3.07 seconds. Direct full-quality development fell from 13.35 to 2.30 seconds. Export waits for the full-quality result.
 2. Expand **RAW**. Choose **Camera default**, a compatible profile embedded in a DNG or **DCP** to load a dual-illuminant profile for this camera model. The scale shows the contribution from each light. If the profile contains a supported [HueSatMap](docs/huesat.md), toggle it to compare its color correction with the matrices alone. Reimport older DCPs once to load their tables.
@@ -46,7 +46,7 @@ Earlier RAW edits retain their original rendering. Choose **Make linear copy** o
 
 ![Point Color in Skin mode with a sampled cheek, three uniformity controls and a subject selection button](docs/images/skin.jpg)
 
-1. Press **D**, choose **Skin** and click **Try a sample portrait** or use your own photo. Sample a cheek in even light. Luma uses the person's own color as the reference. It starts at 45% hue uniformity, 24% chroma uniformity and zero lightness uniformity to keep natural shading. No blur is applied.
+1. Press **D**, choose **Skin** and click **Try a sample portrait** or use your own photo. Sample a cheek in even light. Svelo uses the person's own color as the reference. It starts at 45% hue uniformity, 24% chroma uniformity and zero lightness uniformity to keep natural shading. No blur is applied.
 2. Click **Limit to subject**. Press **O** to switch between the selected range and the result. For spill onto hair or clothing, open **Refine range** or edit the generated mask with **M**. Try **Amount** to blend the whole adjustment.
 3. For arbitrary colors, choose **Color** and adjust hue, chroma and lightness independently. Add up to six samples. The eyedropper next to a hex value replaces a reference. You can also pin a patch with **I** and choose **Edit this color**.
 
@@ -71,7 +71,7 @@ Earlier RAW edits retain their original rendering. Choose **Make linear copy** o
 | Goal | Use | What travels |
 | --- | --- | --- |
 | Keep an editable grade | **Presets → Save preset** | Global light, color, curves, calibration, LUT reference, detail and effects. Crops and masks stay with each photo. |
-| Bring a look from another app | **LUTs → Import** | A text-based 3D `.cube` from 2³ to 65³, up to 32 MB. Luma applies it after global color with 0–100% intensity. Use a table intended for sRGB input. |
+| Bring a look from another app | **LUTs → Import** | A text-based 3D `.cube` from 2³ to 65³, up to 32 MB. Svelo applies it after global color with 0–100% intensity. Use a table intended for sRGB input. |
 | Keep a reusable color transform | **LUTs → Save LUT** | A named 33³ table in this browser. Applying one replaces global color so the grade is applied once. Geometry, masks, detail and effects remain. |
 | Share a look | **LUTs → Export .cube** | The current global color, including the selected LUT at its current strength. Spatial effects and local adjustments require an image export. |
 
@@ -137,7 +137,7 @@ node tests/color-accuracy.mjs
 
 The [Blood engine](engine/src/) meters RAW previews, estimates noise from native camera samples, computes camera and white-balance transforms, blends HueSatMaps, builds a 4,096-sample tone response and a separate creative LUT, and computes the RGB histogram. The [GPU renderer](render/) applies spatial filtering, color, masks and effects. A bounded window draws high-resolution zooms. The [test report](docs/validation.md) includes browser checks, measurements and reproduction steps.
 
-The bundled [LibRaw decoder](assets/raw/README.md) with [parallel X-Trans support](assets/raw/xtrans/README.md), [Little CMS proof engine](assets/proof/LICENSE) and [MagicTouch model and runtime](assets/subject/NOTICE) handle camera files, ICC conversions and interactive subject selection. They load from the local server. Luma requires no cloud inference, account or external CDN.
+The bundled [LibRaw decoder](assets/raw/README.md) with [parallel X-Trans support](assets/raw/xtrans/README.md), [Little CMS proof engine](assets/proof/LICENSE) and [MagicTouch model and runtime](assets/subject/NOTICE) handle camera files, ICC conversions and interactive subject selection. They load from the local server. Svelo requires no cloud inference, account or external CDN.
 
 ### Research notebook
 
