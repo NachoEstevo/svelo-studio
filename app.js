@@ -210,12 +210,14 @@ function wire() {
   $('undo').onclick=()=>jump(ctx.photo.data.cursor-1)
   $('redo').onclick=()=>jump(ctx.photo.data.cursor+1)
   $('copy').onclick=()=>{
+    cancelDrag()
     clipboard=styleFrom(ctx.s)
     $('paste').disabled=false
     notify('Settings copied. Crops and masks stay with each photo.')
   }
   $('paste').disabled=true
   $('paste').onclick=()=>{
+    cancelDrag()
     try {applyStyle(ctx.s,clipboard)}
     catch(error){return notify(error.message,5500)}
     commit('Paste settings');refresh()
@@ -240,6 +242,7 @@ function keyDown(e) {
   }
   const shortcuts=mod?{z:e.shiftKey?'redo':'undo',y:'redo',e:'export',o:'import',c:'copy',v:'paste'}:
     {...tools,b:'library',f:'full',c:'compare',g:'film','+':'plus','=':'plus','-':'minus','?':'keys'}
+  if(mod&&(key==='s'||Object.hasOwn(shortcuts,key)))cancelDrag()
   if(Object.hasOwn(shortcuts,key)){
     e.preventDefault()
     if(key==='?') showShortcuts()

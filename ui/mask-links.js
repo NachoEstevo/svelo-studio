@@ -72,9 +72,19 @@ export function localControls(parent,ctx,mask,overlay){
   const values={density:100,highlights:0,tint:0,...mask}
   for(const key of ['density','exposure','contrast','highlights','shadows','temperature','tint','saturation']){
     const opts=key==='density'?{name:'Mask density',range:[0,100],reset:100}:{}
-    slider(parent,ctx,values,key,{...opts,onInput(value){
-      mask[key]=value
-      if(ctx.showMask&&key!=='density')ctx.showMask=overlay.checked=false
-    }})
+    slider(parent,ctx,values,key,{...opts,
+      rollback(){
+        const previous=mask[key],show=ctx.showMask
+        return ()=>{
+          if(previous===undefined)delete mask[key]
+          else mask[key]=previous
+          ctx.showMask=overlay.checked=show
+        }
+      },
+      onInput(value){
+        mask[key]=value
+        if(ctx.showMask&&key!=='density')ctx.showMask=overlay.checked=false
+      }
+    })
   }
 }

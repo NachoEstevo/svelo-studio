@@ -110,7 +110,13 @@ export function skyPanel(parent,ctx,mask){
   skyChoices(group,ctx,mask,sky)
   const controls=document.createElement('div')
   group.append(controls)
-  const adjust=(target,key,name,range,reset=0)=>slider(target,ctx,sky,key,{name,range,reset,label:'Sky · '+name,onInput:peek})
+  const adjust=(target,key,name,range,reset=0)=>slider(target,ctx,sky,key,{
+    name,range,reset,label:'Sky · '+name,onInput:peek,
+    rollback(){
+      const show=ctx.showMask
+      return ()=>{ctx.showMask=$('show-mask').checked=show}
+    },
+  })
   adjust(controls,'amount','Blend',[0,100],100)
   adjust(controls,'exposure','Sky exposure',[-3,3,.01])
   adjust(controls,'scale','Scale',[100,350],112)
