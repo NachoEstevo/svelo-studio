@@ -58,6 +58,14 @@ export function openProject(ctx, file) {
       ${button('project-open','Choose a Luma file','folder','Open project or sidecar','outline')}
       <input id="project-input" type="file" hidden accept=".luma,.luma-sidecar">
     </div>
+    <details id="recovery-point">
+      <summary>Local recovery point</summary>
+      <p class="hint" id="recovery-date"></p>
+      <div class="project-actions" id="recovery-actions" hidden>
+        <button id="recovery-save" class="outline">Create point</button>
+        <button id="recovery-open" class="outline" hidden>Recover copy</button>
+      </div>
+    </details>
     <p id="project-storage" class="hint">Library stored in this browser</p>
     <p class="error" id="project-error" role="alert"></p>`,'project-dialog')
   storage(library)
@@ -68,7 +76,7 @@ export function openProject(ctx, file) {
     control.textContent=message
     const controls=document.querySelectorAll('.project-dialog button:not(#close)')
     controls.forEach(b=>b.disabled=true)
-    try {await task()}
+    try {return await task()}
     catch (e) {error.textContent=e.message}
     finally {
       control.innerHTML=previous
@@ -95,7 +103,40 @@ export function openProject(ctx, file) {
   $('project-sidecar').onclick=()=>save(true)
   $('project-open').onclick=()=>input.click()
   input.onchange=()=>{if (input.files[0]) read(input.files[0]); input.value=''}
+  setupRecovery(ctx,lock)
   if (file) read(file)
+}
+
+function setupRecovery(ctx,lock) {
+  const {photo,library}=ctx
+  const details=$('recovery-point'),date=$('recovery-date'),actions=$('recovery-actions')
+  const save=$('recovery-save'),open=$('recovery-open')
+  let checkpoint
+  function display(value) {
+    checkpoint=value
+    date.textContent=(value?'Saved '+new Date(value.date).toLocaleString('en')+'. ':'')+
+      'This copy stays in this browser until you replace it or remove the photo.'
+    save.textContent=value?'Replace point':'Create point'
+    open.hidden=!value
+    actions.hidden=false
+  }
+  details.ontoggle=async()=>{
+    if (!details.open || !actions.hidden) return
+    try {display(await library.recovery(photo.id))}
+    catch (e) {date.textContent=e.message}
+  }
+  save.onclick=()=>lock(async()=>{
+    const sidecar=await packProject(photo,await library.original(photo.id),true)
+    if (!save.isConnected || !$('dialog').open) return
+    const saved=await library.recovery(photo.id,sidecar)
+    storage(library)
+    return saved
+  },save,'Saving…').then(saved=>{if (saved && save.isConnected) display(saved)})
+  open.onclick=()=>lock(async()=>{
+    const project=await readProject(checkpoint.blob)
+    project.original=await library.original(photo.id)
+    if (open.isConnected && $('dialog').open) reviewProject(ctx,project)
+  },open,'Checking…')
 }
 
 function reviewProject(ctx,project) {

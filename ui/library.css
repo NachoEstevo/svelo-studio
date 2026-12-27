@@ -180,3 +180,8 @@
 @media(max-width:760px), (max-height:540px){
   #menu{position:fixed;top:calc(var(--head) + 8px);bottom:auto;left:12px;max-height:calc(100dvh - var(--head) - 16px);overflow:auto;z-index:10}
 }
+
+#recovery-point{margin:14px 0;border-block:1px solid #393b40;padding:12px 0}
+#recovery-point summary{cursor:pointer;font-weight:600}
+#recovery-point p{margin-top:9px}
+#recovery-actions{margin-bottom:2px}
