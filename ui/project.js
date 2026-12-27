@@ -61,9 +61,10 @@ export function openProject(ctx, file) {
     <p class="hint">A project includes the original with its metadata, rating, history and LUTs. A sidecar keeps the edits and LUTs and needs the exact original file.</p>
     ${profileIds(photo.data).size ? '<p class="hint">Keep the original DCP files with this project. Camera profiles are linked by file hash.</p>' : ''}
     <div class="project-actions">
-      ${button('project-open','Choose a Svelo file','folder','Open project or sidecar','outline')}
-      <input id="project-input" type="file" hidden accept=".svelo,.svelo-sidecar,.luma,.luma-sidecar">
+      ${button('project-open','Choose a Svelo file','folder','Open project, sidecar or shoot','outline')}
+      <input id="project-input" type="file" hidden accept=".svelo,.svelo-sidecar,.svelo-shoot,.luma,.luma-sidecar">
     </div>
+    <p class="hint">Select two or more photos in the <button id="project-library">library</button> to save a shoot.</p>
     <details id="recovery-point">
       <summary>Local recovery point</summary>
       <p class="hint" id="recovery-date"></p>
@@ -103,6 +104,11 @@ export function openProject(ctx, file) {
   }
   function read(source) {
     return lock(async()=>{
+      if (/\.svelo-shoot$/i.test(source.name)) {
+        const {openShoot}=await import('./project-shoot.js')
+        if (input.isConnected&&$('dialog').open) openShoot(ctx,source,()=>openProject(ctx))
+        return
+      }
       const project=await readProject(source)
       if (input.isConnected && $('dialog').open) reviewProject(ctx,project)
     },$('project-open'),'Checking project…')
@@ -116,6 +122,7 @@ export function openProject(ctx, file) {
     notify('Photo and edits saved to the library.')
   },retry,'Saving…')
   $('project-open').onclick=()=>input.click()
+  $('project-library').onclick=()=>$('library').click()
   input.onchange=()=>{if (input.files[0]) read(input.files[0]); input.value=''}
   setupRecovery(ctx,lock)
   if (file) read(file)

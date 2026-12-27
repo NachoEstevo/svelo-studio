@@ -112,6 +112,7 @@ export function openLibraryGrid(ctx,unsaved=false) {
   let source = unsaved?'unsaved':'all', visible = []
   modal('Photo library', controls(), 'library-dialog')
   $('dialog-heading').insertAdjacentHTML('afterend', `<span id="library-count" aria-live="polite"></span>
+    ${button('library-shoot','Save a shoot with linked originals','save','Save shoot','outline',16)}
     ${button('library-import','Import photos','plus','Import','outline',16)}`)
   const grid = $('library-grid')
   const search = $('library-search')
@@ -121,10 +122,15 @@ export function openLibraryGrid(ctx,unsaved=false) {
   const apply = $('library-apply')
   const clear = $('library-clear')
   const batch = $('library-export')
-  batch.onclick = () => {
+  function targetsInOrder() {
     const targets = visible.filter(p=>selected.has(p))
     for (const p of selected) if (!visible.includes(p)) targets.push(p)
-    openBatch(ctx,targets)
+    return targets
+  }
+  batch.onclick=()=>openBatch(ctx,targetsInOrder())
+  $('library-shoot').onclick=async()=>{
+    const {saveShoot}=await import('./project-shoot.js')
+    if (grid.isConnected&&$('dialog').open) saveShoot(ctx,targetsInOrder())
   }
 
   function updateSelection(message) {
@@ -137,6 +143,8 @@ export function openLibraryGrid(ctx,unsaved=false) {
     selectAll.checked = total > 0 && total === shown
     selectAll.indeterminate = shown > 0 && shown < total
     const hidden = selected.size - shown
+    $('library-shoot').hidden=selected.size<2
+    $('library-import').hidden=selected.size>=2
     clear.hidden = batch.disabled = !selected.size
     apply.disabled = selected.size === Number(selected.has(ctx.photo))
     $('library-status').textContent = message || (selected.size

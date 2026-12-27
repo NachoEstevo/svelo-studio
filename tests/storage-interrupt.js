@@ -1,6 +1,8 @@
 import {openLibrary} from '../lib/library.js'
 import {newEdits,record} from '../lib/settings.js'
 import {packProject,readProject,restoreProject} from '../lib/project.js'
+import {packShoot,readShoot} from '../lib/shoot.js'
+import {matchLibrary,restoreShoot,shootLinks} from '../lib/shoot-links.js'
 import {cubes} from '../engine/cube.js'
 
 const log=message=>document.querySelector('pre').textContent+=message+'\n'
@@ -14,7 +16,7 @@ async function child(frame) {
   const library=await openLibrary(undefined,name)
   const photo=library.photos.at(-1)
   const end=frame.finish
-  if (when==='queued') {
+  if (when==='queued'&&operation!=='shoot') {
     const proto=IDBObjectStore.prototype
     const method={edit:'put',recovery:'put',remove:'delete',restore:'add'}[operation]
     const fn=proto[method]
@@ -28,7 +30,7 @@ async function child(frame) {
     const commit=proto.commit
     proto.commit=function() {
       commit?.call(this)
-      if (this.mode==='readwrite') end()
+      if (this.mode==='readwrite'&&(operation!=='shoot'||this.objectStoreNames.contains('cubes'))) end()
     }
   }
   if (operation==='edit') {
@@ -41,6 +43,11 @@ async function child(frame) {
     await library.recovery(photo.id,sidecar)
   } else if (operation==='remove') {
     check(await library.remove(photo.id),'Removal failed')
+  } else if (operation==='shoot') {
+    const shoot=await readShoot(frame.project)
+    const links=shootLinks()
+    await matchLibrary(shoot,links,library)
+    await restoreShoot(library,shoot,links,{onProgress:i=>{if (when==='queued'&&i===1) end()}})
   } else {
     await restoreProject(library,await readProject(frame.project))
   }
@@ -65,21 +72,26 @@ function interrupt(name,operation,when,project) {
   })
 }
 
-async function checkStores(name,expected) {
+async function checkStores(name,photos) {
+  const expected=new Set(photos.map(p=>p.id))
+  const originals=new Set(photos.map(p=>p.originalId??p.id))
   const db=await new Promise((resolve,reject)=>{
     const request=indexedDB.open(name)
     request.onsuccess=()=>resolve(request.result)
     request.onerror=()=>reject(request.error)
   })
   try {
-    const tx=db.transaction(['originals','thumbs','settings'])
-    const keys=await Promise.all(['originals','thumbs','settings'].map(store=>new Promise((resolve,reject)=>{
+    const tx=db.transaction(['originals','thumbs','settings','photos'])
+    const keys=await Promise.all(['originals','thumbs','settings','photos'].map(store=>new Promise((resolve,reject)=>{
       const request=tx.objectStore(store).getAllKeys()
       request.onsuccess=()=>resolve(request.result)
       request.onerror=()=>reject(request.error)
     })))
-    for (const ids of keys.slice(0,2)) check(ids.length===expected.size&&ids.every(id=>expected.has(id)),'Orphaned media')
+    check(keys[0].length===originals.size&&keys[0].every(id=>originals.has(id)),'Orphaned media')
+    check(keys[3].length===photos.length+8,'Unexpected photo count')
+    check(keys[1].length===expected.size&&keys[1].every(id=>expected.has(id)),'Orphaned thumbnail')
     for (const key of keys[2]) {
+      if (key.startsWith('shoot-source:')) check(originals.has(key.slice('shoot-source:'.length)),'Orphaned source link')
       const id=/^(?:photo-write:|recovery-)(.+)$/.exec(key)?.[1]
       if (id) check(expected.has(id),'Orphaned settings')
     }
@@ -100,12 +112,12 @@ async function trial(file,operation,when) {
     await library.recovery(first.id,await packProject(first,file,true))
     cubes.set('fixture',{id:'fixture',name:'Fixture',size:2,min:[0,0,0],max:[1,1,1],data:new Float32Array(24)})
     record(first.data,{...first.data.history[0].settings,lutId:'fixture'},'Apply LUT')
-    const packed=await packProject(first,file)
+    const packed=operation==='shoot'?await packShoot(library,[first,{...first,rating:4}]):await packProject(first,file)
     library.dispose()
     await interrupt(name,operation,when,packed)
     library=await openLibrary(undefined,name)
     const photos=library.photos.filter(p=>!p.demo)
-    await checkStores(name,new Set(photos.map(p=>p.id)))
+    await checkStores(name,photos)
     for (const photo of photos) check((await library.original(photo.id)).size===file.size,'Original lost')
     const photo=photos[0]
     const checkpoint=photo&&await library.recovery(photo.id)
@@ -122,7 +134,7 @@ async function trial(file,operation,when) {
       after=saved?.rating===5
       check((after||saved?.rating===2)&&photo.rating===2,'Damaged recovery')
     } else {
-      after=photos.length===2
+      after=photos.length===(operation==='shoot'?3:2)
       check(after?cubes.size===1&&cubes.has(photos[1].data.history[1].settings.lutId):
         photos.length===1&&!cubes.size,'Partial project restore')
     }
@@ -141,7 +153,7 @@ if (location.hash==='#frame'&&window.frameElement) {
   try {
     const source=await (await fetch('../assets/photos/1.jpg')).blob()
     const file=new File([source],'Close.jpg',{type:'image/jpeg'})
-    for (const operation of ['edit','recovery','restore','remove'])
+    for (const operation of ['edit','recovery','restore','remove','shoot'])
       for (const when of ['queued','submitted','complete']) await trial(file,operation,when)
     document.body.dataset.result='pass'
   } catch(error) {

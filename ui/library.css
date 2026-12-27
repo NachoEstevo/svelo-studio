@@ -196,3 +196,23 @@
 @media(max-width:500px){
   #library-source:has(#library-unsaved:not([hidden])) button{padding:0 8px;font-size:12px}
 }
+#library-shoot{padding:0 14px;border-radius:20px;min-height:34px;color:var(--accent)}
+#library-confirm #shoot-name{margin-bottom:10px}
+#library-confirm #shoot-error:not(:empty),#shoot-error:not(:empty){margin-top:12px}
+#project-library{display:inline;padding:0;min-height:0;color:var(--accent);font:inherit;text-decoration:underline;text-underline-offset:2px}
+#shoot-title{display:block;font-size:14px;overflow-wrap:anywhere;margin-bottom:4px}
+#shoot-list{display:grid;max-height:min(38dvh,340px);list-style:none;padding:0;overflow:auto;scrollbar-width:thin;margin:16px 0;border-block:1px solid var(--edge)}
+#shoot-list li{display:flex;align-items:center;gap:12px;padding:10px 0}
+#shoot-list li+li{border-top:1px solid var(--edge)}
+#shoot-list li div{min-width:0;flex:1}
+#shoot-list li :is(strong,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#shoot-list li strong{font-size:13px;font-weight:550}
+#shoot-list li small{font-size:11.5px;color:var(--muted);margin-top:3px}
+#shoot-list li span{font-size:12px;color:var(--accent)}
+#shoot-state{font-size:13px;margin:12px 0 0}
+#shoot-progress{width:100%;height:7px;display:block;margin:12px 0}
+#shoot-panel .project-actions:last-child{margin-bottom:0}
+@media(max-width:375px){
+  #library-shoot .i,#shoot-choose .i{display:none}
+  #library-shoot{padding-inline:10px;font-size:12px}
+}

@@ -1,0 +1,74 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Svelo · Shoot scale</title>
+<link rel="icon" href="../assets/svelo.svg">
+<style>body{font:14px/1.6 system-ui;max-width:850px;margin:32px auto;background:#17181b;color:#eee}pre{white-space:pre-wrap}</style>
+<h1>Shoot scale</h1>
+<p>The default run uses eight full-size JPEGs. <a href="?stress">Run 128 photos</a> with about 98 MiB of originals or <a href="?stress&amp;table=65">benchmark a shared 65³ LUT</a>.</p>
+<pre></pre>
+<script type="module">
+import {openLibrary} from '../lib/library.js'
+import {cubes} from '../engine/cube.js'
+import {packShoot,readShoot} from '../lib/shoot.js'
+import {matchFiles,restoreShoot,shootLinks} from '../lib/shoot-links.js'
+import {newEdits,record} from '../lib/settings.js'
+const log=message=>document.querySelector('pre').textContent+=message+'\n'
+const check=(value,label)=>{ if (!value) throw Error(label) }
+const name='svelo-shoot-scale-'+crypto.randomUUID()
+const count=location.search.includes('stress')?128:8
+const edge=new URLSearchParams(location.search).get('table')==='65'?65:33
+let library
+try {
+  library=await openLibrary(log,name)
+  const catalog=library.photos.slice()
+  const inputs=await Promise.all(catalog.map(p=>library.original(p.id)))
+  // A unique suffix prevents repeated fixtures sharing an original record.
+  const files=Array.from({length:count},(_,i)=>new File([inputs[i%8],Uint8Array.of(i)],i+'.jpg',{type:'image/jpeg'}))
+  const photos=files.map((file,i)=>{
+    const data=newEdits(file.name)
+    record(data,{...data.history[0].settings,lutId:'wide',exposure:i/count},'Print')
+    return {...catalog[i%8],id:i,name:file.name,rating:i%6,data}
+  })
+  cubes.set('wide',{id:'wide',name:'Wide',space:'display-p3',min:[0,0,0],max:[1,1,1],size:edge,data:new Float32Array(edge**3*3).fill(.25)})
+  const size=files.reduce((s,f)=>s+f.size,0)
+  const start=performance.now()
+  const shoot=await packShoot({original:async i=>files[i]},photos)
+  cubes.clear()
+  const packed=performance.now()
+  log(`✓ ${count} photos · ${(size/2**20).toFixed(1)} MiB originals · ${shoot.size} bytes for shoot · ${Math.round(packed-start)} ms`)
+  const project=await readShoot(shoot)
+  const links=shootLinks()
+  await matchFiles(project,links,files)
+  check(links.originals.size===count,'Incorrect match count')
+  const linked=performance.now()
+  log('✓ Matched all originals in '+Math.round(linked-packed)+' ms')
+  await restoreShoot(library,project,links)
+  log('✓ Restored in '+Math.round(performance.now()-linked)+' ms')
+  library.dispose()
+  library=await openLibrary(log,name)
+  check(library.photos.length===8+count&&cubes.size===1,'Photo or LUT count')
+  for (const [i,p] of library.photos.slice(8).entries()) {
+    check(p.name===files[i].name&&p.rating===i%6,'Order or rating')
+    const edit=p.data.history[p.data.cursor].settings
+    check(edit.exposure===i/count&&cubes.get(edit.lutId)?.space==='display-p3','History or LUT')
+    const original=await library.original(p.id)
+    check(original.size===files[i].size&&new Uint8Array(await original.slice(-1).arrayBuffer())[0]===i,'Original')
+  }
+  log('✓ All originals, ratings, histories and shared P3 LUT reopened')
+  if (edge===65) {
+    const times=[]
+    for (let i=0;i<3;i++) {
+      const start=performance.now(),copy=await readShoot(shoot)
+      times.push(Math.round(performance.now()-start))
+      check(copy.projects[0].tables[0].data===copy.projects.at(-1).tables[0].data,'Shared table bytes')
+    }
+    log('✓ Median 65³ shoot read over three more runs · '+times.sort((a,b)=>a-b)[1]+' ms')
+  }
+  document.body.dataset.result='pass'
+} catch(error) {
+  log('ERROR '+error.message+'\n'+error.stack)
+  document.body.dataset.result='fail'
+} finally {
+  library?.dispose()
+  indexedDB.deleteDatabase(name)
+}
+</script></html>

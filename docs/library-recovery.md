@@ -14,15 +14,17 @@ Each edit checks the photo’s existence and a separate per-photo revision token
 
 The editor changes the visible library after a removal commits. An aborted removal retains the thumbnail, original, selection and recovery point. Restoring a single project adds the photo, original, thumbnail, profiles, LUTs and revision token together. A failed recovery replacement keeps the previous point. A change interrupted before acknowledgement can leave the prior revision instead of the new one. These checks do not guarantee recovery from hardware damage or site-data eviction.
 
+A [referenced shoot](shoot.md) publishes all copies in one transaction. On browsers with Web Locks, it stages original files individually. Reopening checks the stored original keys and skips active writers in other tabs. Svelo removes abandoned copies only after checking that no photo or shared reference still owns them.
+
 ## Reproduce
 
 The following browser checks use randomly named test databases and request deletion on completion. Run them from the local Svelo server in a disposable browser context.
 
 - [Storage and multi-tab tests](../tests/storage.html) inject an original read failure, an IndexedDB quota error and explicit transaction aborts. They check separate connections, rapid edits, retry, active-photo rescue, DCP and LUT restoration, deletion and recovery rollback.
-- [Interrupted writers](../tests/storage-interrupt.html) destroy a same-origin frame during an edit, recovery write, project restore or deletion. Each operation is interrupted at the first write, after submitting the transaction and after acknowledgement. A new connection checks the complete old or new state, media keys and dependencies. This exercises abrupt document teardown. It does not simulate a power failure.
+- [Interrupted writers](../tests/storage-interrupt.html) destroy a same-origin frame during an edit, recovery write, project restore, deletion or shoot import. Each operation is interrupted during preparation, after submitting the transaction and after acknowledgement. A new connection checks the complete old or new state, media keys and dependencies. This exercises abrupt document teardown. It does not simulate a power failure.
 - [Scale test](../tests/storage-scale.html?stress) imports the eight bundled full-size JPEGs 16 times, applies separate edits and ratings, saves 16 recovery points and reopens every record. The [long mask test](../tests/mask-history.html) covers 80 brush edits on a single photo.
 
-In isolated Chrome 159 and WebKit 26 contexts, all 28 storage checks and all 12 interrupted writes per browser passed. Every acknowledged operation was present after reopening. Some unacknowledged writes rolled back, including one WebKit project restore interrupted just after submission.
+In isolated Chrome 159 and WebKit 26 contexts, all 28 storage checks and all 15 interrupted writes per browser passed. Every acknowledged operation was present after reopening. Some unacknowledged writes rolled back, including one WebKit project restore interrupted just after submission.
 
 | Browser | 128 imports plus edits and checkpoints | Library reopen |
 | --- | ---: | ---: |

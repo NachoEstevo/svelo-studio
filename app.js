@@ -162,7 +162,7 @@ function wire() {
   setupDisplay(ctx)
   setupProof(ctx)
   setupStorage(ctx)
-  $('files').accept+=','+rawAccept+',.svelo,.svelo-sidecar,.luma,.luma-sidecar'
+  $('files').accept+=','+rawAccept+',.svelo,.svelo-sidecar,.svelo-shoot,.luma,.luma-sidecar'
   $('project').onclick=async()=> (await import('./ui/project.js')).openProject(ctx)
   $('library').onclick=async()=>{
     const {openLibraryGrid}=await import('./ui/library.js')

@@ -4,7 +4,7 @@ import {$,notify} from './shell.js'
 let importing=false
 export async function addPhotos(files,ctx) {
   if(!files.length||importing) return
-  if(files.length===1&&/\.(?:svelo|luma)(?:-sidecar)?$/i.test(files[0].name)) {
+  if(files.length===1&&/\.(?:(?:svelo|luma)(?:-sidecar)?|svelo-shoot)$/i.test(files[0].name)) {
     return (await import('./project.js')).openProject(ctx,files[0])
   }
   const status=$('import-status'),stop=$('stop-import')
