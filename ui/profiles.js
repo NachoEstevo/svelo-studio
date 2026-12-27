@@ -7,19 +7,57 @@ import {download} from './dialogs.js'
 import {presetUsesCube} from './styles.js'
 
 // Scene exposure, WB, camera calibration and tone shaping belong to the
-// photograph. A bounded sRGB table can only share the display-referred grade.
+// photograph. A bounded table can only share the display-referred grade.
 const sceneLook=['curves','grading','hsl','balance']
-function bake(ctx) {
-  if(!ctx.scene)return ctx.bakeColor(ctx.s)
+function bake(ctx,space) {
+  if(!ctx.scene)return ctx.bakeColor(ctx.s,space)
   const s={...ctx.s}
   for(const k of [...light,...color,'calibration'])delete s[k]
-  return ctx.bakeColor(s)
+  return ctx.bakeColor(s,space)
+}
+
+const spaceName=space=>space==='display-p3'?'Display P3':space==='srgb'?'sRGB':'Legacy'
+function spacePicker(p3) {
+  return `<label>LUT color space<select id="cube-space">
+    <option value="srgb">sRGB</option>
+    <option value="display-p3" ${p3?'selected':''}>Display P3</option>
+  </select></label>`
+}
+
+function fileDialog(ctx,name,table,apply) {
+  const hint=table
+    ?table.space?'Svelo found a '+spaceName(table.space)+' tag. Change it only if the creator specifies another space.'
+      :'This file has no Svelo color tag. Choose the space it was made for. Use sRGB for most photo LUTs.'
+    :'The file includes a color space comment. Choose the same space when opening it in another editor.'
+  modal(table?'Import LUT':'Export .cube',`<form id="cube-form">
+    <p>${escape(name)} · ${table?.size??33}³</p>
+    ${spacePicker(table?table.space==='display-p3':ctx.workingP3)}
+    <p class="hint">${hint}</p>
+    <p class="error" role="alert"></p>
+    <button class="primary">${table?'Import and apply':'Export .cube'}</button></form>`)
+  const form=$('cube-form')
+  form.onsubmit=async e=>{
+    e.preventDefault()
+    const submit=form.querySelector('button')
+    submit.disabled=true
+    try{
+      const space=$('cube-space').value
+      if(table){
+        const id=await ctx.library.storeCube(name,{...table,space})
+        apply(cubes.get(id))
+      }else{
+        const text=encodeCube(bake(ctx,space),space)
+        download(new Blob([text],{type:'application/octet-stream'}),name+'-Svelo-'+spaceName(space).replace(' ','-')+'.cube')
+      }
+      if(form.isConnected)$('dialog').close()
+    }catch(err){form.querySelector('.error').textContent=err.message;submit.disabled=false}
+  }
 }
 
 function nameDialog(ctx,cube) {
   modal(cube?'Rename LUT':'Save color as LUT',`<form id="cube-form">
     <label>Name<input required id="cube-name" maxlength="90" value="${escape(cube?.name||'')}" placeholder="My color grade" autofocus></label>
-    ${cube?'':'<p class="hint">Saves your current global color as a 33³ LUT in this browser. This does not change your photo.</p>'}
+    ${cube?'':spacePicker(ctx.workingP3)+'<p class="hint">Saves your current global color as a 33³ LUT in this browser. This does not change your photo.</p>'}
     <p class="error"></p><button class="primary">${cube?'Rename':'Save LUT'}</button></form>`)
   const form=$('cube-form')
   form.onsubmit=async e=>{
@@ -30,7 +68,8 @@ function nameDialog(ctx,cube) {
     try{
       if(cube) await ctx.library.renameCube(cube.id,name)
       else {
-        const lut={size:33,data:bake(ctx),min:[0,0,0],max:[1,1,1],custom:true}
+        const space=$('cube-space').value
+        const lut={size:33,data:bake(ctx,space),space,min:[0,0,0],max:[1,1,1],custom:true}
         await ctx.library.storeCube(name,lut)
       }
       if(form.isConnected) $('dialog').close()
@@ -75,7 +114,7 @@ export function profiles(parent,ctx) {
     ${tables.some(c=>c.archived)?'<details><summary>Archived LUTs</summary><div id="archived"></div></details>':''}
     <div class="lut-export">
       ${button('save-cube','Export current color as .cube','export','Export .cube','outline',16)}
-      <p class="hint">${ctx.scene?'Saves the creative sRGB look after RAW development. Use a preset to include linear light, white balance, calibration and saturation.':'Includes global color, unmasked Point Color and monochrome. Local edits, detail and effects stay with the photo.'}</p>
+      <p class="hint">${ctx.scene?'Saves the creative look after RAW development. Use a preset to include linear light, white balance, calibration and saturation.':'Includes global color, unmasked Point Color and monochrome. Local edits, detail and effects stay with the photo.'}</p>
       ${!ctx.scene&&ctx.s.exposure>1?'<p class="hint">Strong exposure boosts can shift dark tones in a 33³ LUT. Save a preset to keep the exact adjustments.</p>':''}
     </div>`
   const apply=cube=>{
@@ -100,9 +139,10 @@ export function profiles(parent,ctx) {
       load.disabled=true
       if(file.size>MAX_CUBE_BYTES) throw Error('Choose a .cube file up to 32 MB.')
       const table=parseCube(await file.text())
-      const id=await ctx.library.storeCube(file.name,table)
-      if(area.isConnected) apply(cubes.get(id))
-      else notify('LUT imported.')
+      if(area.isConnected)fileDialog(ctx,file.name,table,cube=>{
+        if(area.isConnected)apply(cube)
+        else notify('LUT imported.')
+      })
     }catch(e){notify(e.message)}
     finally{load.disabled=false;input.value=''}
   }
@@ -111,10 +151,7 @@ export function profiles(parent,ctx) {
     $('off-cube').onclick=()=>apply(null)
     slider(area.querySelector('.strength'),ctx,ctx.s,'lutAmount',{name:'LUT intensity',range:[0,100],reset:100})
   }
-  $('save-cube').onclick=()=>{
-    const text=encodeCube(bake(ctx))
-    download(new Blob([text],{type:'application/octet-stream'}),base+'-Svelo.cube')
-  }
+  $('save-cube').onclick=()=>fileDialog(ctx,base)
   const list=$('lut-list')
   if(!tables.some(c=>!c.archived)) {
     list.innerHTML=`<div class="lut-empty">${icon('cube',30)}<strong>Build a color library</strong>
@@ -125,7 +162,7 @@ export function profiles(parent,ctx) {
     row.className='lut-item row'
     row.innerHTML=`<button class="apply-lut" aria-pressed="${cube===active}" title="${escape(cube.name)}">
       ${icon(cube===active?'check':'cube',17)}
-      <span>${escape(cube.name)}<small>${cube.size}³ · ${cube.custom?'Saved':'Imported'}</small></span></button>
+      <span>${escape(cube.name)}<small>${cube.size}³ · ${spaceName(cube.space)} · ${cube.custom?'Saved':'Imported'}</small></span></button>
       <button title="Rename LUT">${icon('rename',15)}</button><button title="Remove LUT">${icon('trash',15)}</button>`
     const [use,rename,remove]=row.children
     if(cube.archived){

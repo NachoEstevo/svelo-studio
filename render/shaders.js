@@ -1,4 +1,5 @@
 import {skyShader} from './sky.js'
+import {cubeShader} from './cube.js'
 import {rawDetailShader} from './raw-detail.js'
 import {sceneUniforms,sceneShader} from './scene.js'
 import {opticsShader} from './optics.js'
@@ -55,16 +56,20 @@ vec3 gridIndex(vec3 c) {
 
 // Hardware LUT interpolation can quantize the fractional coordinates. Keep
 // all eight weights in highp for high-bit-depth edited output.
+vec3 trilinear(highp sampler3D grid,vec3 idx,float last) {
+    ivec3 lo=ivec3(min(idx,vec3(last-1.)));
+    vec3 w=idx-vec3(lo);
+    vec3 c00=mix(texelFetch(grid,lo,0).rgb,texelFetch(grid,lo+ivec3(1,0,0),0).rgb,w.x);
+    vec3 c10=mix(texelFetch(grid,lo+ivec3(0,1,0),0).rgb,texelFetch(grid,lo+ivec3(1,1,0),0).rgb,w.x);
+    vec3 c01=mix(texelFetch(grid,lo+ivec3(0,0,1),0).rgb,texelFetch(grid,lo+ivec3(1,0,1),0).rgb,w.x);
+    vec3 c11=mix(texelFetch(grid,lo+ivec3(0,1,1),0).rgb,texelFetch(grid,lo+ivec3(1,1,1),0).rgb,w.x);
+    return mix(mix(c00,c10,w.y),mix(c01,c11,w.y),w.z);
+}
+
 vec3 graded(vec3 c) {
     vec3 idx=clamp(gridIndex(c),0.,32.);
     if(!preciseGrade)return texture(colors,(idx+.5)/33.).rgb;
-    ivec3 lo=ivec3(min(idx,vec3(31.)));
-    vec3 w=idx-vec3(lo);
-    vec3 c00=mix(texelFetch(colors,lo,0).rgb,texelFetch(colors,lo+ivec3(1,0,0),0).rgb,w.x);
-    vec3 c10=mix(texelFetch(colors,lo+ivec3(0,1,0),0).rgb,texelFetch(colors,lo+ivec3(1,1,0),0).rgb,w.x);
-    vec3 c01=mix(texelFetch(colors,lo+ivec3(0,0,1),0).rgb,texelFetch(colors,lo+ivec3(1,0,1),0).rgb,w.x);
-    vec3 c11=mix(texelFetch(colors,lo+ivec3(0,1,1),0).rgb,texelFetch(colors,lo+ivec3(1,1,1),0).rgb,w.x);
-    return mix(mix(c00,c10,w.y),mix(c01,c11,w.y),w.z);
+    return trilinear(colors,idx,32.);
 }
 
 ${rawDetailShader}
@@ -151,6 +156,7 @@ float opacity(int i, vec2 coord, vec3 source) {
 
 ${pointShader}
 ${sceneShader}
+${cubeShader}
 ${skyShader}
 
 vec3 outputColor(vec3 c) {
@@ -192,8 +198,8 @@ void main() {
     if(sceneLinear&&(frame.x<split||maskCount>0))
         reference=encodeRGB(renderTone(blendHighlights(originalCamera(raw.rgb),raw.rgb,rawAdjust.w),defaultTone));
     if (frame.x < split || raw.a == 0.0) {
-        if(wide&&!toP3)reference=srgbOutput(reference);
-        if(!wide&&toP3)reference=p3Output(reference);
+        if(sourceP3&&!toP3)reference=srgbOutput(reference);
+        if(!sourceP3&&toP3)reference=p3Output(reference);
         pixel = deliver(reference,raw.a);
         return;
     }
@@ -203,7 +209,8 @@ void main() {
     vec3 color = opticalColor(uv,raw.rgb,original,recovered);
     if(showDetailMask){ pixel=deliver(color,raw.a); return; }
     if(sceneLinear)color=sceneColor(color,raw.rgb,coord,reference,maskAlpha);
-    else color=graded(color);
+    else color=rasterGrade(color);
+    color=applyCube(color);
     if(skyMask>=0)color=replaceSky(color,coord,reference);
     if (baseOnly) { pixel=deliver(outputColor(color),raw.a); return; }
     if (pointCount>0) {
@@ -214,7 +221,7 @@ void main() {
             return;
         }
     }
-    if (mono.r+mono.g+mono.b>0.) color=vec3(dot(color,mono));
+    if (mono.r+mono.g+mono.b>0.) color=vec3(dot(monoAsSRGB?srgbOutput(color):color,mono));
     if (effects.x != 0.0) {
         float density = 0.28 * effects.x;
         float darkness = 1.0 - min(color.r, min(color.g, color.b));

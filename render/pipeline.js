@@ -1,4 +1,5 @@
 import {createSky} from './sky.js'
+import {createCube} from './cube.js'
 import {bindRawDetail} from './raw-detail.js'
 import {uploadP3} from './p3.js'
 import {createScene,creativeGrade} from './scene.js'
@@ -128,10 +129,12 @@ export function createPipeline(gl, engine) {
   const optics=createOptics(gl,u)
   const proof=createProof(gl,u)
   const scene=createScene(gl,u,engine)
+  const cube=createCube(gl,u)
   let lastColors, lastPrecision, preciseLattice
 
   function draw(texture, settings, view, input, tile, options = {}) {
-    const grade=input.scene?creativeGrade(settings):settings
+    const base=cube.bind(settings,input,options)
+    const grade=input.scene?creativeGrade(base.grade):base.grade
     scene.bind(input.scene,settings,options,!!grade)
     bindRawDetail(gl,u,engine,input,settings,options)
     const key = grade&&JSON.stringify(colorKeys.map(name => grade[name]))
@@ -178,7 +181,7 @@ export function createPipeline(gl, engine) {
     masks(gl, u, settings.masks)
     brushes.bind(settings.masks||[],ratio)
     sky.bind(settings,ratio)
-    bindPoints(gl,u,settings,input.scene||input.p3?{...options,wide:true}:options)
+    bindPoints(gl,u,settings,{...options,wide:base.wide})
     proof.bind(options.proof)
     gl.uniform2f(u.grainShape,settings.grainSize??1,(settings.roughness??50)/100)
     gl.viewport(0, 0, tile.w, tile.h)
@@ -192,6 +195,7 @@ export function createPipeline(gl, engine) {
     optics.dispose()
     proof.dispose()
     scene.dispose()
+    cube.dispose()
     gl.deleteTexture(lattice)
     if(preciseLattice)gl.deleteTexture(preciseLattice)
     gl.deleteProgram(program)

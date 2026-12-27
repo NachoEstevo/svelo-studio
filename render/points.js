@@ -26,7 +26,7 @@ export function bindPoints(gl,u,settings,options) {
 
 export const pointShader=`
 uniform int pointCount, rangeView;
-uniform bool baseOnly,wide;
+uniform bool baseOnly,wide,sourceP3;
 uniform vec3 mono;
 uniform vec4 pointRef[6], pointRange[6], pointShift[6];
 uniform vec4 pointMatch[6];
@@ -37,11 +37,11 @@ vec3 linearize(vec3 c) {
 vec3 encodeRGB(vec3 c) {
     return mix(1.055*pow(max(c,0.0),vec3(1./2.4))-.055,c*12.92,lessThanEqual(c,vec3(.0031308)));
 }
-vec3 polarLab(vec3 c) {
+vec3 polarLab(vec3 c,bool p3) {
     vec3 rgb=linearize(c);
     // P3 and sRGB share D65 and the transfer curve. Transform the linear
     // primaries for OKLab only. Keep negative coordinates until gamut fitting.
-    if(wide) rgb=rgb*mat3(
+    if(p3) rgb=rgb*mat3(
         1.22494018,-.22494018,0.,
         -.04205695,1.04205695,0.,
         -.01963755,-.07863605,1.09827360);
@@ -56,6 +56,9 @@ vec3 polarLab(vec3 c) {
     float cStar=length(lab.yz);
     return vec3(lab.x,cStar,cStar<1e-6?0.:atan(lab.z,lab.y));
 }
+// Range masks always sample the original. Point Color samples the
+// post-LUT image, whose primaries can be wider than the original.
+vec3 polarLab(vec3 c) {return polarLab(c,sourceP3);}
 vec3 linearLab(float l,vec2 ab) {
     vec3 c=vec3(l,ab)*mat3(
         1.,.3963377774,.2158037573,
@@ -102,7 +105,7 @@ float rangeWeight(vec3 c,vec3 ref,vec4 spread) {
     return hue*chroma*light*smoothstep(.001,.012,c.y);
 }
 vec3 pointColor(vec3 src,vec2 coord,vec3 source,float recovered,out float matte) {
-    vec3 c=polarLab(src),delta=vec3(0.);
+    vec3 c=polarLab(src,wide),delta=vec3(0.);
     float coverage=0.;
     matte=0.;
     for(int i=0;i<6;i++){

@@ -125,7 +125,7 @@ async function rewriteManifest(blob,edit) {
   const view = new DataView(bytes.buffer)
   const end = 44+view.getUint32(8,true)
   const data = JSON.parse(await blob.slice(44,end).text())
-  assert.equal(data.renderer,13)
+  assert.equal(data.renderer,14)
   edit(data)
   const manifest = new TextEncoder().encode(JSON.stringify(data))
   view.setUint32(8,manifest.length,true)
@@ -367,4 +367,30 @@ test('Old linear histories keep channel recovery until an explicit, reversible u
   assert.deepEqual(roundtrip.data.history.map(({settings})=>settings.recoveryLegacy),[true,true,false])
   const invalid=await rewriteManifest(blob,m=>m.data.history[0].settings.recoveryLegacy=1)
   await assert.rejects(readProject(invalid),/settings/)
+})
+
+test('A LUT with identical coefficients and different primaries remains a separate look',async()=>{
+  const item=photo()
+  const id='primaries'
+  const table={id,size:2,name:'Blue',data:new Float32Array(24).fill(.2),min:[0,0,0],max:[1,1,1]}
+  record(item.data,{...defaults(),lutId:id},'LUT')
+  try{
+    for(const space of ['srgb','display-p3']){
+      cubes.set(id,{...table,space})
+      const packed=await packProject(item,file,true)
+      const project=await readProject(packed)
+      assert.equal(project.tables[0].space,space)
+      assert.equal((await restoreProject(library,project,file)).tables.length,0)
+      for(const other of [undefined,space==='srgb'?'display-p3':'srgb']){
+        cubes.set(id,{...table,space:other})
+        const copy=await restoreProject(library,project,file)
+        assert.notEqual(copy.tables[0].id,id)
+        assert.equal(copy.tables[0].space,space)
+        assert.equal(copy.data.history[1].settings.lutId,copy.tables[0].id)
+      }
+      await assert.rejects(readProject(await rewriteManifest(packed,m=>{m.renderer=13})),/damaged/)
+      const invalid=await rewriteManifest(packed,m=>{m.tables[0].space='camera'})
+      await assert.rejects(readProject(invalid),/damaged/)
+    }
+  }finally{cubes.delete(id)}
 })

@@ -3,6 +3,13 @@ export const cubes = new Map()
 export const MAX_CUBE_BYTES = 32 * 1024 * 1024
 const numeric = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i
 
+function checkSpace(space) {
+  if (space !== 'srgb' && space !== 'display-p3') {
+    throw Error('Choose sRGB or Display P3 for the LUT color space.')
+  }
+  return space
+}
+
 function number(token) {
   const value = Math.fround(Number(token))
   if (!Number.isFinite(value) || !numeric.test(token)) {
@@ -15,12 +22,20 @@ export function parseCube(text) {
   if (typeof text !== 'string' || text.length > MAX_CUBE_BYTES) {
     throw Error('Choose a text-based .cube file up to 32 MB.')
   }
-  let size, data, min, max
+  let size, data, min, max, space
   let offset = 0
   // Scan lines incrementally to avoid a second copy of a large file.
   const lines = /[^\r\n]+/g
   let match
   while ((match = lines.exec(text)) !== null) {
+    // .cube has no standard field for primaries. Other readers can safely
+    // ignore this comment. Never infer a color space from a title or path.
+    const tag = /^\s*#\s*SVELO_COLOR_SPACE\b(.*)$/.exec(match[0])
+    if (tag) {
+      if (space || offset) throw Error('Declare the LUT color space only once, before the samples.')
+      space = checkSpace(tag[1].trim())
+      continue
+    }
     const line = match[0].split('#', 1)[0].trim()
     if (!line) continue
     if (line.length > 4096) throw Error('A line in the LUT exceeds 4,096 characters.')
@@ -63,14 +78,15 @@ export function parseCube(text) {
       throw Error('Each LUT channel must have a finite range with its maximum above its minimum.')
     }
   }
-  return {size, data, min, max}
+  return {size, data, min, max, ...(space && {space})}
 }
 
-export function encodeCube(table) {
+export function encodeCube(table, space) {
   if (!(table instanceof Float32Array) || table.length !== 33 ** 3 * 3 || !table.every(Number.isFinite)) {
     throw Error('Export requires a valid 33-point RGB LUT.')
   }
   const lines = ['TITLE "Svelo"', 'LUT_3D_SIZE 33', 'DOMAIN_MIN 0 0 0', 'DOMAIN_MAX 1 1 1']
+  if (space !== undefined) lines.unshift('# SVELO_COLOR_SPACE ' + checkSpace(space))
   // Nine significant digits preserve all float32 values through text round trips.
   for (let i = 0; i < table.length; i += 3) {
     lines.push(`${table[i].toPrecision(9)} ${table[i+1].toPrecision(9)} ${table[i+2].toPrecision(9)}`)

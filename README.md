@@ -68,7 +68,7 @@ Choose **Masks → Sky → Replace sky**. Drag one of four skies into place or a
 
 ## Deliver a photo
 
-- Open the filename menu and choose [Soft proofing](docs/proof.md) to simulate a lab and paper ICC profile, inspect gamut warnings and create a print copy. The simulation stays out of the exported image.
+- Open the filename menu and choose [Soft proofing](docs/proof.md) to simulate a lab and paper ICC profile, inspect gamut warnings, create a print copy and save a comparison sheet. The simulation stays out of the exported image.
 - Use **Export** for full size or a long edge. JPEG and PNG support print-density tags and a physical-size preview. Changing ppi alone leaves pixel dimensions unchanged. [Prepare a lab print](docs/lab-workflows.md).
 - For high precision, choose [**PNG · 16-bit** or **TIFF · 16-bit**](docs/raster.md). Select sRGB or **Display P3** to match your intended delivery. Both outputs use the same linear camera samples on new RAW edits. [RAW and precision guide](docs/raw.md).
 
@@ -79,7 +79,7 @@ Choose **Masks → Sky → Replace sky**. Drag one of four skies into place or a
 | Goal | Use | What travels |
 | --- | --- | --- |
 | Keep an editable grade | **Presets → Save preset** | Global light, color, curves, calibration, LUT reference, detail and effects. Crops and masks stay with each photo. |
-| Bring a look from another app | **LUTs → Import** | A text-based 3D `.cube` from 2³ to 65³, up to 32 MB. Svelo applies it after global color with 0–100% intensity. Use a table intended for sRGB input. |
+| Bring a look from another app | **LUTs → Import** | A text-based 3D `.cube` from 2³ to 65³, up to 32 MB. Svelo applies it after global color with 0–100% intensity. Choose the table’s [sRGB or Display P3 primaries](docs/cube-spaces.md). |
 | Keep a reusable color transform | **LUTs → Save LUT** | A named 33³ table in this browser. Applying one replaces global color so the grade is applied once. Geometry, masks, detail and effects remain. |
 | Share a look | **LUTs → Export .cube** | The current global color, including the selected LUT at its current strength. Spatial effects and local adjustments require an image export. |
 
@@ -125,7 +125,7 @@ Use Ctrl in place of ⌘ on Windows and Linux.
 | Browser | WebAssembly, WebGL 2 with hardware acceleration, IndexedDB and local storage. Tested on macOS with Chrome 159 and WebKit 26. Mobile layouts have been checked in emulation. |
 | Import | JPEG, PNG, WebP and AVIF through browser decoders. The [16-bit reader](docs/raster.md) supports PNG and classic RGB TIFF in sRGB or Display P3. HEIC and HEIF depend on browser and OS. LibRaw handles supported camera formats, including tested CR2, ARW, NEF, RAF and generated DNG fixtures. Model, shooting mode and compression matter. |
 | Export | Tagged sRGB JPEG and PNG. WebP and 16-bit exports depend on browser and GPU capabilities. Tagged 16-bit PNG and TIFF support sRGB and Display P3 for individual photos and batches. Source EXIF is omitted from rendered photos. |
-| Color | New RAWs use a floating-point linear P3 transform. Native P3 preview depends on browser and display support. Tagged P3 JPEG, PNG and WebP can retain their gamut through browser decoding. Proofing uses sRGB. Output is SDR. |
+| Color | New RAWs use a floating-point linear P3 transform. Native P3 preview depends on browser and display support. Tagged P3 JPEG, PNG and WebP can retain their gamut through browser decoding. [Printer proofing](docs/proof.md) accepts sRGB and Display P3. Output is SDR. |
 | Library | Original plus up to 80 history steps per photo. Editing from an earlier step replaces later steps. The studio can continue in memory when browser storage fails. |
 
 **Keep your original files and download finished work.** IndexedDB holds the library, imported camera calibrations and LUTs. Local storage holds presets and interface preferences. Reopen the same browser profile, host and port. Changing origins opens a different library. Clearing site data removes local work.

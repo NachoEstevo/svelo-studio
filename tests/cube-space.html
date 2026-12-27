@@ -1,0 +1,215 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Svelo · LUT color spaces</title>
+<link rel="icon" href="../assets/svelo.svg">
+<style>body{font:14px/1.6 system-ui;max-width:900px;margin:32px auto;background:#151619;color:#eee}canvas{max-width:100%}pre{white-space:pre-wrap}</style>
+<h1>LUT color spaces</h1><canvas></canvas><pre></pre>
+<h2>Optional RAW check</h2>
+<p>Compare the developed RGB channels with a native 65³ swap and a saved 33³ creative grade. Files stay in this tab.</p>
+<input type="file" multiple id="raw" disabled><pre id="metrics"></pre>
+<script type="module">
+import {cubes,encodeCube,parseCube} from '../engine/cube.js'
+import {createRenderer} from '../render/index.js'
+import {decodeTiff16} from '../lib/tiff-input.js'
+import {decodePng16} from '../lib/png-input.js'
+import {decodeRaw,rawAccept,releaseRawFrame} from '../lib/raw.js'
+import {newPoint} from '../lib/points.js'
+import {dngFixture} from './raw-fixture.js'
+
+const log=s=>document.querySelector('pre').textContent+=s+'\n'
+function check(name,value) {
+  if(!value)throw Error(name)
+  log('✓ '+name)
+}
+const near=(a,b,n=1)=>b.every((v,i)=>Math.abs(v-a[i])<=n)
+const patches=[[255,0,0],[0,255,0],[0,0,255],[200,80,45],[255,120,0],[196,112,182],[0,180,0],[192,192,192]]
+const srgb='srgb',p3='display-p3'
+function chart(space) {
+  const width=128,height=16,raw16=new Uint16Array(width*height*4)
+  for(let i=0;i<width*height;i++){
+    const rgb=patches[Math.floor(i%width/16)]
+    raw16.set([...rgb.map(v=>v*257),65535],4*i)
+  }
+  return {width,height,raw16,p3:space===p3,colorSpace:space,raster16:true,process:space===p3?'p3-16':'rgb16'}
+}
+function cube(name,space,edit,size=2) {
+  const data=new Float32Array(size**3*3)
+  for(let i=0;i<size**3;i++){
+    const rgb=[i%size,Math.floor(i/size)%size,Math.floor(i/size**2)].map(v=>v/(size-1))
+    data.set(edit(...rgb),i*3)
+  }
+  const table={size,data,min:[0,0,0],max:[1,1,1],space}
+  cubes.set(name,table)
+  return table
+}
+const identity=(r,g,b)=>[r,g,b],swap=(r,g,b)=>[b,g,r]
+for(const space of [srgb,p3]){
+  cube(space+'-id',space,identity,17)
+  cube(space+'-swap',space,swap)
+}
+cube('legacy',undefined,swap)
+cube('green',p3,()=>[0,1,0])
+cube('p3-chip',p3,()=>[.35,.9,.35])
+cube('blue',srgb,(r,g,b)=>[r,g,.25+.75*b])
+cube('comb',srgb,r=>[Math.round(r*64)%2,0,0],65)
+const domain=cube('domain',srgb,identity)
+domain.min=[.25,0,-1]
+domain.max=[.75,1,1]
+
+let renderer
+const x=i=>(i+.5)/8
+const sample=i=>renderer.sample(x(i),.5).slice(0,3)
+const patch=(rgba,i)=>Array.from(rgba.slice((16*i+8)*4,(16*i+8)*4+3),v=>Math.round(v/257))
+async function export16(source,settings,colorSpace,type='image/tiff',maxEdge=0){
+  const blob=await renderer.exportImage(source,settings,{type,bitDepth:16,colorSpace,maxEdge})
+  const bytes=new Uint8Array(await blob.arrayBuffer())
+  const image=await (type==='image/tiff'?decodeTiff16(bytes):decodePng16(bytes))
+  if(image.colorSpace!==colorSpace)throw Error('Wrong output color space')
+  return image.raw16
+}
+try{
+  renderer=await createRenderer(document.querySelector('canvas'))
+  renderer.display.set(srgb)
+  const narrow=chart(srgb),wide=chart(p3)
+  for(const source of [narrow,wide]){
+    renderer.setSource(source)
+    const s=source.colorSpace
+    const edit={points:[{...newPoint(patches[3]),hue:50}],saturation:20}
+    renderer.draw(edit)
+    const baseline=patches.map((_,i)=>sample(i))
+    for(const lutId of ['srgb-id','display-p3-id']){
+      renderer.draw({...edit,lutId})
+      check(s+' · '+lutId+' keeps Point Color and the displayed grade',baseline.every((rgb,i)=>near(sample(i),rgb,0)))
+      const out=await export16(source,{lutId},s)
+      check(s+' · '+lutId+' keeps saturated TIFF16 patches',near(out,source.raw16,2))
+    }
+    for(const lutAmount of [0,50,100]){
+      const out=await export16(source,{lutId:s+'-swap',lutAmount},s)
+      const f=lutAmount/100
+      check(s+' · native channel swap at '+lutAmount+'%',patches.every((rgb,i)=>
+        near(patch(out,i),rgb.map((v,j)=>v*(1-f)+rgb[2-j]*f))))
+    }
+  }
+  const residual=await export16(wide,{lutId:'blue'},p3)
+  check('sRGB blue lift preserves the P3 green residual',near(patch(residual,1),[0,255,61]))
+  renderer.setSource(narrow)
+  const promoted={lutId:'green'}
+  renderer.draw(promoted)
+  check('Point Color picks the new P3 green on an sRGB preview',near(renderer.sampleBase(x(0),.5),[0,255,0]))
+  check('Before still uses original sRGB primaries',near(renderer.inspect(x(0),.5).before,patches[0]))
+  const green=await export16(narrow,promoted,p3)
+  check('A P3 LUT expands an sRGB source into P3 TIFF16',near(patch(green,0),[0,255,0]))
+  const swapped=await export16(narrow,{lutId:'display-p3-swap'},p3)
+  check('The P3 LUT receives linear-light primary conversion first',near(patch(swapped,0),[35,51,234]))
+  check('P3 PNG16 and TIFF16 agree',near(await export16(narrow,promoted,p3,'image/png'),green,0))
+  // Green is 142.50° in sRGB and 145.64° when its codes are read as P3.
+  const mask={type:'radial',x:.5,y:.5,dx:1,dy:1,enabled:true,feather:1,exposure:-2,
+    range:{low:0,high:100,hue:142.5,width:2,softness:1}}
+  renderer.draw({...promoted,masks:[mask]})
+  check('A range mask still finds the original sRGB green',sample(1)[1]<160&&sample(0)[1]>230)
+  renderer.draw({...promoted,points:[{...newPoint([0,255,0]),space:p3,hue:60,hueRange:2}]})
+  const changed=sample(0)
+  check('A P3 sample matches after promotion',!near(changed,patch(green,0),50))
+  renderer.draw({lutId:'p3-chip'})
+  const ordinary=sample(0)
+  const mono={enabled:true,red:100,green:0,blue:0}
+  renderer.draw({lutId:'p3-chip',mono})
+  check('An existing sRGB red mixer keeps its meaning',near(sample(0),Array(3).fill(ordinary[0])))
+  const table=new Uint8Array(65**3*4)
+  for(let i=0;i<65**3;i++)table.fill(Math.min(255,4*(i%65)),4*i,4*i+3)
+  for(const inputSpace of [srgb,p3]){
+    renderer.draw({lutId:'p3-chip'},{proof:{inputSpace,table}})
+    const red=inputSpace===p3?89:ordinary[0]
+    check('Proof reads '+inputSpace+' primaries',near(sample(0),[red,red,red],2))
+    check('Proof stays out of histogram and inspector',renderer.histogram()[ordinary[0]]>0&&near(renderer.inspect(x(0),.5).after,ordinary))
+  }
+  const edits={lutId:'domain'}
+  const ranged=await export16(narrow,edits,srgb)
+  check('Independent domain limits, clamping and channel order',near(patch(ranged,3),[255,80,150]))
+  const tiny=chart(srgb)
+  tiny.raw16[0]=1024
+  const stripe=await export16(tiny,{lutId:'comb'},srgb)
+  check('An odd 65³ knot survives between 33³ samples',stripe[0]>=65530)
+  const legacy=await export16(narrow,{lutId:'legacy'},srgb)
+  check('Untagged library LUTs still use the original grade',near(patch(legacy,3),[45,80,200]))
+  const old=renderer.engine.renderLut
+  let builds=0
+  renderer.engine.renderLut=s=>{builds++;return old(s)}
+  for(let lutAmount=0;lutAmount<=100;lutAmount+=5)renderer.draw({...promoted,lutAmount})
+  renderer.engine.renderLut=old
+  check('Twenty intensity changes trigger no extra Blood grade builds',builds<=1)
+
+  const canvas=document.createElement('canvas')
+  canvas.width=narrow.width;canvas.height=narrow.height
+  canvas.getContext('2d').putImageData(new ImageData(Uint8ClampedArray.from(narrow.raw16,v=>v/257),128,16),0,0)
+  for(const settings of [{mono},{saturation:75,contrast:30},{lutId:'display-p3-swap',contrast:25}]){
+    const a=await export16(canvas,settings,p3),b=await export16(narrow,settings,p3)
+    check('sRGB 8-bit and 16-bit inputs agree in P3 output · '+Object.keys(settings)[0],near(a,b,2))
+  }
+  for(const s of [srgb,p3]){
+    const settings={lutId:'p3-chip',clipping:1,heals:[{}],masks:[{}],sky:{mask:0,amount:100},vignette:50}
+    const table=renderer.bakeColor(settings,s)
+    cubes.set('baked',parseCube(encodeCube(table,s)))
+    const out=await export16(narrow,{lutId:'baked'},s)
+    check(s+' · baked grade omits spatial edits and preserves the tagged result',near(patch(out,0),s===p3?[89,230,89]:ordinary,2))
+  }
+  const raw=await decodeRaw(new Blob([dngFixture(1,true)]),'scene')
+  renderer.setSource(raw.sceneProxy,raw)
+  const rawSettings={rolloff:0,exposure:-.5}
+  const before=await export16(raw,rawSettings,p3)
+  const meter=JSON.stringify(renderer.engine.sceneMeter(raw.sceneProxy,rawSettings))
+  for(const lutId of ['srgb-id','display-p3-id','display-p3-swap']){
+    const edit={...rawSettings,lutId}
+    const after=await export16(raw,edit,p3)
+    const isSwap=lutId.endsWith('swap')
+    check('Linear RAW · '+lutId+' follows camera development',after.every((v,i)=>
+      Math.abs(v-before[isSwap&&i%4!==3?i-i%4+2-i%4:i])<=2))
+    check('Camera meter precedes '+lutId,JSON.stringify(renderer.engine.sceneMeter(raw.sceneProxy,edit))===meter)
+  }
+  document.body.dataset.result='pass'
+}catch(e){log('ERROR '+e.message);document.body.dataset.result='fail';throw e}
+finally{renderer?.dispose();cubes.clear()}
+
+function measure(a,b,swapped=false) {
+  let max=0,sum=0,total=0
+  for(let i=0;i<a.length;i+=4)for(let c=0;c<3;c++){
+    const d=Math.abs(a[i+c]-b[i+(swapped?2-c:c)])
+    max=Math.max(max,d)
+    sum+=d
+    total++
+  }
+  return {max,mean:+(sum/total).toFixed(3),samples:total}
+}
+async function measureRaw(file) {
+  const source=await decodeRaw(file,'scene')
+  try{
+    renderer.setSource(source.sceneProxy)
+    const light={exposure:-.5,rolloff:60}
+    const render=edit=>export16(source,{...light,...edit},p3,'image/tiff',1024)
+    const initial=await render({})
+    const swap=measure(initial,await render({lutId:'native'}),true)
+    const creative={curves:[[[0,0],[.4,.37],[.7,.75],[1,1]]],
+      grading:[[225,14,-2],[31,9,0],[32,11,0]],lutId:'native',lutAmount:15}
+    const adjusted=await render(creative)
+    cubes.set('saved',parseCube(encodeCube(renderer.bakeColor(creative,p3),p3)))
+    const saved=measure(adjusted,await render({lutId:'saved'}))
+    return {name:file.name,swap,saved}
+  }finally{releaseRawFrame(source)}
+}
+const input=document.querySelector('#raw')
+const metrics=document.querySelector('#metrics')
+input.accept=rawAccept
+input.disabled=false
+input.onchange=async()=>{
+  input.disabled=true
+  metrics.textContent=''
+  renderer=await createRenderer(document.createElement('canvas'))
+  cube('native',p3,swap,65)
+  try{
+    for(const file of input.files){
+      const result=await measureRaw(file)
+      metrics.textContent+=JSON.stringify(result)+'\n'
+    }
+  }catch(e){metrics.textContent+='ERROR '+e.message;throw e}
+  finally{renderer.dispose();cubes.clear();input.value='';input.disabled=false}
+}
+</script></html>

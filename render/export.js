@@ -1,4 +1,5 @@
 import {prepareMasks} from './brush.js'
+import {cubes} from '../engine/cube.js'
 import {reconstructionHalo} from './reconstruct.js'
 import {defaults} from '../lib/settings.js'
 import {createTiff16} from '../lib/tiff16.js'
@@ -85,7 +86,11 @@ export async function exportImage(gl, pipeline, source, settings, options = {}) 
   // The input can exceed MAX_TEXTURE_SIZE. Upload overlapping tiles and render
   // into a separate target to leave the live preview and its histogram untouched.
   const scratch = document.createElement('canvas')
-  scratch.p3=!!(wide||source.p3)&&!source.raw16
+  // Keep an sRGB photo in sRGB through the grade, even for P3 delivery.
+  // Untagged LUTs retain the original 8-bit export interpretation.
+  const table=settings.lutId&&cubes.get(settings.lutId)
+  scratch.p3=!!(source.p3||wide&&table&&!table.space)&&!source.raw16
+  const inputP3=source.p3||scratch.p3||source.raw16&&!source.scene&&!source.raster16&&wide
   const ctx = scratch.getContext('2d',scratch.p3?{colorSpace:'display-p3',willReadFrequently:true}:{})
   if(scratch.p3&&ctx?.getContextAttributes?.().colorSpace!=='display-p3') {
     throw Error('Display P3 is unavailable in this browser.')
@@ -119,7 +124,7 @@ export async function exportImage(gl, pipeline, source, settings, options = {}) 
           upload(gl, texture, scratch)
         }
         target.bind(tile.w, tile.h)
-        pipeline.draw(texture, settings, view, { ...rect, width: w, height: h,scene:source.scene,p3:source.p3,sensor:source }, tile, { readback:true,preciseGrade:deep,wide:source.raster16?source.p3:wide,toP3:wide })
+        pipeline.draw(texture, settings, view, { ...rect, width: w, height: h,scene:source.scene,p3:inputP3,sensor:source }, tile, { readback:true,preciseGrade:deep,toP3:wide })
         const bytes = target.read()
         if(deep)await encoder.write(tile,bytes)
         else data.putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer), tile.w, tile.h), x, y)
