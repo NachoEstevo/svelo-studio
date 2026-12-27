@@ -1,0 +1,143 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Svelo · Patch checks</title>
+<link rel="icon" href="../assets/svelo.svg">
+<style>body{background:#151619;color:white;font:14px/1.6 system-ui}canvas{display:block;width:min(100%,1200px)}</style>
+<pre>Patch checks
+</pre><canvas></canvas>
+<script type="module">
+import {createRenderer} from '../render/index.js'
+import {geometry} from '../render/geometry.js'
+import {sensorToFrame} from '../lib/optics.js'
+import {patchPins} from '../lib/patch.js'
+import {readRow} from './read-png.js'
+import {bundledRepairs,tokyoWires} from './patch-scenes.js'
+
+const preview=document.querySelector('canvas'),output=document.querySelector('pre')
+function check(name,ok) {
+  if(!ok)throw Error(name)
+  output.textContent+='✓ '+name+'\n'
+}
+const gap=(a,b)=>Math.max(...a.slice(0,3).map((v,i)=>Math.abs(v-b[i])))
+const w=2520,h=920,y=402
+const source=document.createElement('canvas')
+source.width=w
+source.height=h
+const ctx=source.getContext('2d',{willReadFrequently:true})
+const gradient=ctx.createLinearGradient(0,0,w,h)
+gradient.addColorStop(0,'#36809e')
+gradient.addColorStop(1,'#e4ebf2')
+ctx.fillStyle=gradient
+ctx.fillRect(0,0,w,h)
+// Diagonal building edge continues behind the wire.
+ctx.fillStyle='#4e2926'
+ctx.beginPath()
+ctx.moveTo(982,0)
+ctx.lineTo(1672,h)
+ctx.lineTo(1960,h)
+ctx.lineTo(1270,0)
+ctx.fill()
+const clean=ctx.getImageData(0,y,w,1).data
+ctx.fillStyle='#080808'
+ctx.fillRect(130,y-2,w-260,5)
+ctx.fillRect(1940,530,7,7)
+ctx.fillStyle='#e12635'
+ctx.fillRect(310,665,100,55)
+ctx.fillStyle='#3358da'
+ctx.fillRect(2250,665,100,55)
+const at=(x,v)=>[(x+.5)/w,(v+.5)/h]
+const stroke=(points,r=9)=>({
+  ...patchPins(points,w,h,r),radius:r*1000/h,feather:22,opacity:100,match:100,enabled:true,mode:'auto',
+})
+const path=stroke([at(128,y),at(w-129,y)])
+const spot=stroke([at(1943,533)],11)
+let renderer
+try {
+  renderer=await createRenderer(preview)
+  renderer.setSource(source)
+  const sample=(x,v=y)=>renderer.sample(...at(x,v))
+  renderer.draw({heals:[path,spot]})
+  let total=0,bad=0
+  for(let x=132;x<w-132;x+=3) {
+    const error=gap(sample(x),clean.subarray(4*x,4*x+4))
+    if(error>8)bad++
+    total+=error
+  }
+  check('Gradient wire and diagonal edge, mean peak-channel error '+(total*3/(w-264)).toFixed(2)+', '+bad+' outliers',
+    total*3/(w-264)<2 && bad<=8)
+  check('A tap fills a small dark spot from its surroundings',gap(sample(1943,533),sample(1960,533))<=3)
+  renderer.draw({heals:[{...path,enabled:false}]})
+  const original=sample(640)
+  check('Disabled patch is transparent to the pipeline',gap(original,[8,8,8])<2)
+  renderer.draw({heals:[{...path,opacity:50}]})
+  check('Partial opacity mixes the original wire',Math.abs(sample(640)[1]-(original[1]+clean[640*4+1])/2)<3)
+  const clone={...stroke([at(290,692),at(430,692)],16),mode:'clone',sx:at(2300,692)[0],sy:at(2300,692)[1]}
+  renderer.draw({heals:[clone]})
+  check('Clone brings the specified texture across tiles',gap(sample(360,692),sample(2300,692))<=1)
+  renderer.draw({heals:[{...path,mode:'heal'}]})
+  check('Heal adapts a translated source to the target',gap(sample(360),clean.slice(360*4,360*4+4))<=2)
+  for(const edit of [{},{rotation:90,flipX:true,straighten:4,crop:{x:.12,y:.1,w:.73,h:.8},
+      optics:{vertical:-10,horizontal:8,distortion:-30,redCA:28,blueCA:-18}}]) {
+    const settings={...edit,heals:[path,spot,clone],sharpen:25,clarity:18}
+    renderer.setSource(source)
+    renderer.draw(settings)
+    const view=geometry(w,h,settings)
+    const blob=await renderer.exportImage(source,settings,{type:'image/png'})
+    const image=await createImageBitmap(blob)
+    const canvas=document.createElement('canvas')
+    canvas.width=image.width
+    canvas.height=image.height
+    const c=canvas.getContext('2d',{willReadFrequently:true})
+    c.drawImage(image,0,0)
+    image.close()
+    let max=0,count=0
+    const probes=[[360,692],[640,y],[1943,533],[2046,y],[2047,y],[2048,y],[2049,y],[2175,y],[1250,y],[1280,y]]
+    for(const point of probes) {
+      const [u,v]=sensorToFrame(view,...at(...point))
+      if(u<=0||v<=0||u>=1||v>=1) continue
+      const got=c.getImageData(Math.floor(u*canvas.width),Math.floor(v*canvas.height),1,1).data
+      max=Math.max(max,gap(renderer.sample(u,v),got))
+      count++
+    }
+    check('Tiled PNG vs full preview, '+count+' points, max error '+max,count>0&&max<=2)
+    const small=document.createElement('canvas')
+    small.width=w/4
+    small.height=h/4
+    small.getContext('2d').drawImage(source,0,0,small.width,small.height)
+    renderer.setSource(small,source)
+    const [u,v]=sensorToFrame(view,...at(1250,y))
+    const area=renderer.draw(settings,{viewport:{x:u-.08,y:v-.08,w:.16,h:.16}})
+    const got=c.getImageData(Math.floor(u*canvas.width),Math.floor(v*canvas.height),1,1).data
+    check('Native window stays bounded and matches the exported patch',area && preview.width<900 && preview.height<900 && gap(renderer.sample(u,v),got)<=2)
+  }
+  if(renderer.highPrecision) {
+    const width=1640,height=128,raw16=new Uint16Array(width*height*4)
+    const scene={matrix:[2,0,0,0,2,0,0,0,2],clipLevels:[1,1,1]}
+    for(let i=0;i<width*height;i++) {
+      const value=Math.abs(Math.floor(i/width)-64)<2 ? 0 : 5000+(i%width)*10
+      raw16.set([value,value,value,65535],i*4)
+    }
+    const sensor={width,height,scene,raw16}
+    renderer.setSource(sensor)
+    const pins=patchPins([[.01,64.5/height],[.99,64.5/height]],width,height,6)
+    const settings={heals:[{...path,...pins,radius:6000/height}],exposure:-.75,rolloff:0}
+    renderer.draw(settings)
+    const blob=await renderer.exportImage(sensor,settings,{type:'image/png',bitDepth:16,colorSpace:'display-p3'})
+    const row=await readRow(blob,width,64,true,check)
+    const values=row.filter((v,i)=>i%4===0).slice(32,-32)
+    let error=0
+    for(const x of [52,764,767,768,769,1535,1536,1537]) {
+      const reference=renderer.sample((x+.5)/width,30.5/height)
+      error=Math.max(error,Math.abs(reference[0]-row[x*4]/257))
+    }
+    check('Scene-linear auto patch has '+new Set(values).size+' red levels across three P3 PNG16 tiles',
+      new Set(values).size>700 && error<2)
+  }
+  await bundledRepairs(renderer,preview,check)
+  await tokyoWires(renderer,preview,check)
+  document.body.dataset.result='pass'
+} catch(error) {
+  output.textContent+='ERROR '+error.message
+  document.body.dataset.result='fail'
+  throw error
+} finally {renderer?.dispose()}
+</script></html>

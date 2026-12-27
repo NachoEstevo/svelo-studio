@@ -1,7 +1,7 @@
 import {bindRawDetail} from './raw-detail.js'
 import {uploadP3} from './p3.js'
 import {createScene,creativeGrade} from './scene.js'
-import {bindOptics} from './optics.js'
+import {createOptics} from './optics.js'
 import {createBrushes} from './brush.js'
 import {uploadRaw} from '../lib/raw-upload.js'
 import {createProof} from './proof.js'
@@ -123,6 +123,7 @@ export function createPipeline(gl, engine) {
   gl.texStorage3D(gl.TEXTURE_3D, 1, gl.RGB16F, 33, 33, 33)
   gl.activeTexture(gl.TEXTURE0)
   const brushes=createBrushes(gl,u)
+  const optics=createOptics(gl,u)
   const proof=createProof(gl,u)
   const scene=createScene(gl,u,engine)
   let lastColors, lastPrecision, preciseLattice
@@ -178,12 +179,13 @@ export function createPipeline(gl, engine) {
     proof.bind(options.proof)
     gl.uniform2f(u.grainShape,settings.grainSize??1,(settings.roughness??50)/100)
     gl.viewport(0, 0, tile.w, tile.h)
-    bindOptics(gl,u,settings)
+    optics.bind(settings)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
 
   function dispose() {
     brushes.dispose()
+    optics.dispose()
     proof.dispose()
     scene.dispose()
     gl.deleteTexture(lattice)

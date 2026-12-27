@@ -1,0 +1,221 @@
+import {maxPatchPoints,patchBounds,patchModes} from '../lib/patch.js'
+
+// A 145 × 16 RGBA32F texture (36.25 KiB) holds every repair, at any image
+// size. Each row starts with metadata, then 8-segment groups led by bounds.
+const stride = 1 + 9*Math.ceil(maxPatchPoints/8)
+
+export function createPatches(gl,u) {
+  const texture=gl.createTexture()
+  gl.uniform1i(u.patchPaths,11)
+  gl.activeTexture(gl.TEXTURE0+11)
+  gl.bindTexture(gl.TEXTURE_2D,texture)
+  gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32F,stride,16)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
+  gl.activeTexture(gl.TEXTURE0)
+
+  const cache=[]
+  const row=new Float32Array(4*stride)
+  // Paths are immutable. A source drag changes only the first texel.
+  function bind(s,i) {
+    const old=cache[i], path=s.path
+    const dx=s.sx-s.x, dy=s.sy-s.y
+    if(old?.path===path && old.dx===dx && old.dy===dy && old.mode===s.mode) return old.bounds
+    const segments=Math.max(1,path.length-1)
+    row.set([segments,patchModes.indexOf(s.mode),dx,dy])
+    let end=4
+    if(old?.path!==path) {
+      for(let j=0;j<segments;j++) {
+        if(!(j%8)) {
+          row.set(patchBounds(path.slice(j,j+9)),end)
+          end+=4
+        }
+        row.set(path[j],end)
+        row.set(path[j+1]||path[j],end+2)
+        end+=4
+      }
+    }
+    gl.activeTexture(gl.TEXTURE0+11)
+    gl.bindTexture(gl.TEXTURE_2D,texture)
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,i,end/4,1,gl.RGBA,gl.FLOAT,row)
+    gl.activeTexture(gl.TEXTURE0)
+    const bounds=old?.path===path?old.bounds:patchBounds(path)
+    cache[i]={path,dx,dy,mode:s.mode,bounds}
+    return bounds
+  }
+  return {bind,dispose:()=>gl.deleteTexture(texture)}
+}
+
+export const patchShader = `
+uniform highp sampler2D patchPaths;
+
+bool outsidePath(vec2 p,vec4 bounds,float radius) {
+    vec2 delta=max(bounds.xy-p,p-bounds.zw)*sourceSize;
+    return max(delta.x,delta.y)>radius;
+}
+
+// Test capsules directly in sensor pixels. An analytic footprint avoids
+// resolution-dependent brush stamps and seams between export tiles.
+float patchDistance(int index,int count,vec2 p,float radius,out vec2 normal,out vec2 delta) {
+    float best=radius*radius;
+    normal=vec2(0.);
+    delta=vec2(0.);
+    for(int j=0;j<count;j+=8) {
+        int base=1+j+j/8;
+        vec4 bounds=texelFetch(patchPaths,ivec2(base,index),0);
+        if(outsidePath(p,bounds,radius))continue;
+        for(int k=0;k<8;k++) {
+            if(j+k>=count)break;
+            vec4 seg=texelFetch(patchPaths,ivec2(base+k+1,index),0);
+            vec2 v=(seg.zw-seg.xy)*sourceSize;
+            vec2 u=(p-seg.xy)*sourceSize;
+            float len2=dot(v,v);
+            vec2 d=u-v*clamp(dot(u,v)/max(len2,1e-12),0.,1.);
+            float dist=dot(d,d);
+            if(dist<best) {
+                best=dist;
+                delta=d;
+                normal=len2>0.?vec2(-v.y,v.x)*inversesqrt(len2):vec2(0.);
+            }
+        }
+    }
+    return sqrt(best)/radius;
+}
+
+vec4 patchRead(vec2 p) {
+    if(any(lessThan(p,vec2(0.))) || any(greaterThan(p,sourceSize))) return vec4(0.);
+    return textureLod(photo,(p-sourceRect.xy)/sourceRect.zw,0.);
+}
+
+float clearReach(vec2 p,vec2 n,vec3 core,float radius,float reach) {
+    float inner=max(.52*radius,1.5);
+    vec4 a=patchRead(p+n*inner),b=patchRead(p+n*reach);
+    float ratio=length(a.rgb-core)/(.02+length(a.rgb-b.rgb));
+    return mix(reach,inner+.9,smoothstep(1.45,4.,ratio)*a.a*b.a);
+}
+
+// Compare small opposing strips across the stroke. Prefer the shortest
+// crossing unless the surrounding structure continues along another slope.
+// A tap has no tangent, so search a half-circle of directions instead.
+float autoPatch(vec2 pixel,float radius,vec2 normal,vec2 delta,out vec2 donor,out vec3 bias) {
+    bool roundSpot=dot(normal,normal)<.5;
+    float reach=max(1.16*radius,radius+.85);
+    float neg=reach,pos=reach;
+    if(!roundSpot && radius>2.3) {
+        vec2 foot=pixel-dot(delta,normal)*normal;
+        vec3 core=patchRead(foot).rgb;
+        neg=clearReach(foot,-normal,core,radius,reach);
+        pos=clearReach(foot,normal,core,radius,reach);
+    }
+    float best=1e6;
+    vec3 target=vec3(0.),base=vec3(0.);
+    vec2 axis=vec2(0.);
+    donor=pixel;
+    bias=vec3(0.);
+    for(int j=-4;j<=4;j++) {
+        float slope=roundSpot?0.:float(j)*.375;
+        float angle=float(j)*.349066;
+        vec2 n=roundSpot?vec2(cos(angle),sin(angle)):normal;
+        vec2 t=vec2(-n.y,n.x);
+        vec2 dir=n+t*slope;
+        float side=dot(delta,n);
+        vec2 a=pixel-(neg+side)*dir;
+        vec2 b=pixel+(pos-side)*dir;
+        vec4 lo=patchRead(a),hi=patchRead(b);
+        if(min(lo.a,hi.a)<.01) {
+            if(best>10. && max(lo.a,hi.a)>.01) {
+                best=10.;
+                donor=lo.a>hi.a?a:b;
+                base=target=lo.a>hi.a?lo.rgb:hi.rgb;
+            }
+            continue;
+        }
+        vec2 span=t*max(.35*radius,1.);
+        vec4 lm=patchRead(a-span),lp=patchRead(a+span);
+        vec4 hm=patchRead(b-span),hp=patchRead(b+span);
+        vec3 l=lo.rgb+.18*((lm.rgb-lo.rgb)*lm.a+(lp.rgb-lo.rgb)*lp.a);
+        vec3 h=hi.rgb+.18*((hm.rgb-hi.rgb)*hm.a+(hp.rgb-hi.rgb)*hp.a);
+        float cost=length(l-h)+.008*abs(slope)+.2*(length(lm.rgb-hm.rgb)*lm.a*hm.a+
+                   length(lp.rgb-hp.rgb)*lp.a*hp.a)+.5*(1.-min(lo.a,hi.a));
+        if(cost>=best)continue;
+        best=cost;
+        target=mix(l,h,clamp((side+neg)/(pos+neg),0.,1.));
+        donor=side<0.?a:b;
+        base=side<0.?lo.rgb:hi.rgb;
+        axis=n;
+    }
+    if(best>10.)return 0.;
+    // Interpolation alone stretches a single row of grain into a stripe.
+    // Carry a local high-frequency residual from a parallel, clean strip.
+    if(best<10.) {
+        vec2 offset=round(axis*(2.55*radius+1.));
+        vec4 a=patchRead(pixel-offset),b=patchRead(pixel+offset);
+        bool first=length(a.rgb-target)-a.a<length(b.rgb-target)-b.a;
+        vec2 p=first?pixel-offset:pixel+offset;
+        vec4 src=first?a:b;
+        if(src.a>.99) {
+            vec2 stepX=vec2(clamp(radius*.3,1.,3.),0.);
+            vec2 stepY=stepX.yx;
+            vec4 avg=.25*(patchRead(p-stepX)+patchRead(p+stepX)+patchRead(p-stepY)+patchRead(p+stepY));
+            vec3 band=src.rgb-avg.rgb;
+            float accept=(1.-smoothstep(.04,.23,length(avg.rgb-target)))*
+                         (1.-smoothstep(.08,.25,length(band)))*step(.99,avg.a);
+            target+=band*accept;
+            if(accept>.5) { donor=p; base=src.rgb; }
+        }
+    }
+    bias=target-base;
+    // At textured borders, keep sites that already match the undamaged
+    // side better than the mark at the center. Use the whole footprint in
+    // smooth areas so a faint, antialiased edge cannot survive the repair.
+    float shoulder=smoothstep(.18,.49,length(delta)/radius)*smoothstep(.005,.025,best);
+    if(shoulder<=0.)return 1.;
+    vec3 v=patchRead(pixel).rgb;
+    vec3 center=patchRead(pixel-delta).rgb;
+    vec4 edge=patchRead(pixel+normalize(delta)*clamp(.28*radius,1.,4.));
+    float inner=length(v-center),outer=length(v-edge.rgb);
+    float confidence=smoothstep(-.05,.62,(inner-outer)/(inner+outer+.015));
+    float textureAmount=smoothstep(.02,.105,length(edge.rgb-target));
+    return 1.-shoulder*confidence*textureAmount*edge.a;
+}
+
+// Match the light and color at both boundaries of the actual stroke. Manual
+// Clone bypasses this step and uses the translated source without changes.
+vec3 patchMatch(vec2 pixel,vec2 shift,float radius,vec2 n,vec2 delta) {
+    if(dot(n,n)<.5)n=vec2(1.,0.);
+    float reach=max(radius*1.16,radius+.75);
+    float d=dot(delta,n);
+    vec3 sum=vec3(0.);
+    float total=0.;
+    for(int j=0;j<6;j++) {
+        float side=j<3?-1.:1.;
+        vec2 p=pixel+(side*reach-d)*n+vec2(-n.y,n.x)*(float(j%3-1)*radius*.55);
+        vec4 dest=patchRead(p),src=patchRead(p+shift);
+        float w=dest.a*src.a*(1.+side*d/reach);
+        sum+=w*(dest.rgb-src.rgb);
+        total+=w;
+    }
+    return sum/max(total,.001);
+}
+
+float patchSource(int index,vec2 p,vec4 settings,float radius,out vec2 source,out vec3 bias) {
+    vec4 meta=texelFetch(patchPaths,ivec2(0,index),0);
+    vec2 normal,delta;
+    float r=patchDistance(index,int(meta.x),p,radius,normal,delta);
+    if(r>=1.)return 0.;
+    float alpha=(1.-smoothstep(1.-max(.001,settings.y),1.,r))*settings.z;
+    vec2 pixel=p*sourceSize;
+    if(meta.y==0.) {
+        vec2 donor;
+        alpha*=autoPatch(pixel,radius,normal,delta,donor,bias);
+        source=donor/sourceSize;
+    } else {
+        source=p+meta.zw;
+        if(any(lessThan(source,vec2(0.))) || any(greaterThan(source,vec2(1.))))return 0.;
+        bias=vec3(0.);
+        if(meta.y==1. && settings.w>0.)
+            bias=settings.w*patchMatch(pixel,meta.zw*sourceSize,radius,normal,delta);
+    }
+    return alpha;
+}
+`

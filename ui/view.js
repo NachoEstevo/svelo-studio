@@ -11,9 +11,23 @@ import {dimensions} from '../render/geometry.js'
 export function viewport(ctx,renderer) {
   const stage=$('stage'),surface=$('surface'),overlay=$('overlay')
   let zoom=0,panX=0,panY=0,fit=1,align
-  const locked=()=>ctx.mode==='crop'||ctx.mode==='masks'
+  const geometryMode=()=>ctx.mode==='crop'||ctx.mode==='masks'
+  const locked=()=>ctx.mode==='crop'
+  const canPan=()=>zoom&&!ctx.compare&&
+    (ctx.mode==='masks'||ctx.mode==='edit'&&ctx.opticTool&&!ctx.picking&&!ctx.inspecting)
+  function releaseHand(){surface.removeAttribute('data-pan')}
+  window.addEventListener('keydown',e=>{
+    if(e.key!==' '||e.defaultPrevented||!canPan()||e.metaKey||e.ctrlKey||e.altKey||$('dialog').open)return
+    if(e.target.closest('input,textarea,select,[contenteditable],summary') ||
+      e.target.closest('button')&&!stage.matches(':hover'))return
+    e.preventDefault()
+    surface.setAttribute('data-pan','')
+  })
+  window.addEventListener('keyup',e=>{if(e.key===' ')releaseHand()})
+  window.addEventListener('blur',releaseHand)
   function layout() {
     if(!ctx.photo) return
+    if(!canPan())releaseHand()
     const {width:w,height:h}=dimensions(ctx.photo.width,ctx.photo.height,ctx.mode==='crop'?{rotation:ctx.s.rotation}:ctx.s)
     const {clientWidth:sw,clientHeight:sh}=stage
     const gutter=parseFloat(getComputedStyle(stage).paddingLeft)
@@ -32,10 +46,10 @@ export function viewport(ctx,renderer) {
     $('zoom-label').firstElementChild.textContent=zoom?zoom+'%':'Fit'
     $('zoom').value=zoom
     $('detail-zoom')?.setAttribute('aria-pressed',zoom===100)
-    $('zoom').title=zoom?zoom+'%':'Fit · '+Math.round(fit*100)+'%'
+    $('zoom').title=zoom?zoom+'%'+(canPan()?' · Hold Space and drag to pan':''):'Fit · '+Math.round(fit*100)+'%'
     $('compare').classList.toggle('active',ctx.compare)
     $('compare').setAttribute('aria-pressed',!!ctx.compare)
-    $('compare').disabled=locked()
+    $('compare').disabled=geometryMode()
     $('zoom').disabled=locked()
     $('plus').disabled=locked()||zoom>=400
     $('minus').disabled=locked()||zoom===1
@@ -75,7 +89,7 @@ export function viewport(ctx,renderer) {
     overlay.className=''
     overlay.replaceChildren()
     overlay.onpointerdown=null
-    if(locked()) {
+    if(geometryMode()) {
       align=setupGeometryOverlay(overlay,ctx)
     } else if(ctx.compare) {
       overlay.innerHTML=`<div class="split"><span>${icon('left',15)}${icon('right',15)}</span></div><b>Before</b><b>After</b>`
@@ -111,15 +125,16 @@ export function viewport(ctx,renderer) {
     showOptics(ctx)
   }
   drag(surface,e=>{
-    if(locked()||e.target.closest('.split')) return
+    const hand=surface.hasAttribute('data-pan')
+    if((geometryMode()&&!hand)||e.target.closest('.split')) return
     const rect=surface.getBoundingClientRect()
-    if(ctx.mode==='edit'&&ctx.opticTool&&!ctx.compare&&!e.shiftKey&&!ctx.picking&&!ctx.inspecting)return opticalDrag(ctx,e,rect)
+    if(!hand&&ctx.mode==='edit'&&ctx.opticTool&&!ctx.compare&&!e.shiftKey&&!ctx.picking&&!ctx.inspecting)return opticalDrag(ctx,e,rect)
     if(ctx.mode==='point'&&(ctx.sampling||e.shiftKey)){
       addSample(ctx,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height)
       $('point-pin').hidden=true
       return
     }
-    if(ctx.mode==='edit'&&(ctx.inspecting||e.shiftKey)) {
+    if(!hand&&ctx.mode==='edit'&&(ctx.inspecting||e.shiftKey)) {
       pinSample(ctx,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height)
       pick(false)
       return
@@ -133,7 +148,7 @@ export function viewport(ctx,renderer) {
       pick(false);ctx.notify('White balance applied.');ctx.commit('White balance');ctx.refresh()
       return
     }
-    let moved=false
+    let moved=hand
     const start=[panX,panY]
     return {
       move(ev) {

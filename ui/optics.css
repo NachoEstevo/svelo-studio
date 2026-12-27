@@ -1,19 +1,36 @@
-.optic-tools{display:flex;gap:8px}
+.optic-tools{display:flex;gap:8px;margin-top:8px;padding-top:15px;border-top:1px solid var(--edge)}
 .optic-tools button,.repair-title button{border-radius:20px;font-size:12px}
 .optic-tools button{flex:1;padding:0 8px}
 #guide-vertical svg{transform:rotate(90deg)}
 .optic-tools button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
 #optics-panel .hint{margin:10px 0 14px}
-.repair-title{margin-top:8px;padding-top:14px;border-top:1px solid var(--edge)}
-.repair-title button{padding:0 12px;min-height:29px}
+.repair-title button{padding:0 10px;min-height:30px;gap:5px}
+.retouch:has(button[aria-pressed=true]) .repair-title{position:sticky;top:0;background:var(--panel);z-index:1;padding:4px 0}
 .repair-title strong{font-size:14px;font-weight:600}
 .repair-controls .row:first-child:has(select){margin-bottom:13px}
 #repair-select{background:var(--field);border:1px solid #44464a;border-radius:6px;padding:7px;flex:1;min-width:0;font-size:12px}
 #optical-overlay,#optical-overlay svg{width:100%;height:100%;position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #optical-overlay svg{filter:drop-shadow(0 1px 1px #0009)}
-#optical-overlay :is(line,polygon){stroke:#fff;fill:none;stroke-width:1.5;vector-effect:non-scaling-stroke}
+#optical-overlay :is(line,polygon,path){stroke:#fff;fill:none;stroke-width:1.5;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 #optical-overlay .source{stroke:var(--accent);stroke-dasharray:4 3}
 #optical-overlay i{position:absolute;transform:translate(-50%,-50%);border-radius:50%;background:#16171980;border:2px solid #fff;box-shadow:0 0 2px #111;width:10px;height:10px}
 #optical-overlay .pin-source{border-color:var(--accent);background:var(--accent)}
 #optical-overlay .pin-other{opacity:.7}
 #surface:has(#optical-overlay){cursor:crosshair!important}
+#patch-controls .row:has(#patch-shape){margin:0 0 8px;gap:14px}
+#patch-shape{flex:1}
+#patch-shape .tabs{margin:0}
+#patch-controls label{display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;color:#c4c6cd}
+#patch-controls label input{margin:0 2px 0 0}
+#patch-modes .tabs{margin-bottom:12px}
+#patch-source{width:100%;font-size:12px;margin-bottom:12px}
+#optical-overlay.painting{pointer-events:auto}
+#optical-overlay.painting svg{filter:none}
+#optical-overlay.painting path,#optical-overlay.painting line{stroke-width:1.25;filter:drop-shadow(0 0 1px #0009)}
+#optical-overlay.painting .patch-edge{stroke-dasharray:5 4;opacity:.8}
+#optical-overlay.painting .patch-draft{stroke:var(--accent);fill:var(--accent);fill-opacity:.45}
+#optical-overlay.painting .patch-cursor{stroke-width:1.5}
+#surface[data-pan]{cursor:grab!important}
+#surface[data-pan]:active{cursor:grabbing!important}
+#surface[data-pan] #overlay,#surface[data-pan] #overlay *{pointer-events:none!important}
+#surface[data-pan] :is(.patch-cursor,#brush-tip){visibility:hidden}

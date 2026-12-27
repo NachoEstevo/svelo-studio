@@ -3,42 +3,60 @@ import {frameToSensor,guide,radiusScale,sensorToFrame} from '../lib/optics.js'
 import {$,clamp} from './shell.js'
 import {button} from './icons.js'
 import {slider} from './controls.js'
+import {movePatch} from '../lib/patch.js'
+import {paintPatch,patchCursor,patchHint,patchOutline,patchPanel} from './patch.js'
 
 const limit = 16
 const dimensions = ctx => geometry(ctx.photo.width,ctx.photo.height,ctx.s)
 const maxRadius = ctx => Math.min(ctx.photo.width,ctx.photo.height) * radiusScale
 const across = (e,rect) => [clamp((e.clientX-rect.left)/rect.width,0,1),clamp((e.clientY-rect.top)/rect.height,0,1)]
 const active = (ctx,tool) => ctx.opticTool===tool
+const currentPatch=ctx=>ctx.s.heals[ctx.healIndex]?.path?ctx.s.heals[ctx.healIndex]:null
 
 function selectTool(ctx,tool) {
   ctx.opticTool=active(ctx,tool)?null:tool
+  ctx.patchSource=null
   ctx.inspecting=ctx.compare=false
   ctx.pick(false)
   ctx.refresh()
+  if(ctx.opticTool==='patch'||ctx.opticTool==='heal') {
+    const panel=$('panel')
+    const top=$('optics-panel').getBoundingClientRect().top-panel.getBoundingClientRect().top
+    if(top>20)panel.scrollTop+=top-12
+  }
 }
 
 export function opticsPanel(body,ctx) {
   const {optics,heals}=ctx.s
-  const index=ctx.healIndex=clamp(ctx.healIndex??0,0,Math.max(0,heals.length-1))
+  const patch=active(ctx,'patch'),spot=active(ctx,'heal')
+  let index=clamp(ctx.healIndex??0,0,heals.length-1)
+  if(patch && ctx.healIndex===-1)index=-1
+  else if(patch||spot) {
+    if(!!heals[index]?.path!==patch)index=heals.findLastIndex(h=>!!h.path===patch)
+  }
+  if(index>=0)ctx.healIndex=index
   const current=heals[index]
   const area=document.createElement('div')
   area.id='optics-panel'
   body.append(area)
   area.innerHTML=`
+    <div class="retouch">
+    <div class="repair-title row">
+      <strong>${patch?'Patch':spot?'Spot repair':'Retouch'}</strong><span class="flex"></span>
+      ${button('repair-tool','Toggle spot repair',spot?'check':'target',spot?'Done':'Spot',spot?'primary':'outline',15)}
+      ${button('patch-tool','Toggle patch tool',patch?'check':'brush',patch?'Done':'Patch',patch?'primary':'outline',15)}
+    </div>
+    <p class="hint">${patch?patchHint(ctx,current):spot?'Click a blemish, or drag from it to choose the source. Move either pin to refine.':'Use Spot for dust or Patch to paint over wires and small distractions.'}</p>
+    <div class="repair-controls"></div>
+    </div>
     <div class="optic-tools">
       ${button('guide-vertical','Draw a vertical guide','linear','Vertical','outline',16)}
       ${button('guide-horizontal','Draw a horizontal guide','linear','Horizontal','outline',16)}
     </div>
-    <p class="hint">${ctx.opticTool&&!active(ctx,'heal')?'Trace a '+ctx.opticTool+' edge near the side of the frame.':'Trace a straight edge with a guide, or adjust perspective below.'}</p>
-    <div class="lens-controls"></div>
-    <div class="repair-title row">
-      <strong>Spot repair</strong>
-      ${button('repair-tool','Toggle spot repair',active(ctx,'heal')?'check':'plus',active(ctx,'heal')?'Done':'Repair',active(ctx,'heal')?'primary':'outline',15)}
-    </div>
-    <p class="hint">${active(ctx,'heal')?'Click a blemish, or drag from it to choose the source. Move either pin to refine.':'Copy nearby texture onto a small area and match the surrounding light.'}</p>
-    <div class="repair-controls"></div>`
-  for(const tool of ['vertical','horizontal','heal']) {
-    const b=area.querySelector(tool==='heal'?'#repair-tool':'#guide-'+tool)
+    <p class="hint">${ctx.opticTool&&!spot&&!patch?'Trace a '+ctx.opticTool+' edge near the side of the frame.':'Trace a straight edge with a guide, or adjust perspective below.'}</p>
+    <div class="lens-controls"></div>`
+  for(const tool of ['vertical','horizontal','heal','patch']) {
+    const b=area.querySelector(tool==='heal'?'#repair-tool':tool==='patch'?'#patch-tool':'#guide-'+tool)
     b.onclick=()=>selectTool(ctx,tool)
     b.setAttribute('aria-pressed',active(ctx,tool))
   }
@@ -46,16 +64,25 @@ export function opticsPanel(body,ctx) {
   for(const [key,name] of [['vertical','Vertical'],['horizontal','Horizontal'],['distortion','Distortion'],['redCA','Red fringe'],['blueCA','Blue fringe']]) {
     slider(lens,ctx,optics,key,{name,onInput:()=>showOptics(ctx)})
   }
-  if(!current) return
   const controls=area.querySelector('.repair-controls')
+  if(!current && (!patch||!heals.length)) {
+    if(patch)patchPanel(controls,ctx,null,()=>showOptics(ctx))
+    return
+  }
   controls.innerHTML=`<div class="row">
-    <select id="repair-select" aria-label="Repair selection">${heals.map((_,i)=>'<option value="'+i+'">Spot '+(i+1)+' of '+heals.length+'</option>').join('')}</select>
-    ${button('repair-eye',current.enabled?'Hide repair':'Show repair',current.enabled?'eye':'hide','','',17)}
-    ${button('repair-delete','Delete repair','trash','','',16)}
+    <select id="repair-select" aria-label="Repair selection">${patch?'<option value="-1">New patch</option>':''}${heals.map((s,i)=>'<option value="'+i+'">'+(s.path?'Patch ':'Spot ')+(i+1)+' of '+heals.length+'</option>').join('')}</select>
+    ${current?button('repair-eye',current.enabled?'Hide repair':'Show repair',current.enabled?'eye':'hide','','',17)+
+      button('repair-delete','Delete repair','trash','','',16):''}
     </div>`
   const menu=controls.querySelector('select')
   menu.value=index
-  menu.onchange=()=>{ctx.healIndex=+menu.value;ctx.opticTool='heal';ctx.refresh()}
+  menu.onchange=()=>{
+    ctx.healIndex=+menu.value
+    ctx.opticTool=ctx.healIndex<0||heals[ctx.healIndex].path?'patch':'heal'
+    ctx.patchSource=null
+    ctx.refresh()
+  }
+  if(!current)return patchPanel(controls,ctx,null,()=>showOptics(ctx))
   controls.querySelector('#repair-eye').onclick=()=>{
     current.enabled=!current.enabled
     ctx.commit(current.enabled?'Show repair':'Hide repair')
@@ -63,9 +90,11 @@ export function opticsPanel(body,ctx) {
   }
   controls.querySelector('#repair-delete').onclick=()=>{
     heals.splice(index,1)
+    ctx.patchSource=null
     ctx.commit('Delete repair')
     ctx.refresh()
   }
+  if(current.path)return patch&&patchPanel(controls,ctx,current,()=>showOptics(ctx))
   for(const [key,name,reset] of [['radius','Size',18],['feather','Feather',40],['match','Match light',75],['opacity','Opacity',100]]) {
     slider(controls,ctx,current,key,{name,label:'Repair · '+name,reset,range:[key==='radius'?1:0,100],onInput:()=>showOptics(ctx)})
   }
@@ -94,19 +123,33 @@ export function showOptics(ctx,trace) {
   const view=dimensions(ctx)
   let paths='',dots=''
   if(trace) paths=line(...trace)
-  if(active(ctx,'heal')) {
+  const patch=active(ctx,'patch')
+  if(active(ctx,'heal') || (patch&&!ctx.hidePatchPins)) {
     for(const [i,s] of ctx.s.heals.entries()) {
+      if(patch!==!!s.path) continue
       const target=sensorToFrame(view,s.x,s.y)
       if(ctx.healIndex!==i) {dots+=dot(target,'other');continue}
       const source=sensorToFrame(view,s.sx,s.sy)
+      const r=s.radius*maxRadius(ctx)
+      if(s.path) {
+        paths+='<path class="patch-edge" d="'+patchOutline(ctx,view,s.path,r)+'"/>'
+        dots+=dot(target,'target')
+        if(s.mode!=='auto') {
+          paths+=line(target,source)+'<path class="source" d="'+patchOutline(ctx,view,s.path,r,s.sx-s.x,s.sy-s.y)+'"/>'
+          dots+=dot(source,'source')
+        }
+        continue
+      }
       paths+=line(target,source)
-      paths+='<polygon points="'+ring(ctx,view,s.x,s.y,s.radius*maxRadius(ctx))+'"/>'
-      paths+='<polygon class="source" points="'+ring(ctx,view,s.sx,s.sy,s.radius*maxRadius(ctx))+'"/>'
+      paths+='<polygon points="'+ring(ctx,view,s.x,s.y,r)+'"/>'
+      paths+='<polygon class="source" points="'+ring(ctx,view,s.sx,s.sy,r)+'"/>'
       dots+=dot(target,'target')+dot(source,'source')
     }
   }
+  if(patch)paths+='<path class="patch-cursor"/><path class="patch-draft"/>'
   node.innerHTML='<svg viewBox="0 0 100 100" preserveAspectRatio="none">'+paths+'</svg>'+dots
   $('overlay').append(node)
+  if(patch)patchCursor(node,ctx,view,currentPatch(ctx))
 }
 
 function guidedDrag(ctx,type,start,rect) {
@@ -128,8 +171,9 @@ function guidedDrag(ctx,type,start,rect) {
 function nearest(ctx,view,rect,start) {
   let closest=14,selected
   for(const [index,s] of ctx.s.heals.entries()) {
+    if(active(ctx,'patch')!==!!s.path)continue
     for(const source of [false,true]) {
-      if(source && index!==ctx.healIndex) continue
+      if(source && (index!==ctx.healIndex || s.mode==='auto')) continue
       const [x,y]=sensorToFrame(view,source?s.sx:s.x,source?s.sy:s.y)
       const distance=Math.hypot((start[0]-x)*rect.width,(start[1]-y)*rect.height)
       if(distance<closest){closest=distance;selected={index,source}}
@@ -141,31 +185,51 @@ function nearest(ctx,view,rect,start) {
 export function opticalDrag(ctx,e,rect) {
   if(ctx.compare) return
   const start=across(e,rect)
-  if(!active(ctx,'heal')) return guidedDrag(ctx,ctx.opticTool,start,rect)
+  const patch=active(ctx,'patch')
+  if(!active(ctx,'heal')&&!patch) return guidedDrag(ctx,ctx.opticTool,start,rect)
   const view=dimensions(ctx)
   const list=ctx.s.heals
-  const hit=nearest(ctx,view,rect,start)
+  const current=patch&&currentPatch(ctx)
+  const [x0,y0]=frameToSensor(view,...start)
+  if(current && (e.altKey || ctx.patchSource===current)) {
+    if(current.mode==='auto')current.mode='heal'
+    Object.assign(current,{sx:x0,sy:y0})
+    ctx.patchSource=null
+    ctx.commit('Patch · Source')
+    ctx.refresh()
+    return
+  }
+  const hit=!(patch&&ctx.hidePatchPins)&&nearest(ctx,view,rect,start)
   if(hit) ctx.healIndex=hit.index
   else {
     if(list.length===limit) {ctx.notify('Up to 16 repairs per photo.');return}
-    const [x,y]=frameToSensor(view,...start)
-    const {radius=18,feather=40,opacity=100,match=75}=list[ctx.healIndex]||{}
+    if(patch)return paintPatch(ctx,view,e,rect,current)
+    const x=x0,y=y0
+    const prior=list[ctx.healIndex]
+    const {radius=18,feather=40,opacity=100,match=75}=prior?.path?{}:prior||{}
     const offset=radius*maxRadius(ctx)*2.6/ctx.photo.width
     const sx=x+(x>.5?-offset:offset)
     ctx.healIndex=list.push({x,y,sx,sy:y,radius,feather,opacity,match,enabled:true})-1
   }
   const repair=list[ctx.healIndex]
+  const before={...repair}
   showOptics(ctx)
   ctx.draw()
   return {
     move(ev) {
+      if(list!==ctx.s.heals || !ctx.opticTool)return
       if(!hit && Math.hypot(ev.clientX-e.clientX,ev.clientY-e.clientY)<4) return
       const [x,y]=frameToSensor(view,...across(ev,rect))
-      if(!hit||hit.source) Object.assign(repair,{sx:x,sy:y})
+      if(patch && !hit.source) Object.assign(repair,movePatch(before,before.x+x-x0,before.y+y-y0))
+      else if(!hit||hit.source) Object.assign(repair,{sx:x,sy:y})
       else Object.assign(repair,{x,y})
       showOptics(ctx)
       ctx.draw()
     },
-    end() {ctx.commit(hit?'Move repair':'Add repair');ctx.refresh()},
+    end() {
+      if(list!==ctx.s.heals)return
+      ctx.commit(patch?'Move patch':hit?'Move repair':'Add repair')
+      ctx.refresh()
+    },
   }
 }

@@ -125,7 +125,7 @@ async function rewriteManifest(blob,edit) {
   const view = new DataView(bytes.buffer)
   const end = 44+view.getUint32(8,true)
   const data = JSON.parse(await blob.slice(44,end).text())
-  assert.equal(data.renderer,10)
+  assert.equal(data.renderer,11)
   edit(data)
   const manifest = new TextEncoder().encode(JSON.stringify(data))
   view.setUint32(8,manifest.length,true)
@@ -315,4 +315,13 @@ test('Renderer 9 requires a camera profile for its optional rendering stages',as
     })
     await assert.rejects(readProject(old),/damaged/)
   }
+})
+
+test('Renderer 11 rejects paths presented as earlier spot repairs',async()=>{
+  const item=photo()
+  const h={x:.4,y:.5,sx:.3,sy:.6,radius:2,feather:30,opacity:100,enabled:true,match:100,
+    path:[[.3,.5],[.5,.5]],mode:'auto'}
+  record(item.data,{...defaults(),heals:[h]},'Add patch')
+  const fileWithPath=await packProject(item,file)
+  await assert.rejects(readProject(await rewriteManifest(fileWithPath,m=>{m.renderer=10})),/damaged/)
 })
