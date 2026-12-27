@@ -1,4 +1,5 @@
 import {files} from '../docs/recovery-check/inputs.js'
+import {winterSamples} from '../docs/masks/sky-raw-samples.js'
 import {fingerprintBlob} from '../lib/fingerprint.js'
 import {decodeRaw,isRaw,rawAccept,releaseRawFrame} from '../lib/raw.js'
 import {sceneProxy} from '../lib/raw-scene.js'
@@ -59,8 +60,23 @@ function regions(name,width) {
   return {}
 }
 
-function measure(name,{width,height,photo,data:plain},guided) {
-  const areas={'Whole frame':()=>true,...regions(name,width)}
+function winterRegions({areas,grid:[w,h]}) {
+  const checks={}
+  for(const [key,{rects}] of Object.entries(areas)){
+    if(!rects)continue
+    const name=key[0].toUpperCase()+key.slice(1).replace(/[A-Z]/g,c=>' '+c.toLowerCase())
+    checks[name]=(x,y,i,r,g,b)=>{
+      if(key==='darkBranches'&&Math.max(r,g,b)>=100)return false
+      if(key==='darkBirds'&&Math.max(r,g,b)>=60)return false
+      if(key==='brightGaps'&&Math.min(r,g,b)<=190)return false
+      return rects.some(([left,top,right,bottom])=>x*w>=left&&x*w<right&&y*h>=top&&y*h<bottom)
+    }
+  }
+  return checks
+}
+
+function measure(name,{width,height,photo,data:plain},guided,winter) {
+  const areas={'Whole frame':()=>true,...(winter?winterRegions(winter):regions(name,width))}
   return Object.entries(areas).map(([label,include])=>{
     let samples=0,neutral=0,sky=0,changed=0
     for(let j=0;j<height;j++){
@@ -139,8 +155,9 @@ function table(article,areas) {
 
 async function compare(renderer,file,signal,article) {
   const name=file.name
-  const known=Object.hasOwn(files,name)
-  if(known&&(file.size>512*1024*1024||await fingerprintBlob(file)!==files[name].sha256))
+  const winter=winterSamples.photos.find(photo=>photo.file===name)
+  const reference=Object.hasOwn(files,name)?files[name]:winter
+  if(reference&&(file.size>512*1024*1024||await fingerprintBlob(file)!==reference.sha256))
     throw Error('This file does not match the published reference. Check the original or rename it to test coverage only.')
   const raw=await decodeRaw(file,'scene',{signal})
   try{
@@ -154,14 +171,14 @@ async function compare(renderer,file,signal,article) {
     signal.throwIfAborted()
     const {width,height}=plain
     if(width!==guide.width||height!==guide.height)throw Error('Guide size mismatch.')
-    const areas=measure(known?name:'',plain,guide.data)
+    const areas=measure(reference?name:'',plain,guide.data,winter)
     const camera=frame.scene.model||'RAW'
     const ev=exposure?(exposure>0?'+':'')+exposure.toFixed(2)+' EV guide':'Neutral guide'
     add(article,'p',[camera,width+' × '+height,ev,guide.context?'Separate context':'Shared input',
       areas.length>1?'Verified reference':'Coverage only'].join(' · '))
     article.append(panel)
     table(article,areas)
-    return {name,camera,sha256:known?files[name].sha256:null,width,height,exposure,context:guide.context,
+    return {name,camera,sha256:reference?.sha256??null,width,height,exposure,context:guide.context,
       neutralMs:plain.ms,skyMs:guide.ms,neutralEmpty:!plain.data,skyEmpty:!guide.data,areas}
   }finally{releaseRawFrame(raw)}
 }

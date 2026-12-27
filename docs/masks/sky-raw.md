@@ -6,7 +6,7 @@ The sky between two hills can disappear into an overexposed sunset. A tree crown
 
 1. Start Svelo and open the [RAW comparison](http://127.0.0.1:4173/tests/sky-raw.html). Choose supported local camera files. The test develops them one at a time and leaves the library untouched.
 2. Compare the neutral view, the original detector and the new guide. White indicates selected sky. A percentage counts pixels with at least 128 out of 255 coverage. The downloaded JSON also records changes that stay below that threshold.
-3. For the named probes, use the [published originals](../recovery-check/README.md#sources-and-licenses) and their exact filenames. The page verifies their hashes against the [input list](../recovery-check/inputs.js). An unrelated file gets a whole-frame count only.
+3. For the named probes, use the [published originals](../recovery-check/README.md#sources-and-licenses) and their exact filenames. The page verifies their hashes against the [input list](../recovery-check/inputs.js). It also recognizes [16 snow and foliage photographs](sky-raw-samples.md) with samples of clear sky, birds, snow and tree branches. An unrelated file gets a whole-frame count only.
 
 ## Camera results
 
