@@ -49,3 +49,7 @@ node tests/browser-check.mjs chrome brave firefox webkit android iphone
 Chrome and Brave use the locally installed binaries. Set `BRAVE` to the executable path outside the default macOS location. Set `PORT` if the studio uses a different local port. The recorded WebKit run used Playwright Core 1.56.1 with its matching WebKit. The other final browser runs used 1.66.1. Firefox 142 from the older package stalled during startup on this Mac. The newer build ran with a disposable home and did not require any browser security changes.
 
 For Safari, start Svelo on a fresh port with `PORT=43192 npm start`. Open [the mobile check](http://127.0.0.1:43192/tests/browser-check-ios.html) in a disposable simulator and press **Run check**. The page creates a local test library on that origin. A second run needs a new port or empty profile. Leave the page visible until the report opens. To check native touch and file handling, repeat the edits manually in the editor and complete the platform save prompt.
+
+## Selection menu and export checks
+
+The native selector for **Shift O** in WebKit could extend the panel's scrollable width by 9–15 CSS pixels even though only the color chip was visible. Its hit area now stays inside the visible control. A follow-up sweep with an active brush checked 11 sizes from 320 × 640 to 1440 × 900 in both WebKit and Chrome, including 568 × 320 landscape. There was no horizontal overflow after transitions settled. The six desktop and emulated phone workflows above also passed with a full set of masks.

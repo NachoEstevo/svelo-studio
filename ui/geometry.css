@@ -104,7 +104,7 @@
 .range-pick #brush-tip{display:none}
 
 .selection-view{display:flex;align-items:center;gap:5px;flex-shrink:0}
-.selection-view .preview-style{display:flex;align-items:center;justify-content:center;gap:4px;position:relative;width:37px;height:28px;border-radius:6px}
+.selection-view .preview-style{display:flex;align-items:center;justify-content:center;gap:4px;position:relative;width:37px;height:28px;border-radius:6px;overflow:clip}
 .preview-style:focus-within,.preview-style:hover{background:var(--field);box-shadow:0 0 0 1px var(--edge)}
 .preview-style:focus-visible,.preview-style:has(select:focus-visible){outline:2px solid var(--accent)}
 .preview-style:has(select:disabled){opacity:.45}
@@ -112,4 +112,4 @@
 .sample-options .preview-style[data-style=default] i{background:conic-gradient(#f69,#ffb763,#b2d284,#4ec2c9,#b59afb,#f69)}
 .preview-style[data-style=aqua] i{background:#00f5de}
 .preview-style[data-style=matte] i{background:linear-gradient(110deg,#111 49%,white 51%)}
-.selection-view .preview-style select{position:absolute;inset:0;opacity:0;max-width:none;width:100%;height:100%;cursor:pointer;padding:0}
+.selection-view .preview-style select{position:absolute;inset:0;opacity:0;appearance:none;max-width:100%;width:100%;height:100%;cursor:pointer;padding:0}
