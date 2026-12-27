@@ -166,7 +166,7 @@ void main() {
     vec4 raw = texture(photo, uv);
     vec3 reference=raw.rgb;
     if(sceneLinear&&(frame.x<split||maskCount>0))
-        reference=encodeRGB(renderTone(asShot*raw.rgb,defaultTone));
+        reference=encodeRGB(renderTone(blendHighlights(asShot*raw.rgb,raw.rgb,rawAdjust.w),defaultTone));
     if (frame.x < split || raw.a == 0.0) {
         if(wide&&!toP3)reference=srgbOutput(reference);
         if(!wide&&toP3)reference=p3Output(reference);

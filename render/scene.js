@@ -1,3 +1,5 @@
+import {rawDefaults} from '../lib/settings.js'
+
 // Blood builds the camera and exposure transforms and the luminance response.
 // Keep the 3-D creative LUT independent of both for interactive RAW adjustment.
 const toneKeys=['contrast','highlights','shadows','whites','blacks']
@@ -35,7 +37,7 @@ export function createScene(gl,u,engine){
     }
     gl.uniformMatrix3fv(u.develop,false,plan.balanced)
     gl.uniform4fv(u.tone,plan.tone)
-    gl.uniform3f(u.rawAdjust,(s.saturation||0)/100,(s.vibrance||0)/100,(s.recovery??0)/100)
+    gl.uniform4f(u.rawAdjust,(s.saturation||0)/100,(s.vibrance||0)/100,(s.recovery??rawDefaults.recovery)/100,rawDefaults.recovery/100)
     gl.uniform1i(u.rawWarning,!!options.rawWarning)
     gl.uniform1i(u.look,hasGrade)
     if(!plan.tone[2])return
@@ -53,7 +55,8 @@ export const sceneUniforms=`
 uniform bool sceneLinear, toP3, toScreen, look, rawWarning;
 uniform mat3 asShot, develop, toSRGB, fromSRGB;
 uniform vec4 tone, defaultTone;
-uniform vec3 rawAdjust, sensorLimit;
+uniform vec4 rawAdjust;
+uniform vec3 sensorLimit;
 uniform highp sampler2D peakTable;
 `
 
@@ -126,13 +129,23 @@ vec4 deliver(vec3 c,float a) {
     return vec4(toScreen?c*a:c,a);
 }
 
+// Near the camera limits, multiple clipped channels can turn a neutral
+// reflection magenta. Protect saturated objects with one bright channel.
+vec3 blendHighlights(vec3 c,vec3 raw,float strength) {
+    vec3 v=raw/sensorLimit;
+    float high=peak(v);
+    if(high<=.96||strength==0.)return c;
+    float second=v.r+v.g+v.b-high-min(v.r,min(v.g,v.b));
+    float weight=smoothstep(.96,.999,high)*mix(.18,1.,smoothstep(.35,.9,second));
+    return mix(c,vec3(p3Y(c)),strength*weight);
+}
+
 vec3 sceneColor(vec3 camera,vec3 raw,vec2 coord,vec3 original,out float maskAlpha) {
     vec3 c=develop*camera;
     maskAlpha=0.;
     // Blend color only where a photosite channel is approaching saturation.
     // Luminance comes from the measured channels. No invented spatial detail.
-    float clipped=smoothstep(.96,.999,peak(raw/sensorLimit));
-    c=mix(c,vec3(p3Y(c)),clipped*rawAdjust.z);
+    c=blendHighlights(c,raw,rawAdjust.z);
     for(int i=0;i<6;i++){
         if(i>=maskCount)break;
         float w=opacity(i,coord,original);

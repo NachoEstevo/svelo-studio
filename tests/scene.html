@@ -60,6 +60,17 @@ try{
   check('All five light controls follow the Blood reference',response.every((v,i)=>near(sample(.125+i*.25),[v,v,v])))
   r.draw({exposure:-1.5,temperature:80,tint:-40})
   check('White balance changes channel ratios before tone rendering',sample(.125)[0]>sample(.125)[2])
+  // The signed camera transform is deliberately magenta in this reflection.
+  const reflection={...source,scene:{...source.scene,matrix:[1.8,0,0,0,.65,0,0,0,1.8]}}
+  r.setSource(reflection)
+  r.draw({recovery:0})
+  const cast=sample(.875)
+  r.draw({recovery:100})
+  const balanced=sample(.875)
+  check('Blend reduces a partially clipped color cast',cast[0]-cast[1]>30&&Math.abs(balanced[0]-balanced[1])<=1)
+  r.draw()
+  const unchanged=r.inspect(.875,.5)
+  check('Default blend agrees with Before',near(unchanged.before,unchanged.after))
   const wide=await decodeRaw(new Blob([dngFixture(1,true)]),'scene')
   r.setSource(wide.sceneProxy,wide)
   const green=()=>rgb(r.sample(500/1024,100/128))

@@ -1,3 +1,4 @@
+import {rawDefaults} from '../lib/settings.js'
 import {slider} from './controls.js'
 import {$,notify} from './shell.js'
 import {icon} from './icons.js'
@@ -51,7 +52,14 @@ export function rawPanel(panel,ctx) {
   </details>`
   const details=$('raw-controls')
   details.open=!!ctx.rawOpen
-  details.ontoggle=()=>{if(details.isConnected)ctx.rawOpen=details.open}
+  details.ontoggle=()=>{
+    if(!details.isConnected)return
+    ctx.rawOpen=details.open
+    if(!details.open&&ctx.rawWarning){
+      ctx.rawWarning=warning.checked=false
+      ctx.draw()
+    }
+  }
   const warning=$('raw-warning')
   warning.checked=!!ctx.rawWarning
   warning.onchange=()=>{
@@ -60,9 +68,9 @@ export function rawPanel(panel,ctx) {
     ctx.draw()
   }
   const controls=section.querySelector('.raw-adjustments')
-  slider(controls,ctx,ctx.s,'rolloff',{name:'Highlight roll-off',range:[0,100],reset:50})
+  slider(controls,ctx,ctx.s,'rolloff',{name:'Highlight roll-off',range:[0,100],reset:rawDefaults.rolloff})
   if(scene.clipLevels){
-    slider(controls,ctx,ctx.s,'recovery',{name:'Highlight color blend',range:[0,100]})
+    slider(controls,ctx,ctx.s,'recovery',{name:'Highlight color blend',range:[0,100],reset:rawDefaults.recovery})
     controls.insertAdjacentHTML('beforeend','<p class="hint">Reduce color casts near clipping. Check fine detail at 100%.</p>')
   }
   $('as-shot').onclick=()=>{
