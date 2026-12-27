@@ -6,6 +6,8 @@
     "start": "node server.js",
     "dev": "node server.js",
     "build": "sh engine/build.sh",
-    "test": "node --test tests/*.test.js && node engine/verify.mjs"
+    "test": "node --test tests/*.test.js && node engine/verify.mjs",
+    "build:site": "node scripts/build-site.mjs && node scripts/check-site.mjs",
+    "preview": "node server.js --dist"
   }
 }

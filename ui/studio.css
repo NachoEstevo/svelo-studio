@@ -38,7 +38,7 @@ header{
   grid-area:head;display:flex;justify-content:space-between;align-items:center;
   background:var(--panel);padding:0 22px 0 20px;border-bottom:1px solid var(--edge);position:relative;z-index:5
 }
-.brand{display:flex;align-items:center;gap:7px;font-size:24px;letter-spacing:-1.28px;font-weight:740}
+.brand{color:inherit;text-decoration:none;display:flex;align-items:center;gap:7px;font-size:24px;letter-spacing:-1.28px;font-weight:740}
 .head-group .divider{margin:0 12px;height:24px}
 .head-group.end{gap:14px}
 #import,#export{height:36px;padding:0 16px 0 14px;border-radius:25px;font-size:13px}

@@ -17,7 +17,7 @@ export function mount() {
   $('studio').innerHTML = `
   <header>
     <div class="head-group">
-      <div class="brand">Svelo</div>
+      <a href="/guide/" class="brand" target="_blank" rel="noopener" title="Studio guide" aria-label="Svelo studio guide">Svelo</a>
       <i class="divider"></i>
       ${button('import','Import photos ('+modKey+' O)','plus','<span>Import</span>','outline')}
       ${button('library','Photo library (B)','grid','','',19)}

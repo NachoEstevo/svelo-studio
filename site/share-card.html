@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Svelo social card</title>
+<style>
+@font-face{font-family:DM;src:url("../assets/fonts/dmsans.woff2") format("woff2");font-weight:100 1000}
+*{box-sizing:border-box}
+body{margin:0;background:#101113;font-family:DM,sans-serif;color:#fcfcfb}
+main{width:1200px;height:630px;position:relative;isolation:isolate;overflow:hidden}
+main:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#101113 0%,#101113ee 14%,#14151a62 45%,#18182100 69%),linear-gradient(0deg,#1313198c,transparent 50%),url(../docs/images/studio.jpg) -136px -199px/2000px auto}
+header{position:absolute;top:61px;left:64px;display:flex;align-items:center;gap:13px;font-size:57px;font-weight:740;letter-spacing:-.053em}
+img{width:76px;height:76px}
+h1{font-weight:570;position:absolute;margin:0;left:72px;bottom:77px;font-size:75px;letter-spacing:-.062em;line-height:1.04}
+span{color:#a5f6eb}
+aside{position:absolute;right:52px;top:128px;border-radius:20px;border:1px solid #ffffff45;width:368px;height:374px;background:url(../docs/images/studio.jpg) -1199px -114px / 1568px auto;box-shadow:0 14px 50px #10101666}
+</style>
+<main>
+  <header><img alt="" src="../assets/seta.png">Svelo</header>
+  <h1>Edit RAW photos<br><span>in your browser.</span></h1>
+  <aside></aside>
+</main>
+</html>

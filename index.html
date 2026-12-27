@@ -3,7 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Svelo · Photo Studio</title>
+  <title>Svelo — RAW photo editor in your browser</title>
+  <meta name="application-name" content="Svelo">
+  <meta name="apple-mobile-web-app-title" content="Svelo">
   <meta name="theme-color" content="#191a1d">
   <link rel="icon" href="./assets/svelo.svg">
   <link rel="apple-touch-icon" href="./assets/pwa/apple-touch-icon.png">
@@ -25,6 +27,14 @@
   <link rel="stylesheet" href="./ui/optics.css">
 </head>
 <body>
+  <noscript>
+    <style>html,body{overflow:auto}#studio{display:none}.welcome{max-width:700px;padding:8vh 7%;margin:auto;font-size:17px;line-height:1.6}.welcome a{color:var(--accent)}</style>
+    <section class="welcome">
+      <h1>Svelo RAW photo editor</h1>
+      <p>Develop RAW photos, adjust color, mask a sky or retouch a portrait on your device. Your photos stay in your browser.</p>
+      <p>Turn on JavaScript to use the editor, or read the <a href="/guide/">studio guide</a> and learn how to <a href="/guide/offline/">work offline</a>.</p>
+    </section>
+  </noscript>
   <div id="studio"></div>
   <input type="file" hidden multiple id="files" accept="image/jpeg,image/png,image/tiff,.tif,.tiff,image/webp,image/avif,image/heic,image/heif">
   <dialog id="dialog"></dialog>
