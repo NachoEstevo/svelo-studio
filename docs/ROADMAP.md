@@ -25,6 +25,10 @@
 | [Soft proofing](proof.md) | Load a printer ICC profile and optionally a monitor profile. Set intent, black point compensation, paper simulation and gamut warnings. Create a separate print copy. | [Five profiles](paper-comparison.md), six intent/profile combinations, sRGB and P3. All 354,024 channel values agreed between native and WebAssembly builds. Proofing leaves the delivery file untouched. |
 | [Project exchange](project.md) | Save a portable photo, a sidecar, a [shoot with referenced originals](shoot.md) or a recovery point. | Restore 128 photos, validate versions 1–20, reject corrupt data and verify original and profile identity. |
 | [Batch delivery](project.md#export-a-shoot) | Search and rate a library, sync global edits and export a selection with names, progress, cancel, resume, retry and ZIP. | Selected files keep their own geometry and local adjustments. Successful files survive a failed item. [ZIP64, quota recovery and separate parts](batch-zip.md). |
+| [Offline editing](offline.md) | Install the editor and save RAW tools, masks and examples locally. | Chrome and WebKit reopen after the server stops, reject incomplete updates and restore missing assets. |
+| [Local folders](folders.md) | Review subfolders, rescan for new photos, export to a directory or download a ZIP. | Synthetic picker tests with real file IO cover duplicate detection, collisions and cancellation. |
+| [Browser storage](library-recovery.md) | Check storage estimates, request persistence and export independent backups. | Denied or unavailable permissions leave the backup action accessible. |
+| [Web release](deployment.md) | Push to main to publish the editor, guide and interactive examples. | Static build checks, public PNG export and offline reload. |
 | [Performance and recovery](validation.md) | Use a reduced preview and a bounded native zoom window. Stop imports after the current file. Restore WebGL resources after a graphics interruption. | 24 MP synthetic timing, simulated graphics interruptions, [quota and conflicting save tests](library-recovery.md) and a [desktop and mobile browser matrix](browser-check/README.md). |
 
 ## Next checks

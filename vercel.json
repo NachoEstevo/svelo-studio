@@ -4,6 +4,14 @@
   "buildCommand": "npm run build:site",
   "installCommand": "",
   "outputDirectory": "dist",
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{"type": "host", "value": "svelo-studio.vercel.app"}],
+      "destination": "https://svelo.nachoestevo.com/:path*",
+      "permanent": true
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

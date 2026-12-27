@@ -2,7 +2,7 @@
   <h1><a href="docs/brand/README.md"><img src="docs/images/svelo.png" width="260" alt="Svelo"></a></h1>
   <p><strong>A local photo studio for the browser.</strong><br>
   Shape light, measure color and carry a look across a shoot.</p>
-  <p><a href="#start-editing">Get started</a> · <a href="#develop-a-raw">RAW</a> · <a href="#point-color-and-skin">Point Color</a> · <a href="#looks-and-luts">LUTs</a> · <a href="docs/color-science.md">Color science</a> · <a href="docs/ROADMAP.md">Roadmap</a></p>
+  <p><a href="https://svelo.nachoestevo.com/">Open Svelo ↗</a> · <a href="https://svelo.nachoestevo.com/guide/">Studio guide</a> · <a href="#develop-a-raw">RAW</a> · <a href="#point-color-and-skin">Point Color</a> · <a href="#looks-and-luts">LUTs</a> · <a href="docs/color-science.md">Color science</a> · <a href="docs/ROADMAP.md">Roadmap</a></p>
 </div>
 
 ![Svelo editing the sunrise on Mount Fitz Roy, with the RGB histogram, light adjustments and filmstrip visible](docs/images/studio.jpg)
@@ -10,6 +10,14 @@
 Svelo uses **Blood compiled to WebAssembly** for color calculations and **WebGL 2** for preview and tiled export. Photos, adjustments, presets and LUTs stay in your browser. The engine, fonts, eight sample scenes and an optional portrait ship with the studio. Camera decoding, subject selection and printer proofing run on demand in local workers.
 
 ## Start editing
+
+[Open Svelo](https://svelo.nachoestevo.com/) on a device with WebGL 2. The studio works without an account. Click the Svelo logo for the [guide](https://svelo.nachoestevo.com/guide/).
+
+- **Install and work offline.** In Studio settings, choose **Save offline** and wait for **Ready offline**. [Install Svelo](docs/offline.md) to open it in its own window. The editor and models use about 50 MB.
+- **Open a local folder.** Press **B → Open folder** to review new files before import. [Rescan or export to a folder](docs/folders.md) on supported browsers. Single file downloads and batch ZIPs remain available.
+- **Protect your library.** Check **Projects → Browser storage** to request persistent storage. Keep separate project backups. A local server and the public site have separate libraries. [Move an edit between them](docs/offline.md#protect-your-edits-when-changing-addresses).
+
+### Run locally
 
 On macOS, double-click **Open Svelo.command**. On any platform with Node.js and npm, run the following from the project folder.
 
@@ -19,7 +27,7 @@ npm start
 
 Open [127.0.0.1:4173](http://127.0.0.1:4173/). No package installation or Blood compiler is needed to use the editor. The server listens on the loopback interface. Keep the terminal open while you work.
 
-[Explore five editable examples](http://127.0.0.1:4173/docs/examples/index.html). Move the divider to compare the original and the result. Choose **Edit in Svelo → Open copy** to inspect the steps or try a different edit.
+[Explore five editable examples](https://svelo.nachoestevo.com/docs/examples/). Move the divider to compare the original and the result. Choose **Edit in Svelo → Open copy** to inspect the steps or try a different edit.
 
 1. Start with **Fitz Roy** or drop photos onto the studio. The first sample has a reversible edit called *Andean light*. Imported photos start untouched. The filename menu includes photo information, copy and paste, sample visibility and removal.
 2. Choose **Edit**. Click **Auto** for a starting exposure, then drag sliders or type exact values. Double-click a label to reset its control. Hold the backslash key to see the original with the current framing.
@@ -45,7 +53,7 @@ Earlier RAW edits retain their original rendering. Choose **Make linear copy** o
 
 ## Point Color and Skin
 
-**Editing a high-ISO portrait?** Open the [local RAW comparison](http://127.0.0.1:4173/tests/portrait.html) and click a cheek or eyelash. Compare two versions of **Protect skin** with the same noise settings, then see the separate effect of **Skin** color uniformity. The file stays out of the library. [Six camera files, results and limitations](docs/portrait-raw.md).
+**Editing a high-ISO portrait?** Open the [local RAW comparison](https://svelo.nachoestevo.com/portrait/) and click a cheek or eyelash. Compare two versions of **Protect skin** with the same noise settings, then see the separate effect of **Skin** color uniformity. The file stays out of the library. [Six camera files, results and limitations](docs/portrait-raw.md).
 
 ![Point Color in Skin mode with a sampled cheek, three uniformity controls and a subject selection button](docs/images/skin.jpg)
 
@@ -76,7 +84,7 @@ Choose **Masks → Sky → Replace sky**. Drag one of four skies into place or a
 
 ## Patch
 
-[Try the three wires over Shinjuku](http://127.0.0.1:4173/?example=patch). Open a copy and press **Q**. Each wire has its own path. Toggle a repair to check the lettering behind it at 100%.
+[Try the three wires over Shinjuku](https://svelo.nachoestevo.com/?example=patch). Open a copy and press **Q**. Each wire has its own path. Toggle a repair to check the lettering behind it at 100%.
 
 ![A split view of the Shinjuku signs before and after removing three overhead wires](docs/images/patch-examples.jpg)
 
@@ -151,6 +159,8 @@ If the preview fails, check WebGL 2 and hardware acceleration. If an export runs
 
 ## Development
 
+Production deploys from `main`. Run `npm run build:site` and `npm run preview` to inspect the static build. See [Vercel deployment and checks](docs/deployment.md).
+
 The checked-in WebAssembly module was built with [Blood 0.0.24](https://github.com/anomalyco/blood/releases/tag/v0.0.24), a pre-alpha toolchain. Rebuilding also needs `wasm-ld` on PATH, at `engine/.tools/bin/wasm-ld`, or through `BLOOD_WASM_LD`.
 
 ```sh
@@ -164,7 +174,7 @@ For an optional [browser test run](docs/validation.md#automated-browser-checks),
 
 The [Blood engine](engine/src/) meters RAW previews, estimates noise from native camera samples, computes camera and white-balance transforms, blends HueSatMaps, builds a 4,096-sample tone response and a separate creative LUT, and computes the RGB histogram. The [GPU renderer](render/) applies spatial filtering, color, masks and effects. A bounded window draws high-resolution zooms. The [test report](docs/validation.md) includes browser checks, measurements and reproduction steps.
 
-The bundled [LibRaw decoder](assets/raw/README.md) with [parallel X-Trans support](assets/raw/xtrans/README.md), [Little CMS proof engine](assets/proof/LICENSE) and [selection models and runtime](assets/subject/NOTICE) handle camera files, ICC conversions and interactive masks. They load from the local server. Svelo requires no cloud inference, account or external CDN.
+The bundled [LibRaw decoder](assets/raw/README.md) with [parallel X-Trans support](assets/raw/xtrans/README.md), [Little CMS proof engine](assets/proof/LICENSE) and [selection models and runtime](assets/subject/NOTICE) handle camera files, ICC conversions and interactive masks. They load from the same origin as the editor. Svelo requires no cloud inference, account or external CDN.
 
 ### Research notebook
 
