@@ -1,3 +1,4 @@
+import {bindRawDetail} from './raw-detail.js'
 import {uploadP3} from './p3.js'
 import {createScene,creativeGrade} from './scene.js'
 import {bindOptics} from './optics.js'
@@ -129,6 +130,7 @@ export function createPipeline(gl, engine) {
   function draw(texture, settings, view, input, tile, options = {}) {
     const grade=input.scene?creativeGrade(settings):settings
     scene.bind(input.scene,settings,options,!!grade)
+    bindRawDetail(gl,u,engine,input,settings)
     const key = grade&&JSON.stringify(colorKeys.map(name => grade[name]))
     if (grade&&key !== lastColors) {
       const {data, grid} = engine.renderLut(grade)

@@ -31,6 +31,7 @@ export function viewport(ctx,renderer) {
     })
     $('zoom-label').firstElementChild.textContent=zoom?zoom+'%':'Fit'
     $('zoom').value=zoom
+    $('detail-zoom')?.setAttribute('aria-pressed',zoom===100)
     $('zoom').title=zoom?zoom+'%':'Fit · '+Math.round(fit*100)+'%'
     $('compare').classList.toggle('active',ctx.compare)
     $('compare').setAttribute('aria-pressed',!!ctx.compare)
@@ -193,5 +194,5 @@ export function viewport(ctx,renderer) {
     $('strip').hidden=!$('strip').hidden
     $('film').classList.toggle('active',$('strip').hidden)
   }
-  return {layout,rebuild,pick,fit:()=>setZoom(0),sync:()=>align?.()}
+  return {layout,rebuild,pick,setZoom,fit:()=>setZoom(0),sync:()=>align?.()}
 }

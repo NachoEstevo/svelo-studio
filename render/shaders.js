@@ -1,3 +1,4 @@
+import {rawDetailShader} from './raw-detail.js'
 import {sceneUniforms,sceneShader} from './scene.js'
 import {opticsShader} from './optics.js'
 import {rangeShader} from './brush.js'
@@ -51,10 +52,13 @@ vec3 gridIndex(vec3 c) {
     return index + max(c - gridBreaks.z, 0.0) * gridScale.w;
 }
 
+${rawDetailShader}
+
 // Sample ungraded pixels so strong tonal adjustments don't create false edges.
 vec3 detailFilter(vec2 uv, vec3 color) {
     vec2 stepUV = 1.0 / sourceRect.zw;
-    if (detail.x > 0.0 || detail.y > 0.0) {
+    if (adaptiveDetail) color=adaptiveFilter(uv,stepUV,color);
+    else if (detail.x > 0.0 || detail.y > 0.0) {
         vec3 filtered = color;
         float total = 1.0;
         float sigma = 0.025 + 0.18 * detail.x;

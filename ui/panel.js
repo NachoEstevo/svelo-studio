@@ -1,5 +1,6 @@
 import {whiteBalance} from './camera.js'
 import {rawPanel} from './raw.js'
+import {detailPanel} from './detail.js'
 import {opticsPanel} from './optics.js'
 import {pointPanel} from './points.js'
 import {$,modes} from './shell.js'
@@ -11,7 +12,7 @@ import {stylesPanel,historyPanel} from './styles.js'
 import {setupInspector} from './inspector.js'
 import {graph,plot} from './histogram.js'
 import {buildGeometry} from './geometry.js'
-import {defaults,autoTone,light,color,detail,effects} from '../lib/settings.js'
+import {defaults,autoTone,light,color,detail,effects,rawDetailDefaults} from '../lib/settings.js'
 
 const sections=[
   ['sun','Light',light],
@@ -19,7 +20,7 @@ const sections=[
   ['curves','Tone curve',['curves'],toneCurve],
   ['mix','Color mixer',['hsl'],mixer],
   ['grade','Color grading',['grading','balance'],grade],
-  ['detail','Detail',detail],
+  ['detail','Detail',detail,detailPanel],
   ['effects','Effects',[...effects,'grainSize','roughness'],effectsPanel],
   ['mono','Monochrome',['mono'],monochrome],
   ['optics','Optics & repair',['optics','heals'],opticsPanel],
@@ -82,19 +83,6 @@ function adjustments(panel,ctx) {
         for(const key of ['vibrance','saturation'])slider(body,ctx,ctx.s,key)
       }
       else keys.forEach(key=>slider(body,ctx,ctx.s,key))
-      if(name==='detail'){
-        const sync=()=>{
-          for(const key of ['radius','masking']){
-            const row=body.querySelector('.'+key)
-            row.classList.toggle('inactive',!ctx.s.sharpen)
-            row.title=ctx.s.sharpen?'':'Increase Sharpening to see this adjustment.'
-          }
-        }
-        body.querySelector('.sharpen input[type=range]').addEventListener('input',sync)
-        body.addEventListener('focusout',sync)
-        body.addEventListener('dblclick',sync)
-        sync()
-      }
     }
     toggle.onclick=section.querySelector('.fold').onclick=()=>{
       if(open.has(name)) open.delete(name)
@@ -111,6 +99,7 @@ function adjustments(panel,ctx) {
       const base=defaults()
       keys.forEach(key=>ctx.s[key]=base[key])
       if(name==='color')ctx.s.kelvin=ctx.s.wbTint=0
+      if(name==='detail'&&ctx.scene)Object.assign(ctx.s,rawDetailDefaults)
       ctx.commit('Reset '+label.toLowerCase())
       ctx.refresh()
     }
@@ -142,6 +131,7 @@ export function buildPanel(ctx,resetScroll=false) {
   else $('reset').onclick=()=>{
     const original=ctx.photo.data.history[0].settings
     ctx.s=defaults()
+    if(ctx.scene)Object.assign(ctx.s,rawDetailDefaults)
     ctx.s.cameraProfile=original.cameraProfile||''
     ctx.s.hueSatMap=!!original.hueSatMap
     ctx.commit('Reset all edits')

@@ -1,0 +1,248 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Luma · RAW noise and sharpening tests</title>
+<link rel="icon" href="../assets/luma.svg">
+<style>
+body{font:14px/1.6 system-ui;max-width:960px;margin:32px auto;padding:0 16px;background:#151619;color:#eee}
+canvas{width:100%;height:84px}pre{white-space:pre-wrap}
+</style>
+<h1>RAW noise and sharpening</h1>
+<p>Linear camera patches include gray and color noise, an edge between colors of equal brightness, fine stripes and a soft slanted edge. The measurements use the actual GPU output.</p>
+<canvas></canvas>
+<pre></pre>
+<script type="module">
+import {createRenderer} from '../render/index.js'
+import {sceneProxy} from '../lib/raw-scene.js'
+import {autoRawDetail} from '../lib/raw-detail.js'
+import {readRow} from './read-png.js'
+
+const canvas=document.querySelector('canvas')
+const log=s=>document.querySelector('pre').textContent+=s+'\n'
+const check=(name,ok)=>{
+  if(!ok)throw Error(name)
+  log('✓ '+name)
+}
+const pct=v=>(100*v).toFixed(1)+'%'
+const width=2304,height=96
+const matrix=[1,0,0,0,1,0,0,0,1]
+const scene={matrix,clipLevels:[1,1,1],whiteBalanceSource:'camera',xtrans:true}
+const raw16=new Uint16Array(width*height*4)
+const source={width,height,raw16,scene}
+const full={rawDetail:true,denoise:85,colorNoise:90,noiseDetail:50,sharpen:65,radius:1.4,masking:30}
+const edge=y=>1130+Math.floor(y/3)
+const weave=(x,y)=>Math.sin(Math.PI*(x+y*.5)/3)
+let seed=123456
+function noise(){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0
+  return seed/2147483648-1
+}
+for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  let light=.18,color=0
+  if(x<256)light+=.016*noise()
+  else if(x<512)color=.022*noise()
+  else if(x<704)color=x<640?.12:-.12
+  else if(x>=832&&x<1024)light+=.015*weave(x,y)
+  else if(x>=1088&&x<1216)light+=.10*Math.tanh((x-edge(y)+.5)/1.6)
+  else if(x>=1280&&x<1472)light+=.028*((x+y)%2?1:-1)
+  else if(x===1750)light=1
+  else {
+    // Grain and a diagonal pattern span the PNG16 and PNG8 tile boundaries.
+    light+=.039*weave(x,y)+.014*noise()
+    color=.018*noise()
+  }
+  const i=(y*width+x)*4
+  raw16[i]=Math.round((light+color)*65535)
+  raw16[i+1]=Math.round(light*65535)
+  raw16[i+2]=Math.round((light-color)*65535)
+  raw16[i+3]=65535
+}
+
+// The camera matrix is identity. Invert the sRGB display transfer before
+// computing camera luma and the independent red-minus-blue noise component.
+const linear=Array.from({length:256},(_,i)=>{
+  const c=i/255
+  return c<=.04045?c/12.92:((c+.055)/1.055)**2.4
+})
+const pos=(x,y)=>((height-1-y)*width+x)*4
+const luma=(p,i)=>(linear[p[i]]+2*linear[p[i+1]]+linear[p[i+2]])/4
+const chroma=(p,i)=>(linear[p[i]]-linear[p[i+2]])/2
+function rms(p,a,b,component=luma) {
+  let sum=0,n=0,squares=0
+  for(let y=8;y<height-8;y++)for(let x=a;x<b;x++){
+    const v=component(p,pos(x,y))
+    sum+=v
+    squares+=v*v
+    n++
+  }
+  return Math.sqrt(Math.max(0,squares/n-(sum/n)**2))
+}
+const grayNoise=p=>rms(p,8,248)
+const colorNoise=p=>rms(p,264,504,chroma)
+const texture=p=>rms(p,848,1008)
+const speckle=p=>rms(p,1296,1456)
+function gradient(p) {
+  let total=0
+  for(let y=8;y<height-8;y++)total+=luma(p,pos(edge(y),y))-luma(p,pos(edge(y)-1,y))
+  return total/(height-16)
+}
+const same=(p,q)=>p.every((v,i)=>v===q[i])
+
+let r,gl
+function draw(s,options){
+  r.draw(s,options)
+  const bytes=new Uint8Array(width*height*4)
+  gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,bytes)
+  return bytes
+}
+
+function checkNoise(original) {
+  const gray=draw({rawDetail:true,denoise:90})
+  const color=draw({rawDetail:true,colorNoise:90})
+  const lightGain=grayNoise(gray)/grayNoise(original)
+  const colorGain=colorNoise(color)/colorNoise(original)
+  check('Gray RMS noise reduced by '+pct(1-lightGain),lightGain<.80)
+  check('Color RMS noise reduced by '+pct(1-colorGain),colorGain<.80)
+  check('Reduction does not add a cast to gray or brightness variation to the color field',
+    rms(gray,8,248,chroma)<.001&&rms(color,264,504)<.0015)
+  check('Luminance adjustment leaves isolated color noise alone',Math.abs(colorNoise(gray)/colorNoise(original)-1)<.025)
+  check('Color adjustment leaves isolated gray noise alone',Math.abs(grayNoise(color)/grayNoise(original)-1)<.025)
+  const contrast=p=>chroma(p,pos(639,48))-chroma(p,pos(640,48))
+  const edgeGain=contrast(color)/contrast(original)
+  check('Color contrast on adjacent equal-luma pixels retained at '+pct(edgeGain),edgeGain>.95&&edgeGain<1.02)
+  const smooth=draw({rawDetail:true,denoise:90,noiseDetail:0})
+  const protectedFrame=draw({rawDetail:true,denoise:90,noiseDetail:100})
+  const gain=texture(protectedFrame)/texture(original)
+  check('High detail protection retains '+pct(gain)+' stripe contrast and exceeds minimum protection',
+    gain>.75&&texture(protectedFrame)>texture(smooth)*1.05)
+}
+
+function checkAuto() {
+  // A separate low-contrast scene lets the meter find flat patches as
+  // well as a coherent edge. Both kinds of noise cover the whole sensor.
+  const clean={...source,raw16:new Uint16Array(raw16.length)}
+  const noisy={...source,raw16:new Uint16Array(raw16.length)}
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const i=(y*width+x)*4
+    const value=.20+.085*Math.tanh((x-edge(y)+.5)/1.6)
+    const signal=Math.round(value*65535)
+    clean.raw16.set([signal,signal,signal,65535],i)
+    const gray=signal+Math.round(.014*noise()*65535)
+    const offset=Math.round(.018*noise()*65535)
+    noisy.raw16.set([gray+offset,gray,gray-offset,65535],i)
+  }
+  const low=autoRawDetail(r.engine,clean),high=autoRawDetail(r.engine,noisy)
+  check('Auto selects stronger reduction for the noisy exposure',high.denoise>low.denoise&&high.colorNoise>low.colorNoise)
+  r.setSource(noisy)
+  const original=draw({}),auto=draw(high)
+  const gray=grayNoise(auto)/grayNoise(original),color=colorNoise(auto)/colorNoise(original)
+  check('Auto reduces gray noise by '+pct(1-gray)+' and color noise by '+pct(1-color),
+    gray<.85&&color<.85)
+  check('Auto preserves soft-edge contrast',gradient(auto)>=.95*gradient(original))
+  r.setSource(source)
+}
+
+function checkSharpening(original) {
+  const settings={rawDetail:true,sharpen:85,radius:1.5}
+  const sharp=draw(settings)
+  const boost=gradient(sharp)/gradient(original)
+  check('X-Trans sharpening increases the slanted-edge gradient by '+pct(boost-1),boost>1.04)
+  let excess=0
+  for(let y=8;y<height-8;y++)for(let x=edge(y)-12;x<=edge(y)+12;x++){
+    const v=luma(sharp,pos(x,y))
+    excess=Math.max(excess,v-.28,.08-v)
+  }
+  check('Slanted-edge overshoot stays below 10% of the step',excess<.02)
+  check('Radius changes edge contrast',gradient(draw({...settings,radius:.6}))!==gradient(sharp))
+  const masked=draw({...settings,masking:95})
+  check('Edge masking suppresses sharpening on noisy gray',grayNoise(masked)<grayNoise(sharp))
+  r.setSource({...source,scene:{...scene,xtrans:false}})
+  const generic=draw(settings)
+  const ratio=speckle(sharp)/speckle(generic)
+  check('X-Trans reduces alternating-pixel contrast by '+pct(1-ratio)+' relative to generic RAW',ratio<.99)
+  check('X-Trans keeps the slanted edge within 10% of generic sharpening',gradient(sharp)>.9*gradient(generic))
+  r.setSource(source)
+}
+
+async function checkSeams(frame) {
+  const y=48
+  const compare=(row,edge,scale)=>{
+    let peak=0
+    for(let x=edge-16;x<edge+16;x++)for(let c=0;c<3;c++)
+      peak=Math.max(peak,Math.abs(frame[pos(x,y)+c]-Math.round(row[x*4+c]/scale)))
+    return peak
+  }
+  const png=await r.exportImage(source,full,{type:'image/png'})
+  const bitmap=await createImageBitmap(png)
+  const surface=document.createElement('canvas')
+  surface.width=width
+  surface.height=height
+  const ctx=surface.getContext('2d')
+  ctx.drawImage(bitmap,0,0)
+  bitmap.close()
+  check('PNG8 matches the preview at the 2048 px seam',compare(ctx.getImageData(0,y,width,1).data,2048,1)<=1)
+  if(r.highPrecision){
+    const png16=await r.exportImage(source,full,{type:'image/png',bitDepth:16})
+    const row=await readRow(png16,width,y)
+    const peak=Math.max(compare(row,768,257),compare(row,1536,257))
+    check('PNG16 matches the preview at both seams within '+peak+' display levels',peak<=1)
+  }
+  r.setSource(sceneProxy(source,576),source)
+  const region=r.draw(full,{viewport:{x:.27,y:.2,w:.16,h:.6}})
+  check('100% zoom uses the full-resolution source',region&&canvas.width<width)
+  const row=new Uint8Array(160*4)
+  const x=700
+  gl.readPixels(x-Math.round(region.x*width),canvas.height-1-y+Math.round(region.y*height),
+    160,1,gl.RGBA,gl.UNSIGNED_BYTE,row)
+  check('Native zoom agrees across the 768 px seam',row.every((v,i)=>Math.abs(v-frame[pos(x,y)+i])<=1))
+}
+
+function benchmark() {
+  const w=2560,h=1707,buffer=new Uint16Array(w*h*4)
+  for(let i=0;i<buffer.length;i+=raw16.length)buffer.set(raw16.subarray(0,buffer.length-i),i)
+  r.setSource({scene:{...scene},raw16:buffer,width:w,height:h})
+  const modes=[['No detail',{}],['Classic',{...full,rawDetail:false}],['X-Trans',full]]
+  const times=modes.map(()=>[])
+  // Rotate order, vary exposure and wait for GPU completion after each draw.
+  for(let i=0;i<48;i++)for(let j=0;j<modes.length;j++){
+    const k=(i+j)%modes.length
+    const s={...modes[k][1],exposure:.01*i}
+    const start=performance.now()
+    r.draw(s)
+    r.sample(.5,.5)
+    if(i>=6)times[k].push(performance.now()-start)
+  }
+  for(const [i,[name]] of modes.entries()){
+    const t=times[i].sort((a,b)=>a-b)
+    const median=(t[20]+t[21])/2
+    log(name+' · 2560 × 1707 draw + readback median '+median.toFixed(2)+' ms')
+  }
+}
+
+try{
+  r=await createRenderer(canvas)
+  gl=canvas.getContext('webgl2')
+  r.display.set('srgb')
+  r.setSource(source)
+  const original=draw({})
+  const zero=draw({rawDetail:true,noiseDetail:100,radius:3,masking:90})
+  check('Zero strengths bypass the filter exactly',same(original,zero))
+  check('Before shows the original camera samples',same(original,draw(full,{split:1})))
+  check('Legacy mode ignores new controls',same(original,draw({rawDetail:false,colorNoise:100})))
+  const classic=draw({denoise:90,sharpen:50})
+  check('Existing edits keep classic detail processing',
+    same(classic,draw({rawDetail:false,denoise:90,sharpen:50,colorNoise:100,noiseDetail:100})))
+  checkNoise(original)
+  checkAuto()
+  checkSharpening(original)
+  const frame=draw(full)
+  const site=pos(1750,48)
+  check('A fully clipped site stays unchanged',same(original.slice(site,site+4),frame.slice(site,site+4)))
+  await checkSeams(frame)
+  if(new URLSearchParams(location.search).has('bench'))benchmark()
+  check('No WebGL errors',gl.getError()===gl.NO_ERROR)
+  document.body.dataset.result='pass'
+}catch(error){
+  document.body.dataset.result='fail'
+  log('ERROR '+error.message)
+  throw error
+}finally{r?.dispose()}
+</script></html>

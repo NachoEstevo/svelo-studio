@@ -43,7 +43,7 @@ export async function createRenderer(canvas) {
       upload(gl, texture, normalized)
       normalized.width = 0
     } else upload(gl, texture, image)
-    input = { scene:image.scene,p3:image.p3, width, height, x: 0, y: 0, w: width, h: height }
+    input = { scene:image.scene,p3:image.p3,sensor:image.scene?(fullSize||image):null, width, height, x: 0, y: 0, w: width, h: height }
     original = fullSize
     frame = null
     zoom.reset()
@@ -54,7 +54,11 @@ export async function createRenderer(canvas) {
     if (gl.isContextLost()) throw Error('The graphics context was lost. Reload the page.')
     const region = original && options.viewport && !options.uncropped
       ? zoom.prepare(original, settings, options.viewport, input) : null
-    if(region){region.input.scene=input.scene;region.input.p3=input.p3}
+    if(region){
+      region.input.scene=input.scene
+      region.input.p3=input.p3
+      region.input.sensor=input.sensor
+    }
     const view = region?.view ?? geometry(input.width, input.height, settings, options.uncropped)
     const tile = region?.tile ?? { x: 0, y: 0, w: view.width, h: view.height }
     if (canvas.width !== tile.w) canvas.width = tile.w

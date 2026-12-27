@@ -125,7 +125,7 @@ async function rewriteManifest(blob,edit) {
   const view = new DataView(bytes.buffer)
   const end = 44+view.getUint32(8,true)
   const data = JSON.parse(await blob.slice(44,end).text())
-  assert.equal(data.renderer,4)
+  assert.equal(data.renderer,5)
   edit(data)
   const manifest = new TextEncoder().encode(JSON.stringify(data))
   view.setUint32(8,manifest.length,true)
@@ -215,4 +215,34 @@ test('Projects link DCPs by exact hash across all revisions without publishing p
       }
     }
   } finally { cameraProfiles.delete(id) }
+})
+
+test('New RAW detail survives projects while previous renderers keep classic filtering',async()=>{
+  const item=photo()
+  item.data.process='scene'
+  const classic={...defaults(),denoise:42,sharpen:30}
+  record(item.data,classic,'Classic detail')
+  const legacy=await rewriteManifest(await packProject(item,file),manifest=>{
+    manifest.renderer=4
+    for(const {settings} of manifest.data.history) {
+      for(const name of ['rawDetail','colorNoise','noiseDetail'])delete settings[name]
+    }
+  })
+  const restored=await restoreProject(library,await readProject(legacy))
+  assert.deepEqual(restored.data,item.data)
+  const next={...classic,rawDetail:true,colorNoise:64,noiseDetail:29,radius:1.3,masking:65}
+  record(item.data,next,'Adaptive detail')
+  item.data.cursor=1
+  const sidecar=await packProject(item,file,true)
+  assert.deepEqual((await readProject(sidecar)).data,item.data)
+  assert.equal(styleFrom(next).rawDetail,undefined)
+  assert.equal(applyStyle({...next},classic).rawDetail,true)
+  assert.equal(applyStyle({...classic},next).rawDetail,false)
+  await assert.rejects(readProject(await rewriteManifest(sidecar,m=>{m.renderer=4})),/damaged/)
+  for(const [field,value] of [['noiseDetail',101],['colorNoise',-1],['rawDetail',1],['radius',4]]) {
+    const invalid=await rewriteManifest(sidecar,m=>{m.data.history[2].settings[field]=value})
+    await assert.rejects(readProject(invalid),/settings/)
+  }
+  item.data.process='p3'
+  await assert.rejects(packProject(item,file),/settings/)
 })
