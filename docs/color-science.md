@@ -15,7 +15,7 @@ Start with **Even hue** at 45%, **Even chroma** at 24% and **Even lightness** at
 
 ## What we could measure
 
-- [4,304 installed Camera Raw profiles](profile-analysis.md) exposed two illuminants and two color matrices each. Only 1,119 declared a hue/saturation map, while 4,299 declared a look table and 2,927 a tone curve. These are structural observations from published DNG tags. No proprietary table values, coefficients or program code were extracted. The distribution says nothing about which profile a user actually chooses.
+- [4,304 installed Camera Raw profiles](profile-analysis.md) exposed two illuminants and two color matrices each. Only 1,119 declared a hue/saturation map, while 4,299 declared a look table and 2,927 a tone curve. These are structural observations from published DNG tags. The survey recorded tag counts and dimensions. [Luma’s HueSatMap reader](huesat.md) loads the user’s own tables locally. The repository contains no vendor profiles. The distribution says nothing about which profile a user actually chooses.
 - [Five lab profiles and 4,913 test colors](paper-comparison.md) showed materially different soft proofs. In one matched-intent comparison, the same blue patch came back as RGB 69,104,205 through Bay Photo Rag and 48,100,201 through WhiteWall Photo Rag. A proof needs a lab, process, surface, profile revision and rendering intent. These were software simulations.
 - [An exposure test](color-accuracy.md) isolated our own interpolation error. With the same number of samples, placing more near black and at the clipping transition brought the largest gray-ramp error from 18 to 1 level out of 255. This conclusion is limited to exposure alone. It gives us a practical test for future renderer changes.
 

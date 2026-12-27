@@ -26,6 +26,33 @@ export function showIlluminants(ctx) {
   $('illuminant-b').textContent=amount+'%'
 }
 
+function profileMap(parent,ctx,profile) {
+  const map=profile.hueSatMap
+  if(!map){
+    const hint=document.createElement('p')
+    hint.className='hint'
+    hint.textContent=profile.hueSatWarning || (Object.hasOwn(profile,'hueSatMap')
+      ? 'Matrices only. This profile has no HueSatMap.'
+      : 'Reimport this DCP to check for a HueSatMap.')
+    parent.append(hint)
+    return
+  }
+  const [h,s,v]=map.dims
+  const shape=v===1?h+'×'+s:h+'×'+s+'×'+v
+  const encoding=v===1?'':map.encoding?' · sRGB':' · Linear'
+  const count=map.tables.length===2?'2 maps':'1 map'
+  parent.insertAdjacentHTML('beforeend',`<label class="row profile-map">
+    HueSatMap <small aria-hidden="true">${shape} · ${count}${encoding}</small>
+    <input type="checkbox" id="hue-sat-map" aria-describedby="profile-map-hint">
+  </label><p class="hint" id="profile-map-hint">Adjusts hue, saturation and brightness.</p>`)
+  const toggle=$('hue-sat-map')
+  toggle.checked=!!ctx.s.hueSatMap
+  toggle.onchange=()=>{
+    ctx.s.hueSatMap=toggle.checked
+    ctx.commit(toggle.checked?'HueSatMap · On':'HueSatMap · Off')
+  }
+}
+
 export function cameraPanel(parent,ctx) {
   const {scene,photo,s}=ctx
   if(scene.whiteBalanceSource!=='camera'||!scene.model)return
@@ -49,6 +76,7 @@ export function cameraPanel(parent,ctx) {
       <span>${a} K <b id="illuminant-a"></b></span><i></i><span><b id="illuminant-b"></b> ${b} K</span>
     </div>`)
     showIlluminants(ctx)
+    profileMap(select.closest('.camera-profile'),ctx,profile)
   }
   function apply(id){
     if(photo!==ctx.photo||s!==ctx.s)return
@@ -58,6 +86,7 @@ export function cameraPanel(parent,ctx) {
       return notify('This profile cannot resolve the current white balance.',5000)
     }
     s.cameraProfile=id
+    s.hueSatMap=!!activeProfile(ctx.scene,s)?.hueSatMap
     ctx.commit('Camera profile')
     ctx.refresh()
   }

@@ -11,6 +11,7 @@ Keep first edits simple. A photographer should be able to sample a cheek, see wh
 | [Optics and repair](optics.md) | Trace a perspective guide, adjust radial distortion and color fringes, or move a repair source. | Preview, native zoom and tiled export agree on tested fixtures. |
 | Looks and black & white | Mix monochrome channels, tune grain size and roughness, import or save LUTs and use global presets. | Local corrections stay with the image. A grade that exceeds the six-sample limit stops before replacing edits. |
 | [Camera files](raw.md) | Develop supported RAWs to linear camera data. Meter and adjust signed, extended-range values before rendering. Reopen older edits or develop a copy. | Real CR2, ARW, NEF and RAF smoke tests. Generated DNG ramps and a color outside sRGB survive the relevant high-precision path. |
+| [DCP HueSatMap](huesat.md) | Toggle the camera color correction independently of the profile matrices. | Linear and sRGB value lookup, one or two tables, Blood meter, P3 preview and PNG16 export. |
 | [Camera color](white-balance.md) | Select a matching dual-illuminant profile, set Kelvin and tint, sample a neutral or restore recorded gains. | Reversed illuminants, analog gain, body calibration, spectral reference and DCP relinking. |
 | [Channel reconstruction](reconstruction.md) | Estimate missing color in partially saturated camera channels. | One and two lost channels, conflicting edges, complete clipping, zoom and tile seams. |
 | [Fujifilm X-Trans](fuji.md) | Edit the linear preview during full-quality development. | On one 26 MP X-T4 RAF the editor was usable in 1.80–2.30 seconds. Early and late exports matched byte for byte. |
@@ -30,7 +31,7 @@ Keep first edits simple. A photographer should be able to sample a cheek, see wh
 
 ### 2. Characterize cameras and physical displays
 
-- Evaluate DCP hue/saturation maps separately from creative look tables, profile curves and exposure offsets. Compare [channel reconstruction](reconstruction.md) with bracketed exposures on hair, clouds and colored LEDs.
+- Measure HueSatMap color error on physical targets under both calibration lights and intermediate temperatures. Evaluate creative look tables, profile curves and exposure offsets separately. Compare [channel reconstruction](reconstruction.md) with bracketed exposures on hair, clouds and colored LEDs.
 - Validate P3 panels with independent measurements. Assess high-precision raster reimport, a P3-input proof and explicit LUT primaries. Keep HDR delivery behind a verified display and file path.
 - Compare RAW development against a separate decoder and measured charts under known illuminants. Report per-camera errors and clipping. Maintain a small redistributable camera corpus with reference outputs.
 

@@ -11,6 +11,7 @@ Results from a local Apple M4 Pro on December 26, 2026. The reference run used N
 | `npm test` | 109 Node tests, followed by the compiled engine checks. Includes crop and mask transforms, history, Lab, CIEDE2000, export metadata, 56 global color controls and 96 tone ramps. |
 | `node tests/color-accuracy.mjs` | Compares an RGB16F interpolation model to an independent exposure reference. [Results and assumptions](color-accuracy.md). |
 | [Renderer and 24 MP benchmark](http://127.0.0.1:4173/tests/renderer.html?stress) | Geometry, alpha, split view, sample readings, overlays, masks, detail, supported encoders, seams, zoom versus export, and timings. |
+| [HueSatMap](http://127.0.0.1:4173/tests/huesat.html) | Compare GPU output with Blood on dual 2D and 3D tables, white balance, masks, extended highlights, tiled P3 export and the original frame. |
 | [Library checks](http://127.0.0.1:4173/tests/library.html) | Checks include DCP relinking, file retention, LUT naming and archival, thumbnail recovery, undo, history branching and storage fallback. Uses a temporary database. |
 | [Point Color](http://127.0.0.1:4173/tests/points.html) | Skin uniformity, lightness, hue wrap, independent samples, mask scope, monochrome and LUTs. |
 | [RAW and PNG](http://127.0.0.1:4173/tests/raw.html) | Generated DNG, library reload, malformed inputs, precision through the GPU, P3 gamut and PNG metadata. |

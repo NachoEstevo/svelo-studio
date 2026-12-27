@@ -140,8 +140,10 @@ export function buildPanel(ctx,resetScroll=false) {
   setupInspector(ctx)
   if(done) $('done').onclick=()=>ctx.switchMode('edit')
   else $('reset').onclick=()=>{
+    const original=ctx.photo.data.history[0].settings
     ctx.s=defaults()
-    ctx.s.cameraProfile=ctx.photo.data.history[0].settings.cameraProfile||''
+    ctx.s.cameraProfile=original.cameraProfile||''
+    ctx.s.hueSatMap=!!original.hueSatMap
     ctx.commit('Reset all edits')
     ctx.refresh()
   }

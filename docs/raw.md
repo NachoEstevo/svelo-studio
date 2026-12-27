@@ -10,7 +10,7 @@ On supported [Fujifilm X-Trans RAFs](fuji.md) the editor opens an interactive li
 
 ### What the controls do
 
-- **Camera profile** offers the default transform, a compatible DNG profile and matching local DCPs. The two-light indicator tracks the relative matrix weights. See [Camera color and white balance](white-balance.md) for the calculation and supported controls.
+- **Camera profile** offers the default transform, a compatible DNG profile and matching local DCPs. The two-light indicator tracks the relative matrix weights. With [HueSatMap](huesat.md) enabled, the same balance blends the two camera color tables. A single table covers both lights. See [Camera color and white balance](white-balance.md) for the calculation and supported controls.
 
 - **Auto** uses a [Blood light meter](../engine/src/meter.blood) on at most 65,536 samples of the whole preview. It combines the median log luminance with a log mean after trimming 10% at either end. It aims for 18% gray and limits the result using the 99.5th percentile of the brightest RGB component, the five global light controls and the available roll-off. A second click gives the same EV at unchanged settings.
 - **Highlight guide** compares the camera channels with estimated clipping limits in red. Amber marks pixels above reference white after global exposure, white balance and calibration. The count uses the full preview before tone mapping, masks, cropping and creative edits. Zoom into small reflections to inspect them. Demosaicing and averaging can hide a saturated photosite. The meter cannot diagnose a sensor pixel with certainty.

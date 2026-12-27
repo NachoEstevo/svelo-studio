@@ -4,7 +4,7 @@ import { download } from './dialogs.js'
 import { styleFrom } from '../lib/settings.js'
 import { packProject, readProject, restoreProject } from '../lib/project.js'
 import { historyLabel } from '../lib/history.js'
-import { cameraProfiles, profileIds } from '../lib/local-profiles.js'
+import { profileNeedsFile, profileIds } from '../lib/local-profiles.js'
 
 async function storage(library) {
   const el=$('project-storage')
@@ -143,7 +143,7 @@ function setupRecovery(ctx,lock) {
 
 function reviewProject(ctx,project) {
   const {source,data,original,tables,profiles}=project
-  const missing=profiles.filter(({id})=>!cameraProfiles.has(id))
+  const missing=profiles.filter(({id})=>profileNeedsFile(data,id))
   const looks=projectLooks(data)
   modal(original?'Open project':'Open sidecar',`
     <p><strong>${escape(source.name)}</strong><br>${source.width} × ${source.height} px · ${data.history.length} history steps · ${tables.length} LUTs</p>

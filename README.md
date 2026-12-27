@@ -29,10 +29,10 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173/). No package installation or Blood 
 
 ## Develop a RAW
 
-![Luma with dual-illuminant weights, channel reconstruction and a 4900 K P3 edit from a Nikon D750](docs/images/scene-linear.jpg)
+![Luma with dual-illuminant weights, HueSatMap, channel reconstruction and a 4900 K P3 edit from a Nikon D750](docs/images/scene-linear.jpg)
 
 1. Drop in a supported camera file. **Auto** meters the scene and sets exposure. On a Fujifilm X-Trans RAF you can start editing while **Refining…** is visible. For the tested X-T4 file, the editor was ready in 2.30 seconds in Chrome and 1.80 seconds in WebKit. Export waits for the full-quality result.
-2. Expand **RAW**. Choose **Camera default**, a compatible profile embedded in a DNG or **DCP** to load a dual-illuminant profile for this camera model. The scale shows the contribution from each light. Luma reads calibration matrices and leaves creative looks separate.
+2. Expand **RAW**. Choose **Camera default**, a compatible profile embedded in a DNG or **DCP** to load a dual-illuminant profile for this camera model. The scale shows the contribution from each light. If the profile contains a supported [HueSatMap](docs/huesat.md), toggle it to compare its color correction with the matrices alone. Reimport older DCPs once to load their tables.
 3. Under **Color**, choose **As shot**, select a lighting preset, set **Temperature** from 2,000 to 25,000 K or use the eyedropper on neutral gray. Fine-tune **Tint**. Available controls depend on the camera metadata.
 4. Turn on **Highlight guide**. Amber indicates values above reference white. Red indicates likely camera clipping. Reduce exposure and inspect at 100%. Try **Reconstruct channels** on partially clipped areas, then adjust **Highlight roll-off** and **Highlight color blend**. Fully clipped areas have no surviving channel to guide recovery.
 5. Click **P3** or **sRGB** under the image. **Auto** checks both the screen and the browser. The inspector and histogram follow the preview. The export setting is independent.

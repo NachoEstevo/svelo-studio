@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cubes } from '../engine/cube.js'
-import { newEdits, defaults, record } from '../lib/settings.js'
+import { newEdits, defaults, record, styleFrom, applyStyle } from '../lib/settings.js'
 import { newPoint } from '../lib/points.js'
 import { newMask } from '../lib/geo.js'
 import { readProject, packProject, restoreProject } from '../lib/project.js'
 import { cameraProfiles,prepareProfile } from '../lib/local-profiles.js'
-import { profileFixture } from './profile-fixture.js'
+import { profileFixture, mapTags } from './profile-fixture.js'
 import { batchJobs, exportNames } from '../lib/project-batch.js'
 import { checksum, zipPhotos } from '../lib/project-zip.js'
 
@@ -125,7 +125,7 @@ async function rewriteManifest(blob,edit) {
   const view = new DataView(bytes.buffer)
   const end = 44+view.getUint32(8,true)
   const data = JSON.parse(await blob.slice(44,end).text())
-  assert.equal(data.renderer,3)
+  assert.equal(data.renderer,4)
   edit(data)
   const manifest = new TextEncoder().encode(JSON.stringify(data))
   view.setUint32(8,manifest.length,true)
@@ -142,6 +142,7 @@ test('Version one and two projects preserve the previous process without enablin
       delete manifest.profiles
       const s=manifest.data.history[0].settings
       delete s.cameraProfile
+      delete s.hueSatMap
       delete s.kelvin
       delete s.wbTint
       if (version===1) {
@@ -155,24 +156,58 @@ test('Version one and two projects preserve the previous process without enablin
   }
 })
 
+test('Version three keeps embedded camera matrices without activating any map',async()=>{
+  const item=photo()
+  item.data.process='scene'
+  item.data.history[0].settings.cameraProfile='embedded'
+  const legacy=await rewriteManifest(await packProject(item,file),manifest=>{
+    manifest.renderer=3
+    delete manifest.data.history[0].settings.hueSatMap
+  })
+  const restored=await restoreProject(library,await readProject(legacy))
+  assert.deepEqual(restored.data,item.data)
+  item.data.history[0].settings.hueSatMap=true
+  const mislabeled=await rewriteManifest(await packProject(item,file),manifest=>{manifest.renderer=3})
+  await assert.rejects(readProject(mislabeled),/damaged/)
+})
+
+test('HueSatMap is a per-photo boolean tied to the selected camera profile',async()=>{
+  const item=photo()
+  item.data.process='scene'
+  const initial=item.data.history[0].settings
+  initial.hueSatMap=true
+  await assert.rejects(packProject(item,file),/settings/)
+  initial.cameraProfile='embedded'
+  initial.hueSatMap=1
+  await assert.rejects(packProject(item,file),/settings/)
+  initial.hueSatMap=true
+  const style=styleFrom(initial)
+  assert.equal(style.hueSatMap,undefined)
+  assert.equal(style.cameraProfile,undefined)
+  assert.equal(applyStyle(defaults(),initial).hueSatMap,false)
+  assert.equal(applyStyle({...initial},defaults()).hueSatMap,true)
+})
+
 test('Projects link DCPs by exact hash across all revisions without publishing profile data',async()=>{
   const item=photo()
   item.data.process='scene'
   item.data.history[0].settings.cameraProfile='embedded'
-  const dcp=new Blob([profileFixture()])
+  const dcp=new Blob([profileFixture(mapTags())])
   const {id,profile}=await prepareProfile(dcp,'Luma Generated RGGB')
-  record(item.data,{...defaults(),cameraProfile:id,kelvin:3400,wbTint:-12},'DCP')
+  record(item.data,{...defaults(),cameraProfile:id,hueSatMap:true,kelvin:3400,wbTint:-12},'DCP')
   record(item.data,{...defaults(),cameraProfile:id,kelvin:4500},'White balance')
   item.data.cursor=0
   await assert.rejects(packProject(item,file),/DCP/)
-  cameraProfiles.set(id,profile)
   try {
+    cameraProfiles.set(id,{...profile,hueSatMap:null})
+    await assert.rejects(packProject(item,file),/HueSatMap/)
+    cameraProfiles.set(id,profile)
     for (const sidecar of [true,false]) {
       const blob=await packProject(item,file,sidecar)
       const restored=await readProject(blob)
       assert.deepEqual(restored.profiles,[{id,name:profile.name}])
       assert.deepEqual(restored.data,item.data)
-      assert.doesNotMatch(await blob.text(),/colorMatrices|forwardMatrices|Luma Generated RGGB/)
+      assert.doesNotMatch(await blob.text(),/colorMatrices|forwardMatrices|Luma Generated RGGB|"dims"|"encoding"/)
       assert.equal(blob.size,44+new DataView(await blob.slice(0,44).arrayBuffer()).getUint32(8,true)+(sidecar?0:file.size))
       for (const profiles of [[],[{id:'0'.repeat(64),name:'Wrong'}],[{id,...profile}]]) {
         const damaged=await rewriteManifest(blob,manifest=>{manifest.profiles=profiles})
