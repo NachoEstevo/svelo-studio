@@ -88,7 +88,7 @@ function removeDialog(ctx,cube) {
   $('confirm-lut').onclick=async()=>{
     try {
       if(used) await ctx.library.archiveCube(cube.id,true)
-      else await ctx.library.removeCube(cube.id)
+      else if (!await ctx.library.removeCube(cube.id)) notify('Another edit uses this LUT. It was archived.')
       $('dialog').close()
       ctx.refresh()
     }catch(e){$('dialog').close();notify(e.message)}

@@ -16,11 +16,14 @@ The editor changes the visible library after a removal commits. An aborted remov
 
 A [referenced shoot](shoot.md) publishes all copies in one transaction. On browsers with Web Locks, it stages original files individually. Reopening checks the stored original keys and skips active writers in other tabs. Svelo removes abandoned copies only after checking that no photo or shared reference still owns them.
 
+If another tab removes a LUT while you are editing, Svelo protects the table used by your photo. Deleting a LUT checks the saved history of every photo, including undo and redo. A table still in use moves to **Archived LUTs**. If deletion finished first, a subsequent edit using the table still open in this tab saves an archived copy with that revision. Failed or conflicting edits roll both changes back. Reopen **LUTs → Archived LUTs** to restore a table to the active list.
+
 ## Reproduce
 
 The following browser checks use randomly named test databases and request deletion on completion. Run them from the local Svelo server in a disposable browser context.
 
 - [Storage and multi-tab tests](../tests/storage.html) inject an original read failure, an IndexedDB quota error and explicit transaction aborts. They check separate connections, rapid edits, retry, active-photo rescue, DCP and LUT restoration, deletion and recovery rollback.
+- [LUT persistence](../tests/storage-luts.html?stress) uses two independent page contexts to check both write orders, simultaneous writes, redo, quota failure, retry, stale revisions and reusing a local LUT in a project or shoot. It reopens the library and saves another portable project to verify each restored dependency.
 - [Interrupted writers](../tests/storage-interrupt.html) destroy a same-origin frame during an edit, recovery write, project restore, deletion or shoot import. Each operation is interrupted during preparation, after submitting the transaction and after acknowledgement. A new connection checks the complete old or new state, media keys and dependencies. This exercises abrupt document teardown. It does not simulate a power failure.
 - [Scale test](../tests/storage-scale.html?stress) imports the eight bundled full-size JPEGs 16 times, applies separate edits and ratings, saves 16 recovery points and reopens every record. The [long mask test](../tests/mask-history.html) covers 80 brush edits on a single photo.
 
@@ -32,5 +35,7 @@ In isolated Chrome 159 and WebKit 26 contexts, all 28 storage checks and all 15 
 | WebKit 26 | 5,845 ms | 4 ms |
 
 The run used 98.1 MiB of JPEG files. Reopen time measures the library and thumbnail records before full-resolution decoding. Chrome heap samples every 100 ms peaked at 2.9 MiB of used JavaScript heap and 27.3 MiB of backing storage. These are sampled figures for this test page. They exclude decoder, GPU, database, browser-process and operating-system memory. The WebKit run checked functionality without a heap measurement.
+
+The LUT test timed five groups of 80 acknowledged saves per photo after warm-up. Each photo had seven history steps. Median time per write was 0.159 ms without a LUT and 0.163 ms with a 65³ Display P3 LUT in Chrome 159. WebKit 26 recorded 0.225 ms in both cases. A normal save checks only the keys of referenced tables. The full history scan runs only for a requested deletion.
 
 An additional Chrome UI check set an isolated test origin’s storage quota to 4 MiB. A JPEG with 5 MiB of trailing random test bytes stayed temporary while a smaller JPEG persisted. The temporary photo could be saved as a project. Raising the test quota to 64 MiB and retrying preserved the original and rating exactly once after reload. WebKit exercised the same flow using a simulated write failure. These tests used disposable contexts with no access to an existing browser profile.
