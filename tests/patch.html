@@ -12,6 +12,7 @@ import {patchPins} from '../lib/patch.js'
 import {readRow} from './read-png.js'
 import {bundledRepairs,tokyoWires} from './patch-scenes.js'
 import {checkWireDetail} from './patch-wire.js'
+import {checkTransmission} from './patch-transmission.js'
 
 const preview=document.querySelector('canvas'),output=document.querySelector('pre')
 function check(name,ok) {
@@ -136,6 +137,7 @@ try {
   await bundledRepairs(renderer,preview,check)
   await tokyoWires(renderer,preview,check)
   await checkWireDetail(renderer,preview,check)
+  await checkTransmission(renderer,preview,check)
   document.body.dataset.result='pass'
 } catch(error) {
   output.textContent+='ERROR '+error.message

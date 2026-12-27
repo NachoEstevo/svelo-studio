@@ -8,9 +8,11 @@ import {defaults,newEdits,record} from '../lib/settings.js'
 import {transform} from '../lib/geo.js'
 import {sensorToFrame} from '../lib/optics.js'
 import {movePatch,patchPins} from '../lib/patch.js'
+import {wireSignal} from '../lib/wire-signal.js'
 import {packProject,readProject,prepareProject} from '../lib/project.js'
 import {fingerprintBlob} from '../lib/fingerprint.js'
 import {readRows} from './read-png.js'
+import {rawTransmission} from './patch-transmission.js'
 
 const tick=()=>new Promise(requestAnimationFrame)
 const now=()=>performance.now()
@@ -38,7 +40,7 @@ function repairs(w,h,diameter,n,dense) {
   })
 }
 
-async function timePin(renderer,w,h,settings,log) {
+async function timePin(renderer,source,w,h,settings,log) {
   log('Moving one pin, draw plus one pixel readback. Median / p95, 25 samples after warmup.')
   // The last case reproduces a fractional radius where sqrt(r²) / r
   // rounds below one on a 2560 × 1707 proxy of a 4416 × 2944 JPEG.
@@ -47,6 +49,7 @@ async function timePin(renderer,w,h,settings,log) {
   for(const [width,n,shortSide] of cases) {
     const relative=shortSide?Math.min(w,h)/shortSide:1
     const marks=repairs(w,h,width*relative,n,true)
+    for(const mark of marks)mark.wireSignal=wireSignal(mark,source)
     for(const count of [8,16]) {
       const heals=marks.slice(0,count)
       const last=heals.at(-1),times=[]
@@ -153,10 +156,12 @@ export async function runPatchStress(canvas,file,log) {
     log(w+' × '+h+', '+renderer.display.space)
     const settings={...defaults(),exposure:.17}
     if(source.scene)Object.assign(settings,{rawDetail:true,sharpen:17,denoise:31})
-    await timePin(renderer,w,h,settings,log)
+    await timePin(renderer,source,w,h,settings,log)
     const data=newEdits('patch-test')
     if(process)data.process=process
     for(const patch of repairs(w,h,source.scene?16:8,35,false)) {
+      const signal=wireSignal(patch,source)
+      if(signal)patch.wireSignal=signal
       settings.heals.push(patch)
       record(data,settings,'Add patch')
     }
@@ -167,7 +172,8 @@ export async function runPatchStress(canvas,file,log) {
       transform(settings,action)
       record(data,settings,action)
     }
-    log('Checking 12 curves and four lines after perspective, rotation and mirroring.')
+    log('Checking 12 curves and four lines after perspective, rotation and mirroring. '+
+      settings.heals.filter(p=>p.wireSignal).length+' stored wire signals.')
     const before=await output(renderer,canvas,source,settings,log)
     const photo={name:file.name,width:w,height:h,rating:0,data}
     const parsed=await readProject(await packProject(photo,file))
@@ -181,8 +187,12 @@ export async function runPatchStress(canvas,file,log) {
     bind(renderer,source)
     const after=await output(renderer,canvas,source,restored,log)
     check(before===after,'Restored project changed PNG bytes')
-    renderer.draw(restored)
     log('✓ Restored project reproduced the exact PNG.')
+    if(source.scene) {
+      await rawTransmission(renderer,canvas,source,log)
+      bind(renderer,source)
+    }
+    renderer.draw(restored)
   } finally {
     renderer.dispose()
     releaseRawFrame(source)

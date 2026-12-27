@@ -194,6 +194,7 @@ export function opticalDrag(ctx,e,rect) {
   const [x0,y0]=frameToSensor(view,...start)
   if(current && (e.altKey || ctx.patchSource===current)) {
     if(current.mode==='auto')current.mode='heal'
+    delete current.wireSignal
     Object.assign(current,{sx:x0,sy:y0})
     ctx.patchSource=null
     ctx.commit('Patch · Source')
@@ -222,7 +223,10 @@ export function opticalDrag(ctx,e,rect) {
       if(list!==ctx.s.heals || !ctx.opticTool)return
       if(!hit && Math.hypot(ev.clientX-e.clientX,ev.clientY-e.clientY)<4) return
       const [x,y]=frameToSensor(view,...across(ev,rect))
-      if(patch && !hit.source) Object.assign(repair,movePatch(before,before.x+x-x0,before.y+y-y0))
+      if(patch && !hit.source){
+        delete repair.wireSignal
+        Object.assign(repair,movePatch(before,before.x+x-x0,before.y+y-y0))
+      }
       else if(!hit||hit.source) Object.assign(repair,{sx:x,sy:y})
       else Object.assign(repair,{x,y})
       showOptics(ctx)
@@ -237,6 +241,10 @@ export function opticalDrag(ctx,e,rect) {
         showOptics(ctx)
         ctx.draw()
         return
+      }
+      if(patch&&!hit.source){
+        if(repair.x===before.x&&repair.y===before.y)Object.assign(repair,before)
+        else ctx.fitWire(repair)
       }
       ctx.commit(patch?'Move patch':hit?'Move repair':'Add repair')
       ctx.refresh()

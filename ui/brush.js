@@ -1,4 +1,4 @@
-import {clamp,drag,$} from './shell.js'
+import {clamp,drag,dragActive,$} from './shell.js'
 import {slider,tabs} from './controls.js'
 import {button} from './icons.js'
 import {newMask,orientedRatio} from '../lib/geo.js'
@@ -26,7 +26,7 @@ export async function addBitmapMask(ctx,bitmap,label,point,signal){
 export function resizeBrush(ctx,event) {
   if((event.ctrlKey||event.metaKey)&&!event.getModifierState('AltGraph'))return
   const width=document.querySelector('[data-brush-width]')
-  if(!width||ctx.subjectPick||ctx.compare)return
+  if(!width||ctx.subjectPick||ctx.compare||dragActive())return
   event.preventDefault()
   width.dispatchEvent(new CustomEvent('resize-brush',{detail:event.key===']'?1:-1}))
 }

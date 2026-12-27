@@ -1,4 +1,5 @@
 import {patchPins} from '../lib/patch.js'
+import {wireSignal} from '../lib/wire-signal.js'
 
 // Fixed RGB offsets keep the wire faint on both dark and bright surfaces.
 // The trace follows the mark with a subpixel wobble. Alternate smooth
@@ -63,21 +64,27 @@ export async function measureWireDetail(renderer,display,photo,check) {
   ctx.putImageData(frame,0,0)
   renderer.setSource(source)
   const marked=draw([]),legacy=draw(heals)
-  const current=draw(heals.map(s=>({...s,wireDetail:true})))
+  const detail=heals.map(s=>({...s,wireDetail:true}))
+  const local=draw(detail)
+  const measured=detail.map(s=>({...s,wireSignal:wireSignal(s,source)}))
+  const current=draw(measured)
   if(check) {
-    // Reuse the path references. The texture cache must notice just the
-    // flag changing, even with identical control points and source pins.
+    check('Sparse canvas samples agree with the original pixels',measured.some(s=>s.wireSignal) &&
+      measured.every(s=>JSON.stringify(s.wireSignal)===JSON.stringify(wireSignal(s,frame))))
+    // The texture cache must notice changes to the signal alone.
+    const previous=draw(detail)
+    check('Local-only Auto is identical after clearing the signal',local.every((v,i)=>v===previous[i]))
     const back=draw(heals.map(s=>({...s,wireDetail:false})))
     check('Legacy Auto is identical after switching back',legacy.every((v,i)=>v===back[i]))
     for(const mode of ['heal','clone']) {
       const manual=heals.map(s=>({...s,mode}))
-      const a=draw(manual),b=draw(manual.map(s=>({...s,wireDetail:true})))
+      const a=draw(manual),b=draw(manual.map(s=>({...s,wireDetail:true,wireSignal:[1,.06,.05]})))
       check(mode+' is independent of the Auto wire profile',a.every((v,i)=>v===b[i]))
     }
     const x=Math.floor(w*.47),y=Math.floor(h*.3),radius=4
     const path=[[.1,y/h],[x/w,y/h],[x/w,.9]]
     const corner={...heals[0],...patchPins(path,w,h,radius),radius:1000*radius/Math.min(w,h)}
-    const a=draw([corner]),b=draw([{...corner,wireDetail:true}])
+    const a=draw([corner]),b=draw([{...corner,wireDetail:true,wireSignal:[1,.06,.05]}])
     let painted=0,different=0
     for(let j=y-radius;j<y+radius;j++)for(let i=x-radius;i<x+radius;i++) {
       const p=4*(j*w+i)
@@ -90,29 +97,48 @@ export async function measureWireDetail(renderer,display,photo,check) {
   for(const p of centers) {
     const contrast=difference(clean,p-12*w,clean,p+12*w)
     const group=contrast<6?'smooth':contrast>35?'edge':'texture'
-    const row=totals[group]??={count:0,before:0,legacy:0,current:0}
+    const row=totals[group]??={count:0,before:0,legacy:0,local:0,current:0}
     row.count++
     row.before+=difference(marked,p,clean)
     row.legacy+=difference(legacy,p,clean)
+    row.local+=difference(local,p,clean)
     row.current+=difference(current,p,clean)
   }
   return totals
 }
 
 export async function checkWireDetail(renderer,display,check) {
+  const p3=document.createElement('canvas')
+  p3.width=256
+  p3.height=64
+  p3.p3=true
+  const paint=p3.getContext('2d',{colorSpace:'display-p3',willReadFrequently:true})
+  if(paint?.getContextAttributes?.().colorSpace==='display-p3') {
+    paint.fillStyle='color(display-p3 .92 .23 .12)'
+    paint.fillRect(0,0,256,64)
+    paint.fillStyle='color(display-p3 .88 .19 .08)'
+    paint.fillRect(0,32,256,1)
+    const mark={mode:'auto',wireDetail:true,path:[[.05,32.5/64],[.95,32.5/64]],radius:2000/64}
+    const expected=wireSignal(mark,paint.getImageData(0,0,256,64,{colorSpace:'display-p3'}))
+    const measured=wireSignal(mark,p3)
+    check('Sparse samples retain out-of-sRGB channel values in Display P3',
+      expected && measured && measured.every((v,i)=>Math.abs(v-expected[i])<.005))
+    paint.clearRect(0,0,192,64)
+    check('Transparent regions cannot reuse samples from the previous image',!wireSignal(mark,p3))
+  }
   const totals={}
   for(const name of [1,4,5,'portrait']) {
     const file=await fetch('../assets/photos/'+name+'.jpg').then(r=>r.blob())
     const result=await measureWireDetail(renderer,display,file,name===5?check:null)
     for(const [group,row] of Object.entries(result)) {
-      const bucket=totals[group]??={count:0,before:0,legacy:0,current:0}
+      const bucket=totals[group]??={count:0,before:0,legacy:0,local:0,current:0}
       for(const key of Object.keys(row))bucket[key]+=row[key]
     }
   }
   for(const group of ['smooth','texture','edge']) {
-    const {count,before,legacy,current}=totals[group]
+    const {count,before,legacy,local,current}=totals[group]
     const mean=sum=>(sum/count).toFixed(2)
-    check('Faint wires on '+group+' areas, mean RGB error '+mean(legacy)+' → '+mean(current)+
-      ' (marked '+mean(before)+')',count>200 && current<legacy*.93 && (group==='edge'||current<before))
+    check('Faint wires on '+group+' areas, mean RGB error '+mean(local)+' → '+mean(current)+
+      ' (marked '+mean(before)+')',count>200 && current<legacy*.93 && current<local && current<before)
   }
 }

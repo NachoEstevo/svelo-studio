@@ -20,6 +20,8 @@ Keep the downloaded file as a backup. Browser edits after a download stay in the
 
 Before trying an alternate grade, open **Projects → Local recovery point → Create point**. This keeps one checkpoint for the current photo, including LUTs and full history. **Recover copy** opens the checkpoint as a separate photo even if later edits replaced the redo branch. **Replace point** atomically updates it. Removing the photo or clearing browser data deletes its checkpoint. Download a project for an independent backup.
 
+Renderer 20 stores the light loss measured along faint wires in qualifying [Auto patches](optics.md). The measurement travels with the repair so a different preview size, monitor or zoom level does not change it. The studio measures again when you move the patch, resize it or switch back to Auto. Earlier patches keep their existing result on opening.
+
 Renderer 19 keeps new [brush and automatic masks](masks/painting.md#mask-position) attached to the photo during straightening, perspective and lens corrections. Earlier masks keep their saved frame positions. A project can contain both kinds.
 
 Renderer 18 improves fine detail where new automatic patches cross an edge. Earlier repairs keep their original behavior. Renderer 17 supports brush widths below 1% of the short side. Version 16 introduced [linked masks](masks/combine.md), local highlights, tint and density. Version 15 added [signal-aware noise reduction](iso-check/README.md) and version 14 added explicit LUT color spaces. Earlier LUTs keep their original interpretation.

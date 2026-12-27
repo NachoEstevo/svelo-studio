@@ -30,9 +30,13 @@ export function patchPanel(area,ctx,current,update) {
   modes.id='patch-modes'
   choose.append(modes)
   tabs(modes,['Auto','Heal','Clone'],patchModes.indexOf(target.mode),i=>{
+    if(target.mode===patchModes[i])return
     target.mode=preset(ctx).mode=patchModes[i]
     ctx.patchSource=null
-    if(current) ctx.commit('Patch · '+['Auto','Heal','Clone'][i])
+    if(current){
+      ctx.fitWire(current)
+      ctx.commit('Patch · '+['Auto','Heal','Clone'][i])
+    }
     ctx.refresh()
   })
   if(active && current && target.mode!=='auto') {
@@ -50,10 +54,18 @@ export function patchPanel(area,ctx,current,update) {
   slider(choose,controls,width,'width',{name:'Width (px)',brushWidth:active,range:[1,Math.max(1,Math.floor(100*px))],
     label:'Patch · Width',reset:pixels(defaults.radius),rollback(){
       // The displayed width rounds to a whole pixel. Keep the exact radius.
-      const r=target.radius,last=preset(ctx).radius
-      return ()=>{target.radius=r;preset(ctx).radius=last;update()}
-    },onInput:value=>{
+      const {radius,wireSignal}=target,last=preset(ctx).radius
+      return ()=>{
+        target.radius=radius
+        preset(ctx).radius=last
+        if(wireSignal)target.wireSignal=wireSignal
+        else delete target.wireSignal
+        update()
+      }
+    },onInput:(value,done)=>{
       target.radius=preset(ctx).radius=Math.min(100,value/px)
+      if(current&&done)ctx.fitWire(current)
+      else delete target.wireSignal
       update()
     }})
   for(const [key,name] of [['feather','Feather'],['match','Match color'],['opacity','Opacity']]) {
@@ -161,6 +173,7 @@ export function paintPatch(ctx,view,e,rect,current) {
       if(settings!==ctx.s || ctx.opticTool!=='patch')return
       if(canceled){draft?.removeAttribute('d');return}
       const patch={...stroke(),mode,radius,feather,opacity,match,enabled:true,wireDetail:true}
+      ctx.fitWire(patch)
       ctx.healIndex=settings.heals.push(patch)-1
       ctx.commit('Add patch')
       ctx.refresh()

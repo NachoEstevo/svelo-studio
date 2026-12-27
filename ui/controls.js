@@ -1,4 +1,4 @@
-import {clamp,trackDrag,cancelDrag} from './shell.js'
+import {clamp,trackDrag,cancelDrag,dragActive} from './shell.js'
 
 const limits = {
   exposure:[-5,5,.01], straighten:[-45,45,.1], grain:[0,100], sharpen:[0,100],radius:[.5,3,.1],masking:[0,100],
@@ -47,7 +47,7 @@ export function slider(parent,ctx,target,key,opts={}) {
     const next=Number(clamp(value,min,max).toFixed(digits))
     target[key]=next
     sync()
-    opts.onInput?.(next)
+    opts.onInput?.(next,done)
     ctx.draw()
     if(done) ctx.commit(opts.label||name)
   }
@@ -70,25 +70,31 @@ export function slider(parent,ctx,target,key,opts={}) {
   }
   // WebKit can remove a slider without a change event if a shortcut
   // replaces the panel mid-drag. Restore it before detaching the control.
-  let cancelled=false
+  let cancelled=false,touched=false,held=false
   range.onpointerdown=e=>{
-    if(e.button!==0||!e.isPrimary)return
+    if(e.button!==0||!e.isPrimary||held)return
     cancelDrag()
-    const initial=target[key],restore=opts.rollback?.()
+    const initial=target[key],startPosition=range.value,restore=opts.rollback?.()
     cancelled=false
+    touched=false
+    held=true
     const stop=trackDrag(cancel)
     function finish(ev){
-      if(ev.pointerId!==e.pointerId)return
-      if(ev.type==='pointercancel')cancel()
-      else clear()
-    }
-    function clear(){
+      if(ev.type!=='blur'&&ev.pointerId!==e.pointerId)return
+      // Returning to the same displayed value need not fire change. Restore
+      // the original radius, sample fit or coupled range that input altered.
+      // A logarithmic track can also round two values to one thumb position.
+      const unchanged=target[key]===initial||range.value===startPosition
+      if(!cancelled&&(ev.type!=='pointerup'||(touched&&unchanged)))cancel()
+      held=false
       stop()
       window.removeEventListener('pointerup',finish,true)
       window.removeEventListener('pointercancel',finish,true)
+      window.removeEventListener('blur',finish)
     }
     function cancel(){
-      clear()
+      // The native thumb can keep emitting input until pointerup after Esc.
+      stop()
       cancelled=true
       target[key]=initial
       if(restore)restore()
@@ -98,9 +104,22 @@ export function slider(parent,ctx,target,key,opts={}) {
     }
     window.addEventListener('pointerup',finish,true)
     window.addEventListener('pointercancel',finish,true)
+    window.addEventListener('blur',finish)
   }
-  range.addEventListener('keydown',()=>{cancelled=false})
-  range.oninput=()=>cancelled?sync():update(fromTrack(),false)
+  range.addEventListener('keydown',e=>{
+    if(!e.key.startsWith('Arrow')&&!['Home','End','PageUp','PageDown'].includes(e.key))return
+    if(held||dragActive()){
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      return
+    }
+    cancelled=false
+  },true)
+  range.oninput=()=>{
+    if(cancelled)return sync()
+    touched=true
+    update(fromTrack(),false)
+  }
   range.onchange=()=>cancelled?sync():update(fromTrack(),true)
   field.onfocus=()=>{field.value=target[key];field.select()}
   field.onkeydown=e=>{

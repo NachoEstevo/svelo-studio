@@ -19,9 +19,12 @@ export function createPatches(gl,u) {
   // Paths are immutable. A source drag changes only the first texel.
   function bind(s,i) {
     const old=cache[i], path=s.path
-    const dx=s.sx-s.x, dy=s.sy-s.y
-    // Negative Auto uses the local wire profile. Older edits retain mode 0.
-    const mode=s.mode==='auto' && s.wireDetail ? -1 : patchModes.indexOf(s.mode)
+    // Auto has no manual displacement. Reuse those two floats for the
+    // sensor fit. Modes 0 and -1 preserve both earlier repair algorithms.
+    const detail=s.mode==='auto' && s.wireDetail
+    const signal=detail && s.wireSignal
+    const dx=signal?signal[1]:s.sx-s.x, dy=signal?signal[2]:s.sy-s.y
+    const mode=detail ? -1-(signal?.[0]||0) : patchModes.indexOf(s.mode)
     if(old?.path===path && old.dx===dx && old.dy===dy && old.mode===mode) return old.bounds
     const segments=Math.max(1,path.length-1)
     row.set([segments,mode,dx,dy])
@@ -131,7 +134,7 @@ float clearReach(vec2 p,vec2 n,vec3 core,float radius,float reach) {
 // Compare small opposing strips across the stroke. Prefer the shortest
 // crossing unless the surrounding structure continues along another slope.
 // A tap has no tangent, so search a half-circle of directions instead.
-float autoPatch(vec2 pixel,float radius,vec2 normal,vec2 delta,bool wireDetail,out vec2 donor,out vec3 bias) {
+float autoPatch(vec2 pixel,float radius,vec2 normal,vec2 delta,bool wireDetail,vec3 signal,out vec2 donor,out vec3 bias) {
     bool roundSpot=dot(normal,normal)<.5;
     float reach=max(1.16*radius,radius+.85);
     float neg=reach,pos=reach;
@@ -200,8 +203,21 @@ float autoPatch(vec2 pixel,float radius,vec2 normal,vec2 delta,bool wireDetail,o
     }
     // Skip taps, round caps and the outside of sharp bends. The tangent
     // through those pixels does not track the mark.
-    if(wireDetail && !roundSpot && best>.009 && best<10. && abs(dot(delta,vec2(normal.y,-normal.x)))<.01)
-        target=preserveDetail(pixel,normal,reach,dot(delta,normal),radius,target,best);
+    if(wireDetail && !roundSpot && best<10. && abs(dot(delta,vec2(normal.y,-normal.x)))<.01) {
+        float side=dot(delta,normal);
+        if(best>.009) target=preserveDetail(pixel,normal,reach,side,radius,target,best);
+        // If a strip would replace a strong edge under a faint wire, keep
+        // the visible texture and undo the estimated loss of light instead.
+        if(signal.x>0.) {
+            vec3 trace=patchRead(pixel).rgb;
+            vec3 encoded=sceneLinear?sqrt(max(trace,vec3(0.))):trace;
+            float falloff=1.1*(1.-smoothstep(.15,.89,abs(side)/radius));
+            vec3 estimate=max(encoded+(vec3(signal.y)+signal.z*encoded)*falloff,vec3(0.));
+            float weight=sceneLinear?smoothstep(.008,.045,length(sqrt(max(target,vec3(0.)))-estimate))
+                                    :smoothstep(.025,.12,length(target-estimate));
+            target=mix(target,sceneLinear?estimate*estimate:estimate,weight*signal.x);
+        }
+    }
     bias=target-base;
     // At textured borders, keep sites that already match the undamaged
     // side better than the mark at the center. Use the whole footprint in
@@ -267,7 +283,7 @@ float patchSource(int index,vec2 p,vec4 settings,float radius,out vec2 source,ou
     if(meta.y<=0.) {
         vec2 donor;
         bool detail=meta.y<0. && tracksWire(index,int(meta.x),nearest,pixel,normal,radius);
-        alpha*=autoPatch(pixel,radius,normal,delta,detail,donor,bias);
+        alpha*=autoPatch(pixel,radius,normal,delta,detail,vec3(-meta.y-1.,meta.zw),donor,bias);
         source=donor/sourceSize;
     } else {
         source=p+meta.zw;

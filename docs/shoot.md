@@ -34,7 +34,7 @@ Browsers without Web Locks use one in-memory transaction and accept up to 128 Mi
 
 ## Reproduce the checks
 
-- Run `node --test tests/shoot.test.js tests/project.test.js` for mixed renderer versions 1–19, invalid versions, alias conflicts, file verification and cancellation.
+- Run `node --test tests/shoot.test.js tests/project.test.js` for mixed renderer versions 1–20, invalid versions, alias conflicts, file verification and cancellation.
 - Open [shoot transactions](../tests/shoot.html) in a disposable browser context. It exercises a legacy JPEG edit, a linked sky and brush, a Display P3 PNG16 with distinct low bits and a DNG with an external DCP used only in redo. It checks cancellation, publication rollback, retry, a second active writer and removal of each shared copy.
 - [Interrupted writes](../tests/storage-interrupt.html) removes a test frame during staging, transaction submission and after acknowledgement, then reopens a separate connection.
 - [Shoot scale](../tests/shoot-scale.html?stress) uses the eight bundled JPEGs with unique trailing bytes to produce 128 distinct originals totaling 98.1 MiB. Each photo has its own edit and rating. The common LUT is a 33³ Display P3 table. The shoot file was 784,555 bytes. Every original and edit reopened in both browsers.

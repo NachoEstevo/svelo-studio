@@ -120,6 +120,7 @@ export function modal(title, html, cls='') {
 // Retiring a panel can remove its controls before lostpointercapture.
 // Finish the gesture once, while its original settings are still active.
 let interrupt
+export const dragActive=()=>!!interrupt
 export function cancelDrag() {
   if(!interrupt)return false
   interrupt()
@@ -129,9 +130,13 @@ export function cancelDrag() {
 export function trackDrag(cancel) {
   cancelDrag()
   interrupt=cancel
+  // A native slider can fire change on Tab before the pointer is up.
+  const leave=e=>{if(e.key==='Tab')cancel()}
+  window.addEventListener('keydown',leave,true)
   window.addEventListener('blur',cancel)
   return ()=>{
     window.removeEventListener('blur',cancel)
+    window.removeEventListener('keydown',leave,true)
     if(interrupt===cancel)interrupt=null
   }
 }
@@ -139,6 +144,10 @@ export function trackDrag(cancel) {
 export function drag(node, start) {
   node.onpointerdown = e => {
     if(e.button!==0||!e.isPrimary||interrupt)return
+    // We prevent the normal focus transfer below. Finish a typed value
+    // before the tool snapshots it, and release any focused mode button.
+    document.activeElement?.blur?.()
+    if(!node.isConnected)return
     const handlers=start(e)
     if(!handlers)return
     e.preventDefault()

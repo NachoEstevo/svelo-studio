@@ -1,4 +1,5 @@
 import {patchPins} from '../lib/patch.js'
+import {wireSignal} from '../lib/wire-signal.js'
 
 // Compare three rendered frames in the same color space. The clean frame
 // supplies ground truth including the detail outside the injected defects.
@@ -48,6 +49,7 @@ export async function measureRepairs(renderer,display,file,wireDetail=true) {
     add([[x,y]],6)
   }
   renderer.setSource(source)
+  for(const mark of heals)mark.wireSignal=wireSignal(mark,source)
   const marked=frame([]),fixed=frame(heals)
   const error=(p,j)=>Math.abs(p[j]-clean[j])+Math.abs(p[j+1]-clean[j+1])+Math.abs(p[j+2]-clean[j+2])
   let before=0,after=0,rest=0
@@ -83,7 +85,6 @@ export async function tokyoWires(renderer,display,check) {
   const image=await createImageBitmap(await fetch('../assets/photos/5.jpg').then(r=>r.blob()))
   const {width:w,height:h}=image
   renderer.setSource(image)
-  image.close()
   const wires=[
     [[1100,461.5],[1280,468.5],[1580,477.5],[1760,482.5],[2000,487.5],[2240,491.2],[2559,494.5]],
     [[1100,485.5],[1280,493.5],[1580,505.2],[1760,509.5],[2000,515.5],[2240,519.5],[2559,522.9]],
@@ -93,6 +94,8 @@ export async function tokyoWires(renderer,display,check) {
     ...patchPins(points.map(([x,y])=>[x/w,y/h]),w,h,4),mode:'auto',wireDetail:true,
     radius:4000/h,feather:22,opacity:100,match:90,enabled:true,
   }))
+  for(const mark of heals)mark.wireSignal=wireSignal(mark,image)
+  image.close()
   const copy=document.createElement('canvas')
   copy.width=w
   copy.height=180
