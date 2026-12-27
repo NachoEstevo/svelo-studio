@@ -49,7 +49,8 @@ Earlier RAW edits retain their original rendering. Choose **Make linear copy** o
 
 1. Press **D**, choose **Skin** and click **Try a sample portrait** or use your own photo. Sample a cheek in even light. Svelo uses the person's own color as the reference. It starts at 45% hue uniformity, 24% chroma uniformity and zero lightness uniformity to keep natural shading. No blur is applied.
 2. Click **Limit to subject**. Press **O** to switch between the selected range and the result. For spill onto hair or clothing, open **Refine range** or edit the generated mask with **M**. Try **Amount** to blend the whole adjustment.
-3. For arbitrary colors, choose **Color** and adjust hue, chroma and lightness independently. Add up to six samples. The eyedropper next to a hex value replaces a reference. You can also pin a patch with **I** and choose **Edit this color**.
+3. On a color RAW with **Detail → Adaptive** luminance reduction, try **Recover texture** at 100%. It follows the Skin sample, Amount and mask. [See the stage-light tests](docs/portrait-raw.md#recover-texture).
+4. For arbitrary colors, choose **Color** and adjust hue, chroma and lightness independently. Add up to six samples. The eyedropper next to a hex value replaces a reference. You can also pin a patch with **I** and choose **Edit this color**.
 
 | [Check the skin selection](docs/images/skin-selection.jpg) | [Select a subject](docs/images/subject.jpg) |
 | --- | --- |

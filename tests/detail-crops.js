@@ -27,7 +27,7 @@ function variation(bytes,size) {
 
 // Hold the gradient classes fixed across the denoise renderings. A pixel
 // must not move from an edge into the flat sample when it gets softer.
-function skinMetrics(bytes,size,reference) {
+export function skinMetrics(bytes,size,reference) {
   const light=new Float32Array(size*size)
   const red=new Float32Array(light.length),blue=new Float32Array(light.length)
   for(let i=0;i<light.length;i++){
@@ -179,6 +179,9 @@ export function comparePatch(renderer,canvas,image,patch,output,log,{skin=false,
     const space='display-p3'
     if(rgb&&oklch(rgb,space)[1]>=.004){
       const point={...newPoint(rgb,true),space}
+      const onlyTexture={...point,recoverTexture:true,uniformHue:0,uniformChroma:0}
+      const detail=capture('Recover texture',{...refined,points:[onlyTexture]})
+      log('Recover texture   '+skinMetrics(detail,size,baseline).values.join(' / '))
       const after=capture('v7 + Skin color',{...refined,points:[point]})
       compareSkinColor(latest,after,size,point,log)
     }else notice||='Center sample is too neutral for Point Color. Choose a different crop.'

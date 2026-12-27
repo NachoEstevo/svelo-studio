@@ -38,7 +38,7 @@ function select(left,top) {
     clearTimeout(urlTimer)
     urlTimer=setTimeout(()=>history.replaceState(null,'','?'+query),200)
     $('notice').textContent=notice||
-      'Compare v6 with v7 to see the updated filter. The last crop also applies Point Color → Skin using the center sample. Grain and texture both contribute to the measurements.'
+      'Compare the last two crops to v7. Recover texture uses only the sampled range. Skin color changes hue and chroma separately. Grain and texture both affect the measurements.'
     status('')
   }catch(error){
     $('notice').textContent=''

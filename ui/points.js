@@ -71,6 +71,7 @@ export function pointPanel(panel,ctx) {
     ctx.skin=!!i
     if(p&&ctx.sampling!=='add'&&ctx.skin!==p.skin){
       const defaults=newPoint(p.rgb,ctx.skin)
+      delete p.recoverTexture
       Object.assign(p,{...defaults,hue:p.hue,chroma:p.chroma,lightness:p.lightness,amount:p.amount,mask:p.mask,enabled:p.enabled})
       change('Switch to '+name(p))
     }else ctx.refresh()
@@ -151,7 +152,21 @@ export function pointPanel(panel,ctx) {
     control(body,'uniformHue','Even hue',[0,100])
     control(body,'uniformChroma','Even chroma',[0,100])
     control(body,'uniformLight','Even lightness',[0,100])
-    body.insertAdjacentHTML('beforeend','<p class="hint">Keep lightness at zero to preserve natural shading.</p><h3>Fine tune</h3>')
+    body.insertAdjacentHTML('beforeend','<p class="hint">Keep lightness at zero to preserve natural shading.</p>')
+    if(ctx.scene&&ctx.scene.whiteBalanceSource!=='monochrome'){
+      const ready=ctx.s.rawDetail&&ctx.s.denoise>0
+      body.insertAdjacentHTML('beforeend',`<div class="texture-guide">
+        <label><input type="checkbox" id="recover-texture" ${p.recoverTexture?'checked':''}
+          ${ready||p.recoverTexture?'':'disabled'} aria-describedby="recover-note">Recover texture</label>
+        <p class="hint" id="recover-note">${ready?'Keep fine detail in this range. Check the photo at 100%.':
+          'Set luminance noise reduction in Detail → Adaptive to enable recovery.'}</p></div>`)
+      $('recover-texture').onchange=e=>{
+        if(e.target.checked)p.recoverTexture=true
+        else delete p.recoverTexture
+        change(p.recoverTexture?'Recover skin texture':'Disable texture recovery')
+      }
+    }
+    body.insertAdjacentHTML('beforeend','<h3>Fine tune</h3>')
   }
   control(body,'hue','Hue shift',[-180,180],spectrum)
   control(body,'chroma','Chroma',[-100,100],'oklch('+L+' 0 '+hue+'),'+withHue(hue)+',oklch('+L+' '+(C*2)+' '+hue+')')
@@ -168,6 +183,6 @@ export function pointPanel(panel,ctx) {
   control(details,'lightRange','Lightness range',[1,100],null,base.lightRange)
   control(details,'softness','Softness',[0,100],null,base.softness)
   body.insertAdjacentHTML('beforeend',button('reset-point','Reset adjustment','reset','Reset sample','outline',15))
-  $('reset-point').onclick=()=>{Object.assign(p,base,{mask:p.mask});change('Reset sample')}
+  $('reset-point').onclick=()=>{delete p.recoverTexture;Object.assign(p,base,{mask:p.mask});change('Reset sample')}
   if(p.mask>=0)body.insertAdjacentHTML('beforeend','<p class="hint">Refine the selection in Masks. Turn off Show range to see the finished photo.</p>')
 }

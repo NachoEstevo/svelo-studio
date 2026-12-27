@@ -125,7 +125,7 @@ async function rewriteManifest(blob,edit) {
   const view = new DataView(bytes.buffer)
   const end = 44+view.getUint32(8,true)
   const data = JSON.parse(await blob.slice(44,end).text())
-  assert.equal(data.renderer,7)
+  assert.equal(data.renderer,8)
   edit(data)
   const manifest = new TextEncoder().encode(JSON.stringify(data))
   view.setUint32(8,manifest.length,true)
@@ -276,4 +276,18 @@ test('Protect skin keeps v6 history until a new adjustment opts into refinement'
   await assert.rejects(readProject(await rewriteManifest(sidecar,m=>{m.renderer=6})),/damaged/)
   const invalid=await rewriteManifest(sidecar,m=>{m.data.history[2].settings.skinRefine=1})
   await assert.rejects(readProject(invalid),/settings/)
+})
+
+test('Texture recovery is explicit, versioned and confined to a Skin point',async()=>{
+  const item=photo(),s=defaults()
+  const p={...newPoint([103,51,25],true),space:'display-p3',recoverTexture:true}
+  s.points=[p]
+  record(item.data,s,'Recover skin texture')
+  const blob=await packProject(item,file)
+  assert.deepEqual((await readProject(blob)).data.history[1].settings.points[0],p)
+  await assert.rejects(readProject(await rewriteManifest(blob,m=>{m.renderer=7})),/damaged/)
+  for(const step of [{skin:false},{recoverTexture:'yes'}]){
+    const bad=await rewriteManifest(blob,m=>Object.assign(m.data.history[1].settings.points[0],step))
+    await assert.rejects(readProject(bad),/Invalid editing/)
+  }
 })

@@ -55,9 +55,10 @@ vec3 gridIndex(vec3 c) {
 ${rawDetailShader}
 
 // Sample ungraded pixels so strong tonal adjustments don't create false edges.
-vec3 detailFilter(vec2 uv, vec3 color) {
+vec3 detailFilter(vec2 uv, vec3 color, out float recovered) {
+    recovered=0.;
     vec2 stepUV = 1.0 / sourceRect.zw;
-    if (adaptiveDetail) color=adaptiveFilter(uv,stepUV,color);
+    if (adaptiveDetail) color=adaptiveFilter(uv,stepUV,color,recovered);
     else if (detail.x > 0.0 || detail.y > 0.0) {
         vec3 filtered = color;
         float total = 1.0;
@@ -180,14 +181,15 @@ void main() {
     }
 
     float maskAlpha = 0.0;
-    vec3 color = opticalColor(uv,raw.rgb,original);
+    float recovered;
+    vec3 color = opticalColor(uv,raw.rgb,original,recovered);
     if(showDetailMask){ pixel=deliver(color,raw.a); return; }
     if(sceneLinear)color=sceneColor(color,raw.rgb,coord,reference,maskAlpha);
     else color=texture(colors,(gridIndex(color)+.5)/33.).rgb;
     if (baseOnly) { pixel=deliver(outputColor(color),raw.a); return; }
     if (pointCount>0) {
         float matte;
-        color=pointColor(color,coord,reference,matte);
+        color=pointColor(color,coord,reference,recovered,matte);
         if(rangeView>=0) {
             pixel=deliver(outputColor(mix(vec3(luminance(color)*.25),color,matte)),raw.a);
             return;

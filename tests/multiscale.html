@@ -12,6 +12,7 @@ canvas{width:100%;height:auto}pre{white-space:pre-wrap}
 import {createRenderer} from '../render/index.js'
 import {sceneProxy} from '../lib/raw-scene.js'
 import {readRow} from './read-png.js'
+import {checkSampleTexture} from "./portrait-texture.js"
 
 const canvas=document.querySelector('canvas')
 const log=s=>document.querySelector('pre').textContent+=s+'\n'
@@ -225,6 +226,7 @@ try{
     }))
   await checkSeams(result)
   checkSpecks()
+  checkSampleTexture(r,draw,measure,check,full,source,v=>reference=v)
   check('No WebGL errors',gl.getError()===gl.NO_ERROR)
   r.setSource(source)
   r.draw(full)

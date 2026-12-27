@@ -16,12 +16,12 @@ export function bindPoints(gl,u,settings,options) {
     refs.push(...oklch(p.rgb,p.space),p.mask)
     ranges.push(p.hueRange*Math.PI/180,p.chromaRange*.004,p.lightRange*.01,p.softness/100)
     shift.push(p.hue*Math.PI/180,p.chroma*.01,p.lightness*.0035,p.enabled?p.amount*.01:0)
-    match.push(p.uniformHue*.01,p.uniformChroma*.01,p.uniformLight*.01)
+    match.push(p.uniformHue*.01,p.uniformChroma*.01,p.uniformLight*.01,p.skin&&p.recoverTexture?1:0)
   }
   gl.uniform4fv(u.pointRef,refs)
   gl.uniform4fv(u.pointRange,ranges)
   gl.uniform4fv(u.pointShift,shift)
-  gl.uniform3fv(u.pointMatch,match)
+  gl.uniform4fv(u.pointMatch,match)
 }
 
 export const pointShader=`
@@ -29,7 +29,7 @@ uniform int pointCount, rangeView;
 uniform bool baseOnly,wide;
 uniform vec3 mono;
 uniform vec4 pointRef[6], pointRange[6], pointShift[6];
-uniform vec3 pointMatch[6];
+uniform vec4 pointMatch[6];
 
 vec3 linearize(vec3 c) {
     return mix(pow((c+.055)/1.055,vec3(2.4)),c/12.92,lessThanEqual(c,vec3(.04045)));
@@ -101,8 +101,9 @@ float rangeWeight(vec3 c,vec3 ref,vec4 spread) {
     float light=bandWeight(c.x-ref.x,spread.z,spread.w);
     return hue*chroma*light*smoothstep(.001,.012,c.y);
 }
-vec3 pointColor(vec3 src,vec2 coord,vec3 source,out float matte) {
+vec3 pointColor(vec3 src,vec2 coord,vec3 source,float recovered,out float matte) {
     vec3 c=polarLab(src),delta=vec3(0.);
+    float coverage=0.;
     matte=0.;
     for(int i=0;i<6;i++){
         if(i>=pointCount)break;
@@ -112,11 +113,22 @@ vec3 pointColor(vec3 src,vec2 coord,vec3 source,out float matte) {
         if(mask>=0) w*=mask<maskCount && shape[mask].w>.5 ? opacity(mask,coord,source):0.;
         if(i==rangeView) matte=w;
         if(w*edit.w<=0.)continue;
-        vec3 unify=pointMatch[i];
+        vec3 unify=pointMatch[i].xyz;
+        coverage=max(coverage,pointMatch[i].w*w*edit.w);
         // All ranges read the same base. Hue differences take the shortest arc.
         float targetC=mix(c.y,ref.y,unify.y)*(1.+edit.y);
         float lift=clamp(ref.x-c.x,-.09,.09)*unify.z*.55;
         delta+=w*edit.w*vec3(edit.z+lift,targetC-c.y,edit.x+arc(ref.z-c.z)*unify.x);
+    }
+    // Use the very same pre-correction range and mask as Show range.
+    // Overlapping samples cannot restore the same texture twice.
+    if(coverage>0.&&recovered!=0.) {
+        // Leave headroom for red gels and deep shadows on either output.
+        vec3 rgb=toSRGB*linearize(src);
+        float floorRGB=min(rgb.x,min(rgb.y,rgb.z));
+        float safe=smoothstep(.0008,.005,floorRGB)*(1.-smoothstep(.82,.98,c.x));
+        float limit=mix(.005,.016,smoothstep(.29,.55,c.x));
+        delta.x+=coverage*safe*clamp(c.x*recovered,-limit,limit);
     }
     return any(greaterThan(abs(delta),vec3(1e-7)))?displayLCH(c+delta):src;
 }

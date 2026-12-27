@@ -10,9 +10,10 @@ Each crop covers 80 × 80 native pixels. Set **View** to 100% for actual pixels 
 
 1. Compare **Detail off** and **Protection off**. Look for colored specks and uneven patches on the face. The second crop uses Auto noise reduction with sharpening off.
 2. Compare **Protect skin v6** with **Protect skin v7**. Look at fine, continuous lines such as eyelashes. In an even patch of skin, look for isolated bright and dark specks.
-3. Compare **v7 + Skin color** with **Protect skin v7**. This last step samples the center of the crop using the studio's 5 × 5 picker. It applies the default Skin correction globally, with hue uniformity 45, chroma uniformity 24 and lightness uniformity zero. Pick a different area if the sample is neutral.
+3. Compare **Recover texture** with v7 for the contribution from the sampled detail control alone.
+4. Compare **v7 + Skin color** with **Protect skin v7**. This last step samples the center of the crop using the studio's 5 × 5 picker. It applies the default Skin correction globally, with hue uniformity 45, chroma uniformity 24 and lightness uniformity zero. Pick a different area if the sample is neutral.
 
-In the editor, start with **Detail → Adaptive → Auto**. If strands start merging, raise **Preserve detail** or lower **Luminance**. For color, open **Point Color → Skin**, sample a representative midtone and turn on **Show range**. Restrict the point to a mask if a wall or another person shares the same color. The RAW noise filter and the sampled color adjustment are independent. The mask limits the color adjustment.
+In the editor, start with **Detail → Adaptive → Auto**. If strands start merging, raise **Preserve detail** or lower **Luminance**. For color, open **Point Color → Skin**, sample a representative midtone and turn on **Show range**. Restrict the point to a mask if a wall or another person shares the same color. The RAW noise filter and the sampled color adjustment are independent. The mask limits the color adjustment and optional **Recover texture**. The general **Protect skin** switch still applies to the entire image.
 
 ## Six camera files
 
@@ -48,4 +49,27 @@ Chrome 159 and WebKit 26 agreed at the precision shown. These are measurements o
 
 **Responsiveness.** On the Sony night file, median redraw with Auto detail, sharpening and histogram at a 1280 × 800 native viewport was 3.9 ms in Chrome and 4 ms in WebKit for both filters. At Fit, Chrome went from 6.7 to 6.8 ms and WebKit stayed at 7 ms. Each mode used 10 warm-ups and 60 exposure changes, alternating order. These timings exclude decoding, initial shader compilation and presentation.
 
-**Next check.** Capture fixed-framing ISO sequences with a low-noise reference, including mixed light, deeper shadows, different complexions and warm backgrounds. The current color gate can respond to objects and miss strongly lit skin. A smaller chromatic distance to a chosen sample alone cannot establish a better portrait.
+## Recover texture
+
+On a color camera RAW, use **Detail → Adaptive → Auto**. Open **Point Color → Skin**, pick a midtone and turn on **Recover texture**. Check the effect at 100%. If the light turns the whole scene a similar color, add a spatial mask. Set all three uniformity sliders to zero to work on texture alone. Turning off the point or its mask also turns off recovery.
+
+The filter examines the luminance removed by noise reduction. It retains the part supported by a local gradient and the difference between two neighborhood averages, bounded by the actual loss. It discounts isolated specks, deep shadows, channels close to clipping and areas already being sharpened. A small-signal estimate translates the residual into OKLab lightness. The Point Color matte and Amount apply it after the grade. Overlapping samples use the strongest weight. The unaltered base remains the reference for all samples.
+
+On a [repeatable red-light chart](http://127.0.0.1:4173/tests/multiscale.html) the slope against the clean texture went from 92.17% to 96.18%. Flat-patch RMS error rose 0.12%. The same color on a second target responded until a spatial mask excluded it. The blue control stayed byte-identical.
+
+### Six real exposures
+
+The [landmarks and measurement function](../tests/portrait-range.js) use the files and EV above. Each row uses its own 5 × 5 P3 sample, native 80 × 80 crops and Auto with sharpening off. The first two changes isolate recovery with uniformity set to zero. The last column measures the fraction of pixels in a separate control patch that changed by at least one sRGB display level with default Skin color alone. These are targeted probes of spill, not face recognition scores.
+
+| File | P3 sample | Flat Y change | Subtle gradient change | Control changed |
+| --- | --- | ---: | ---: | ---: |
+| Sony daylight | 130,104,97 | +0.02% | +0.08% | 0.5% |
+| Sony night | 170,136,137 | +0.59% | +1.36% | 0.2% |
+| X-T4 | 125,102,80 | +0.01% | +0.02% | 34.1% |
+| D810 | 96,75,55 | +0.17% | +0.29% | 77.1% |
+| X-H1 | 103,51,25 | +0.15% | +0.12% | 100% |
+| Z 50 | 73,51,37 | +1.55% | +1.92% | 43.7% |
+
+A radial mask centered on the cheek with a 140 px radius and 40% feather reduced the changed fraction to zero in every control, even with recovery enabled. A second musician in the Z 50 scene went from 77.2% changed to zero. These results check the mask boundary. They cannot establish subject-detection accuracy.
+
+On the X-H1 cheek and eye, the recovered signal peaked at just one display level. The strong eye gradient changed by +0.09%. Extreme red light leaves little channel headroom. The Z 50 was the most sensitive case, with a +3.53% change in strong cheek gradients. None of the six cheek patches acquired new 8-bit clipped pixels from recovery alone. The Zoom comparison, point reset, undo and redo were exercised in Chrome 159 and WebKit 26. The measured variation and missing clean skin references warrant keeping this adjustment optional.

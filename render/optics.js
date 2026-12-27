@@ -32,8 +32,8 @@ vec2 sensorUV(vec2 p) {
     return (p * sourceSize - sourceRect.xy) / sourceRect.zw;
 }
 
-vec3 sensorColor(vec2 uv,vec3 raw,vec2 p) {
-    vec3 color = detailFilter(uv,raw);
+vec3 sensorColor(vec2 uv,vec3 raw,vec2 p,out float recovered) {
+    vec3 color = detailFilter(uv,raw,recovered);
     if(showDetailMask) return color;
     vec2 redOffset = vec2(0.), blueOffset = vec2(0.);
     if (lensFringe.x != 0. || lensFringe.y != 0.) {
@@ -52,8 +52,8 @@ vec3 sensorColor(vec2 uv,vec3 raw,vec2 p) {
     return color;
 }
 
-vec3 opticalColor(vec2 uv,vec3 raw,vec2 original) {
-    vec3 color = sensorColor(uv,raw,original);
+vec3 opticalColor(vec2 uv,vec3 raw,vec2 original,out float recovered) {
+    vec3 color = sensorColor(uv,raw,original,recovered);
     for(int i=0;i<16;i++) {
         if(i>=healCount) break;
         vec4 pins = healPins[i];
@@ -65,7 +65,8 @@ vec3 opticalColor(vec2 uv,vec3 raw,vec2 original) {
         vec2 p = pins.zw + delta;
         vec2 srcUV = sensorUV(p);
         vec4 source = texture(photo,srcUV);
-        vec3 repair = sensorColor(srcUV,source.rgb,p);
+        float donorDetail;
+        vec3 repair = sensorColor(srcUV,source.rgb,p,donorDetail);
         if (!showDetailMask && settings.w>0.) {
             float difference=0.;
             float total=0.;
@@ -82,6 +83,7 @@ vec3 opticalColor(vec2 uv,vec3 raw,vec2 original) {
         }
         float alpha=(1.-smoothstep(1.-max(.001,settings.y),1.,r))*settings.z*source.a;
         color=mix(color,repair,alpha);
+        recovered=mix(recovered,donorDetail,alpha);
     }
     return sceneLinear?color:clamp(color,0.,1.);
 }

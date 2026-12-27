@@ -6,6 +6,9 @@ export function bindRawDetail(gl,u,engine,input,s,options) {
   const enabled = !!(scene && s.rawDetail && (s.denoise||color||s.sharpen))
   gl.uniform1i(u.adaptiveDetail,enabled)
   gl.uniform1i(u.showDetailMask,!!(enabled && s.sharpen && options.screen && options.detailMask))
+  const guided=enabled&&s.denoise&&scene.whiteBalanceSource!=='monochrome'&&
+    s.points?.some(p=>p.enabled&&p.skin&&p.recoverTexture&&p.amount)
+  gl.uniform1i(u.guidedTexture,!!guided)
   if (!enabled) return
   const {luma,chroma,confidence} = noiseReading(engine,sensor)
   // Box resampling lowers noise energy. Retain a little more than the
@@ -26,7 +29,7 @@ export function bindRawDetail(gl,u,engine,input,s,options) {
 }
 
 export const rawDetailShader = `
-uniform bool adaptiveDetail, showDetailMask, skinRefine;
+uniform bool adaptiveDetail, showDetailMask, skinRefine, guidedTexture;
 uniform vec4 noiseModel; // luma sigma, chroma sigma, sampling scale, X-Trans
 uniform vec2 noiseControls; // color amount, detail preservation
 uniform vec4 broadNoise; // coarse luma/chroma sigma, multiscale, skin protection
@@ -117,11 +120,12 @@ float sharpenCamera(vec2 uv,vec2 stepUV,float center,float cleaned,out float gat
     return clamp(delta,min(0.,lo-cleaned-margin),max(0.,hi-cleaned+margin));
 }
 
-vec3 adaptiveFilter(vec2 uv,vec2 stepUV,vec3 color) {
+vec3 adaptiveFilter(vec2 uv,vec2 stepUV,vec3 color,out float recovered) {
+    recovered=0.;
     vec3 bands=cameraBands(color);
     vec3 clean=bands;
     if(!showDetailMask&&(detail.x>0.||noiseControls.x>0.))
-        clean=skinRefine?cleanRefined(uv,stepUV,bands):cleanBands(uv,stepUV,bands);
+        clean=skinRefine||guidedTexture?cleanRefined(uv,stepUV,bands,recovered):cleanBands(uv,stepUV,bands);
     float gate=0.;
     if(detail.y>0.)clean.x+=sharpenCamera(uv,stepUV,bands.x,clean.x,gate);
     vec3 d=clean-bands;
@@ -130,6 +134,9 @@ vec3 adaptiveFilter(vec2 uv,vec2 stepUV,vec3 color) {
     vec3 level=color/sensorLimit;
     float protectedSite=smoothstep(.95,.998,max(level.x,max(level.y,level.z)));
     if(showDetailMask)return vec3(gate*(1.-protectedSite));
+    // Small-signal dL/L = dY/(3Y) in OKLab. Floor the denominator in
+    // deep shadow and taper out before sensor clipping.
+    recovered*=(1.-.55*detail.y*gate)*(1.-protectedSite)/(3.*max(.004,clean.x));
     return max(vec3(0.),color+delta*(1.-protectedSite));
 }
 `
@@ -141,7 +148,8 @@ function denoiseShader(refine) {
   return `
 // Separate range weights for brightness and chroma. Even at equal
 // brightness a strong red/blue boundary should block color averaging.
-vec3 ${refine?'cleanRefined':'cleanBands'}(vec2 uv,vec2 stepUV,vec3 center) {
+vec3 ${refine?'cleanRefined':'cleanBands'}(vec2 uv,vec2 stepUV,vec3 center${refine?',out float recovered':''}) {
+    ${refine?'recovered=0.;':''}
     float preserve=noiseControls.y;
     vec2 amount=vec2(detail.x,noiseControls.x);
     vec2 floorSigma=vec2(.00065,.0009)+vec2(.006,.009)*amount*amount;
@@ -182,7 +190,7 @@ vec3 ${refine?'cleanRefined':'cleanBands'}(vec2 uv,vec2 stepUV,vec3 center) {
     vec2 structure=smoothstep(vec2(.12),vec2(.7),1.-2.*nearEnergy/max(farEnergy,vec2(1e-10)));
     vec2 gain=amount*(1.-preserve*preserve*(.25+.65*structure));
     vec3 filtered=center+sum*(gain/count).xyy;
-    if(broadNoise.z==0.&&broadNoise.w==0.)return filtered;
+    if(broadNoise.z==0.&&broadNoise.w==0.${refine?'&&!guidedTexture':''})return filtered;
     vec3 mean=localSum/25.;
     float skin=broadNoise.w*skinWeight(center+mean);
     float variance=(nearEnergy.x+farEnergy.x)/25.-mean.x*mean.x;
@@ -193,7 +201,7 @@ vec3 ${refine?'cleanRefined':'cleanBands'}(vec2 uv,vec2 stepUV,vec3 center) {
     // A large residual relative to the wider patch suggests a speck.
     float fine=innerSum/16.;
     float isolated=smoothstep(.32,1.9,fine*fine/max(variance,1e-10));
-    float guard=skin*smoothstep(.43,1.23,relative)*(1.-isolated);`:
+    float guard=skin*smoothstep(.43,1.23,relative)*(skinRefine?1.-isolated:.72);`:
     'float guard=.72*skin*smoothstep(.43,1.23,relative);'}
     if(broadNoise.z>0.) {
         // Compare local variance and directional energy to the measured
@@ -204,6 +212,18 @@ vec3 ${refine?'cleanRefined':'cleanBands'}(vec2 uv,vec2 stepUV,vec3 center) {
         filtered+=broadBands(uv,stepUV,filtered,sigma,strength);
     }
     filtered.x=mix(filtered.x,center.x,guard);
+    ${refine?`
+    // A point can protect fine structure under any illuminant. Pass only
+    // the lost coherent signal forward. Keep the chroma pass unchanged.
+    if(guidedTexture) {
+        float slopePower=dot(slope,slope)/1250.;
+        float support=smoothstep(.05,.32,slopePower/max(variance,1e-10));
+        float contrast=length(slope)/(50.*max(.004,center.x+mean.x));
+        float evidence=support*smoothstep(.013,.065,contrast)*smoothstep(.28,1.,relative)*(1.-isolated);
+        float missing=center.x-filtered.x;
+        float band=1.35*(fine-mean.x);
+        recovered=clamp(band,min(0.,missing),max(0.,missing))*evidence;
+    }`:''}
     return filtered;
 }
 `
