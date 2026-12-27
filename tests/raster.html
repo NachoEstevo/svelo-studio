@@ -50,6 +50,12 @@ try {
     const source=library.takePreview(photo.id)
     check(space+' · Library worker retains low bits and alpha',photo.data.process===process&&
       source.raster16&&source.p3===wide&&exact(source.raw16,pixels))
+    const thumb=document.createElement('canvas').getContext('2d')
+    thumb.drawImage(source,0,0)
+    const swatch=thumb.getImageData(2,2,1,1).data
+    const expected=wide?[0,235,60,255]:[89,231,89,255]
+    check(space+' · Library thumbnail converts to sRGB for display',
+      expected.every((value,i)=>Math.abs(value-swatch[i])<=2))
     const options={type:'image/tiff',bitDepth:16,colorSpace:space,ppi:300}
     const tiff=await renderer.exportImage(source,defaults(),options)
     const next=await library.add(new File([tiff],space+'.tif',{type:'image/tiff'}),true)
