@@ -87,7 +87,7 @@ You can rename LUTs. Removing a referenced LUT archives it so existing edits and
 - **Calibration** changes the hue and saturation of RGB primaries in linear light. **Detail** separates luminance and color noise on scene-linear RAWs. Recognized X-Trans files also get directional sharpening. Older edits keep **Classic** processing.
 - **Monochrome** mixes the three channels without discarding the color edit. Increase **Grain** under Effects to reveal size and roughness.
 - **Clipping** can be switched on separately for shadows and highlights at the corners of the histogram. These are tonal warnings. The inspector ignores the warning colors, comparison divider and mask overlay.
-- **Settings** offers five accent colors, four canvas backgrounds, reduced motion and shortcuts. The background never becomes part of the image.
+- **Settings** offers six accent colors, four canvas backgrounds, reduced motion and shortcuts. Laguna is the default accent. The background never becomes part of the image.
 
 <details>
 <summary><strong>Keyboard shortcuts</strong></summary>

@@ -3,13 +3,17 @@ import {tabs,swatches} from './controls.js'
 import {button} from './icons.js'
 import {displayPreferences} from './display.js'
 
-const colors=[['Meadow','#bbed83'],['Glacier','#89d4fa'],['Apricot','#ffba88'],['Lavender','#c9afff'],['Silver','#e4e5e7']]
+// Stored preferences use the swatch index. Keep the other choices in place.
+const colors=[
+  ['Laguna','#89dfd4'],['Glacier','#89d4fa'],['Apricot','#ffba88'],
+  ['Lavender','#c9afff'],['Silver','#e4e5e7'],['Meadow','#bbed83'],
+]
 const mattes=['Charcoal','Black','Gray','White']
 let prefs={accent:0,matte:0,motion:0}
 try { Object.assign(prefs,JSON.parse(localStorage.getItem('luma-preferences'))) }catch{}
 function apply(){
   const html=document.documentElement
-  html.style.setProperty('--lime',(colors[prefs.accent]||colors[0])[1])
+  html.style.setProperty('--accent',(colors[prefs.accent]||colors[0])[1])
   html.dataset.matte=(mattes[prefs.matte]||mattes[0]).toLowerCase()
   html.dataset.motion=prefs.motion?'off':'system'
 }

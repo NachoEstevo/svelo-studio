@@ -41,9 +41,9 @@
 .library-open strong,.library-open small{margin-left:2px;margin-right:48px}
 .library-open strong{font-size:13px;font-weight:600}
 .library-open small{color:var(--muted);font-size:11.5px;margin-top:3px}
-.library-open[aria-current=true] strong{color:var(--lime)}
+.library-open[aria-current=true] strong{color:var(--accent)}
 .library-current{
-  position:absolute;pointer-events:none;top:12px;left:12px;padding:3px 9px;background:#111316da;color:var(--lime);
+  position:absolute;pointer-events:none;top:12px;left:12px;padding:3px 9px;background:#111316da;color:var(--accent);
   font-size:11px;font-weight:650;border-radius:20px
 }
 .library-check{
@@ -55,31 +55,31 @@
   border:1.5px solid #ffffffc7;box-shadow:0 1px 6px #0002
 }
 .library-dialog input[type=checkbox]:is(:checked,:indeterminate){
-  background:var(--lime);border-color:var(--lime)
+  background:var(--accent);border-color:var(--accent)
 }
 .library-dialog input[type=checkbox]:checked:after{
   content:"";display:block;width:7px;height:4px;
   border:solid currentColor;border-width:0 0 2px 2px;transform:translate(3px,3px) rotate(-45deg)
 }
 .library-dialog input[type=checkbox]:indeterminate:after{content:"";display:block;margin:6px 3px;border-top:2px solid}
-.library-tile:has(input:checked) img{outline:2px solid var(--lime);outline-offset:1px}
+.library-tile:has(input:checked) img{outline:2px solid var(--accent);outline-offset:1px}
 .library-stars{
   position:absolute;right:1px;bottom:5px;height:34px;padding:0 7px;border-radius:6px;
   display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted)
 }
 .library-stars select{position:absolute;inset:0;height:100%;opacity:0;cursor:pointer}
-.library-stars.rated{color:var(--lime)}
+.library-stars.rated{color:var(--accent)}
 .library-stars.rated .i{fill:currentColor}
-.library-stars:focus-within{outline:1px solid var(--lime)}
+.library-stars:focus-within{outline:1px solid var(--accent)}
 .library-stars:hover{background:#ffffff0e;color:var(--text)}
 .library-bottom{padding-block:15px;gap:12px}
 .library-bottom label{display:flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap}
 .library-bottom input:disabled{opacity:.3;cursor:default}
 .library-bottom #library-all{width:16px;height:16px;border-color:#81838a}
-.library-bottom #library-all:is(:checked,:indeterminate){border-color:var(--lime)}
+.library-bottom #library-all:is(:checked,:indeterminate){border-color:var(--accent)}
 #library-status{font-size:12px;color:var(--muted);min-width:0}
 #library-apply{margin:0 0 0 auto;width:auto;padding:0 18px;height:37px;flex:none}
-#library-clear{color:var(--lime);font-size:12px;flex:none}
+#library-clear{color:var(--accent);font-size:12px;flex:none}
 #library-grid:has(.library-empty){display:flex;justify-content:center;align-items:center}
 .library-empty{display:grid;gap:14px;justify-items:center;color:var(--muted)}
 .library-empty strong{font-size:15px;color:var(--text)}
@@ -159,7 +159,7 @@
 .batch-list li img{width:48px;height:32px;flex:none;object-fit:contain;margin:0;background:#111;border-radius:4px}
 .batch-list li span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}
 .batch-list small{display:block;font-size:11px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
-.batch-list button{color:var(--lime);font-size:12px}
+.batch-list button{color:var(--accent);font-size:12px}
 .batch-results{max-height:44dvh}
 #batch-progress{width:100%;height:8px;margin:12px 0}
 #batch-summary{color:var(--muted)}

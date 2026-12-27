@@ -11,7 +11,7 @@
 .proof-actions button{flex:1;border-radius:22px;margin:0}
 #proof-badge{position:absolute;right:12px;top:12px;display:flex;align-items:center;gap:3px;border:1px solid #ffffff21;border-radius:22px;padding:3px;background:#17181bf0;box-shadow:0 2px 12px #0003;max-width:calc(100% - 24px);z-index:3}
 #proof-badge button{min-height:28px;padding:0 9px;gap:7px;border-radius:20px;font-size:12px}
-#proof-settings span{color:var(--lime);font-weight:650}
+#proof-settings span{color:var(--accent);font-weight:650}
 #proof-settings small{max-width:152px;font-size:11px;text-overflow:ellipsis;overflow:hidden}
 #proof-badge #proof-stop{padding:0 6px}
 #proof-gamut-switch i,.proof-flags i{display:inline-block;width:9px;height:9px;background:#ff00bd;border-radius:50%}

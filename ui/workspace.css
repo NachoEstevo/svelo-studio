@@ -51,12 +51,12 @@ button .i{transition:transform .15s ease}
 .slider input[type=range]{border-radius:4px}
 #panel>section.open .section-body{animation:reveal .18s ease-out}
 @keyframes reveal{from{opacity:.65;transform:translateY(-3px)}to{opacity:1;transform:none}}
-.brand:before{content:"";background:var(--lime);mask:url('../assets/svelo.svg') center/contain no-repeat;width:32px;aspect-ratio:1}
+.brand:before{content:"";background:var(--accent);mask:url('../assets/svelo.svg') center/contain no-repeat;width:32px;aspect-ratio:1}
 #panel-title h2{letter-spacing:-.5px}
 #panel-title #auto{border-color:#47494d;gap:6px;padding:0 12px;border-radius:18px;font-weight:600}
 .i-meter{stroke-width:1.9}
 #zoom-label{font-variant-numeric:tabular-nums}
-.zoom-choice:focus-within{outline:2px solid var(--lime);border-radius:15px}
+.zoom-choice:focus-within{outline:2px solid var(--accent);border-radius:15px}
 #studio.expanded .tool-group #stars{display:none}
 #studio.expanded #tools{background:#16171aee}
 #studio.expanded .zoom{background:none}
@@ -84,13 +84,13 @@ dialog h3{font-size:13px;margin:20px 0 8px}
 .lut-item{gap:0;margin-bottom:6px}
 .lut-item button{padding:0 6px}
 .lut-item .apply-lut{flex:1;text-align:left;justify-content:flex-start;gap:11px;padding:8px;min-width:0;white-space:normal;overflow-wrap:anywhere}
-.lut-item .apply-lut[aria-pressed=true]{color:var(--lime);background:#ffffff08}
+.lut-item .apply-lut[aria-pressed=true]{color:var(--accent);background:#ffffff08}
 .lut-item small{display:block;font-size:11px;color:var(--muted);margin-top:3px}
 .lut-export{margin-top:23px;border-top:1px solid var(--edge);padding-top:20px}
 .profiles details{color:var(--muted);margin-top:16px;font-size:12px}
 .profiles summary{cursor:pointer}
 .current-lut{margin:15px 0 9px;overflow-wrap:anywhere}
-.current-lut strong{font-weight:550;color:var(--lime)}
+.current-lut strong{font-weight:550;color:var(--accent)}
 .export-preview{display:flex;align-items:center;gap:15px;border-radius:10px;background:#161719;padding:10px 12px}
 .export-preview img{width:87px;height:60px;border-radius:5px;object-fit:contain;margin:0}
 .export-preview span{display:block;margin-top:4px;font-size:12px}
@@ -100,13 +100,13 @@ dialog h3{font-size:13px;margin:20px 0 8px}
 #export-form #download{margin:0}
 #export-form input[type=range]{cursor:pointer}
 #inspect{border-radius:50%;padding:0;width:30px}
-#inspect[aria-pressed=true]{color:var(--lime);background:#ffffff0d}
+#inspect[aria-pressed=true]{color:var(--accent);background:#ffffff0d}
 #probe-pin{position:absolute;transform:translate(-50%,-50%);width:15px;height:15px;pointer-events:none;border-radius:50%;border:2px solid white;box-shadow:0 0 0 1px #111a,inset 0 0 0 1px #111a}
 #inspection{margin:0 var(--pad) 12px;padding:6px 11px 10px;background:#121315;border-radius:8px;font-size:12px;flex:none;font-variant-numeric:tabular-nums}
 #inspection strong{font-weight:600}
 #inspection .row{margin-bottom:4px}
 #close-inspector{padding:0 3px;min-height:26px}
-#delta{margin-left:auto;color:var(--lime)}
+#delta{margin-left:auto;color:var(--accent)}
 #sample-values{font-size:11.5px}
 .sample-row{display:grid;grid-template-columns:15px 42px auto 1fr;align-items:center;gap:5px;margin:4px 0}
 .sample-row i{border-radius:4px;width:15px;height:15px;box-shadow:inset 0 0 0 1px #ffffff24}
@@ -116,12 +116,12 @@ dialog h3{font-size:13px;margin:20px 0 8px}
 @media(max-height:720px){#inspection{margin-bottom:5px}#inspection .hint{display:none}}
 #import-status{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;max-width:90%;border:1px solid #ffffff25;border-radius:9px;padding:9px 13px;background:#18191bf5;box-shadow:0 3px 12px #0004}
 #import-status span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#stop-import{min-height:22px;color:var(--lime);font-size:12px}
+#stop-import{min-height:22px;color:var(--accent);font-size:12px}
 #display-badge{position:relative;font-size:11px;letter-spacing:.1px;color:var(--muted);margin-right:5px;font-weight:650;min-height:32px;display:grid;place-items:center;width:44px;flex:none}
 #display-badge span{border:1px solid #ffffff30;border-radius:6px;line-height:19px;min-width:39px;text-align:center}
-#display-badge.wide{color:var(--lime)}
+#display-badge.wide{color:var(--accent)}
 #display-badge:hover span{border-color:currentColor}
-#display-badge:focus-within span{outline:2px solid var(--lime);outline-offset:2px}
+#display-badge:focus-within span{outline:2px solid var(--accent);outline-offset:2px}
 #display-badge select{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 #prefs #display-tabs{margin-bottom:7px}
 #prefs #display-status{margin:0}

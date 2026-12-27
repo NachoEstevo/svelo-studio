@@ -2,7 +2,7 @@
 .optic-tools button,.repair-title button{border-radius:20px;font-size:12px}
 .optic-tools button{flex:1;padding:0 8px}
 #guide-vertical svg{transform:rotate(90deg)}
-.optic-tools button[aria-pressed=true]{color:var(--lime);border-color:var(--lime)}
+.optic-tools button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
 #optics-panel .hint{margin:10px 0 14px}
 .repair-title{margin-top:8px;padding-top:14px;border-top:1px solid var(--edge)}
 .repair-title button{padding:0 12px;min-height:29px}
@@ -12,8 +12,8 @@
 #optical-overlay,#optical-overlay svg{width:100%;height:100%;position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #optical-overlay svg{filter:drop-shadow(0 1px 1px #0009)}
 #optical-overlay :is(line,polygon){stroke:#fff;fill:none;stroke-width:1.5;vector-effect:non-scaling-stroke}
-#optical-overlay .source{stroke:var(--lime);stroke-dasharray:4 3}
+#optical-overlay .source{stroke:var(--accent);stroke-dasharray:4 3}
 #optical-overlay i{position:absolute;transform:translate(-50%,-50%);border-radius:50%;background:#16171980;border:2px solid #fff;box-shadow:0 0 2px #111;width:10px;height:10px}
-#optical-overlay .pin-source{border-color:var(--lime);background:var(--lime)}
+#optical-overlay .pin-source{border-color:var(--accent);background:var(--accent)}
 #optical-overlay .pin-other{opacity:.7}
 #surface:has(#optical-overlay){cursor:crosshair!important}

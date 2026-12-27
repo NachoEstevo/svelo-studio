@@ -18,7 +18,7 @@
 .mask-row {gap:0;margin-bottom:4px;border-radius:7px;overflow:hidden}
 .mask-row.chosen {background:#b8ff7213}
 .mask-row button:first-child {flex:1;justify-content:flex-start;gap:10px;color:var(--text);padding:0 10px;min-height:36px}
-.mask-row.chosen button:first-child {color:var(--lime)}
+.mask-row.chosen button:first-child {color:var(--accent)}
 .mask-row button:last-child:hover {color:#ff958a}
 .mask-options {margin:16px 0 14px}
 .mask-options label {display:flex;gap:7px;align-items:center;cursor:pointer}
@@ -35,7 +35,7 @@
 }
 .crop-box i {position:absolute;width:27px;height:27px;transform:translate(-50%,-50%);display:grid;place-items:center}
 .crop-box i::after {content:"";width:14px;height:14px;border:solid white;border-width:3px 0 0 3px;filter:drop-shadow(0 0 2px #0005)}
-.crop-box i:hover::after {border-color:var(--lime)}
+.crop-box i:hover::after {border-color:var(--accent)}
 .crop-box [data-drag=nw] {left:0;top:0;cursor:nwse-resize}
 .crop-box [data-drag=ne] {left:100%;top:0;cursor:nesw-resize;rotate:90deg}
 .crop-box [data-drag=se] {left:100%;top:100%;cursor:nwse-resize;rotate:180deg}
@@ -64,7 +64,7 @@
 .mask-pin.center::before {width:10px;height:10px;border:2px solid #fff;background:#2228}
 .mask-pin.center {cursor:pointer}
 .mask-pin.chosen {z-index:1;cursor:move}
-.mask-pin.chosen::before,.mask-pin[data-drag=end]::before,.mask-pin:hover::before {background:var(--lime)}
+.mask-pin.chosen::before,.mask-pin[data-drag=end]::before,.mask-pin:hover::before {background:var(--accent)}
 .mask-pin[data-drag=left],.mask-pin[data-drag=right] {cursor:ew-resize}
 .mask-pin[data-drag=top],.mask-pin[data-drag=bottom] {cursor:ns-resize}
 .create-mask button{font-size:12px;gap:4px;padding:0 5px}

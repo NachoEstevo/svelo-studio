@@ -9,7 +9,7 @@
 .sample-strip button#add-point{padding:0 7px;min-height:29px;border-radius:15px}
 #add-point:only-child{height:38px;width:100%;border-radius:8px}
 .pick-guide{background:var(--bg);text-align:center;padding:28px 20px;border-radius:10px}
-.pick-guide>svg{color:var(--lime)}
+.pick-guide>svg{color:var(--accent)}
 .pick-guide h3{margin:9px 0 6px}
 #live-color{border-radius:5px;color:#fff;font-size:12px;font-weight:600;margin:20px auto 0;line-height:35px;min-height:35px;text-shadow:0 1px 4px #000b}
 #cancel-point{margin-top:14px}
@@ -25,7 +25,7 @@
 .point-body.inactive{opacity:.6}
 #reset-point{width:100%;font-size:12px;margin:4px 0 12px}
 #point-pin{border-radius:50%;pointer-events:none;position:absolute;width:30px;height:30px;transform:translate(-50%,-50%);border:5px solid var(--sample);box-shadow:0 0 0 1px white,inset 0 0 0 1px white,0 1px 6px #000a}
-#inspect-point{padding:0 4px;min-height:23px;font-size:11px;color:var(--lime)}
+#inspect-point{padding:0 4px;min-height:23px;font-size:11px;color:var(--accent)}
 #switcher .tool.active span{max-width:74px}
 @media(max-width:1100px){#switcher .tool.active span{font-size:11px}}
 @media(max-width:760px){#switcher{--unit:clamp(33px,11.1vw,46px)}}
