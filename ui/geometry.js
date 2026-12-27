@@ -1,3 +1,4 @@
+import {movingSky,skyOverlay,skyPanel} from './sky.js'
 import {maskTitle,setupSubject} from './subject.js'
 import {brushPanel,brushOverlay,interceptSubject,rangePanel} from './brush.js'
 import {dropMask} from '../lib/points.js'
@@ -85,6 +86,7 @@ function masksPanel(panel,ctx) {
       button('new-'+id,'Create '+name.toLowerCase()+' mask',id,name,'outline',20)).join('')}</div>
     <div id="auto-masks"></div><div id="mask-list"></div>
     <p class="hint">${!current ? 'Choose a mask to adjust light and color in part of the photo.'
+      : movingSky(ctx)?'Drag on the photo to position the sky. Choose Refine mask to touch up the edge.'
       : current.type==='brush'?'Paint directly on the photo to refine the selection.'
       : current.type==='radial' ? 'Drag the center or edges of the oval. Drag elsewhere on the photo to redraw it.'
       : 'Drag the center to move the gradient. Drag either end to rotate or resize it.'}</p>
@@ -135,7 +137,10 @@ function masksPanel(panel,ctx) {
   const [invert,show] = controls.querySelectorAll('input')
   invert.onchange = ()=>{current.invert=invert.checked;ctx.commit('Invert mask')}
   show.onchange = ()=>{ctx.showMask=show.checked;ctx.draw()}
-  if(current.type==='brush')brushPanel(controls,ctx,current)
+  if(current.type==='brush'){
+    skyPanel(controls,ctx,current)
+    if(!movingSky(ctx))brushPanel(controls,ctx,current)
+  }
   else slider(controls,ctx,current,'feather',{reset:current.type==='radial'?60:100})
   rangePanel(controls,ctx,current)
   controls.insertAdjacentHTML('beforeend','<h3>Local adjustments</h3>')
@@ -198,6 +203,7 @@ function maskOverlay(area,ctx) {
   const m = masks[ctx.maskIndex]
   interceptSubject(area,ctx)
   if (!m) return ()=>{}
+  if (movingSky(ctx))return skyOverlay(area,ctx)
   if (m.type==='brush')return brushOverlay(area,ctx,m)
   area.classList.add('has-mask')
   const linear = m.type==='linear'

@@ -1,10 +1,13 @@
+import {prepareSky,skyReady} from './sky.js'
+
 // Strokes use normalized upright coordinates so they can be replayed at any zoom.
 const bitmaps=new Map()
 export function masksReady(settings) {
-  return !settings.masks?.some(m=>m.type==='brush'&&m.bitmap&&!bitmaps.has(m.bitmap))
+  return skyReady(settings.sky)&&!settings.masks?.some(m=>m.type==='brush'&&m.bitmap&&!bitmaps.has(m.bitmap))
 }
 
 export async function prepareMasks(settings) {
+  if(settings.sky)await prepareSky(settings.sky)
   for(const mask of settings.masks||[]) {
     const url=mask.bitmap
     if(!url||mask.type!=='brush')continue
@@ -88,6 +91,23 @@ function renderBrush(mask,w,h) {
     }
   }
   return canvas
+}
+
+// Frame the replacement against the painted skyline. Record the visible
+// band once so later corrections never move an already positioned sky.
+export function skyBand(mask,ratio) {
+  if(mask.invert)return [0,1]
+  const w=128,h=Math.round(Math.min(256,Math.max(48,w/ratio)))
+  const canvas=renderBrush(mask,w,h)
+  const rgba=canvas.getContext('2d').getImageData(0,0,w,h).data
+  canvas.width=0
+  let top=h,bottom=0
+  for(let y=0;y<h;y++){
+    let row=0
+    for(let x=0;x<w;x++)if(rgba[4*(y*w+x)+3]>64)row++
+    if(row>1){top=Math.min(y,top);bottom=y+1}
+  }
+  return top>=bottom?[0,1]:[Math.max(0,top/h-.1),Math.min(1,bottom/h+.1)]
 }
 
 export function createBrushes(gl,u) {

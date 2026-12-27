@@ -132,11 +132,14 @@ vec3 srgbOutput(vec3 p3) {
     vec3 c=linearize(p3);
     return encodeRGB(fitGamut(toSRGB*c,p3Y(c)));
 }
-vec3 p3Output(vec3 srgb) {
-    return encodeRGB(linearize(clamp(srgb,0.,1.))*mat3(
+vec3 linearP3(vec3 srgb) {
+    return srgb*mat3(
         .82246197,.17753803,0.,
         .03319420,.96680580,0.,
-        .01708263,.07239744,.91051993));
+        .01708263,.07239744,.91051993);
+}
+vec3 p3Output(vec3 srgb) {
+    return encodeRGB(linearP3(linearize(clamp(srgb,0.,1.))));
 }
 vec4 deliver(vec3 c,float a) {
     return vec4(toScreen?c*a:c,a);

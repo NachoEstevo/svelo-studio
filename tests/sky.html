@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Svelo · Sky composite</title>
+<link rel="icon" href="../assets/svelo.svg">
+<style>body{background:#151619;color:white;font:14px/1.6 system-ui}canvas{display:block;width:min(100%,1200px)}</style>
+<pre>Sky replacement
+</pre><canvas></canvas>
+<script type="module">
+import {createRenderer} from '../render/index.js'
+import {prepareMasks,skyBand} from '../render/brush.js'
+import {newSky,readSky} from '../lib/sky.js'
+import {newMask,transform} from '../lib/geo.js'
+import {defaults} from '../lib/settings.js'
+import {readRow} from './read-png.js'
+
+const out=document.querySelector('pre'),canvas=document.querySelector('canvas')
+const check=(label,ok)=>{
+  if(!ok)throw Error(label)
+  out.textContent+='✓ '+label+'\n'
+}
+function block(width,height,color){
+  const el=document.createElement('canvas')
+  el.width=width
+  el.height=height
+  const ctx=el.getContext('2d')
+  ctx.fillStyle=color
+  ctx.fillRect(0,0,width,height)
+  return el
+}
+const encode=(el,format='image/png')=>new Promise(resolve=>el.toBlob(resolve,format))
+const distance=(a,b)=>Math.max(...Array.from(a).slice(0,3).map((v,i)=>Math.abs(v-b[i])))
+let r
+try{
+  r=await createRenderer(canvas)
+  const w=2368,h=768
+  const base=block(w,h,'#000')
+  const matte=block(w/2,h/2,'#000')
+  const paint=matte.getContext('2d')
+  paint.fillStyle='#fff'
+  paint.fillRect(0,0,w/2,h/4)
+  const settings=defaults(),brush=newMask('brush',settings.crop)
+  brush.bitmap=matte.toDataURL()
+  settings.masks.push(brush)
+  await prepareMasks(settings)
+  const band=skyBand(brush,w/h)
+  check('Fit to the selected band',band[0]===0&&Math.abs(band[1]-.6)<.02)
+  const layer=block(900,400,'white')
+  const fill=layer.getContext('2d')
+  fill.fillStyle='#df1a12'
+  fill.fillRect(600,0,300,400)
+  const jpeg=await readSky(await encode(layer))
+  const sky=settings.sky=newSky(0,jpeg,band)
+  await prepareMasks(settings)
+  r.setSource(base)
+  const sample=(x=.25,y=.25,opts={})=>{r.draw(settings,opts);return r.sample(x,y)}
+  const black=[0,0,0],white=[255,255,255]
+  const red=sample(.94)
+  check('Opaque sRGB colors land on opposite sides',distance(sample(),white)<2&&distance(red,[223,26,18])<4)
+  check('Foreground is untouched',distance(sample(.65,.85),black)<2)
+  check('Before bypasses the sky',distance(sample(.25,.25,{split:1}),black)<2)
+  brush.enabled=false
+  check('Hiding the mask bypasses its replacement',distance(sample(),black)<2)
+  brush.enabled=true
+  brush.invert=true
+  check('Inversion swaps sky and foreground',distance(sample(),black)<2&&distance(sample(.3,.8),white)<2)
+  brush.invert=false
+  brush.range={low:50,high:100,width:180,softness:20,hue:30}
+  check('Light restriction applies to the original pixels',distance(sample(),black)<2)
+  delete brush.range
+  sky.amount=50
+  const blend=sample()[0]
+  check('50% white over black yields linear half-light · '+blend,Math.abs(blend-188)<=1)
+  sky.amount=100
+  sky.exposure=-1
+  check('One stop darker matches half the linear light',Math.abs(sample()[1]-188)<=1)
+  sky.exposure=0
+  sky.flip=true
+  check('Horizontal mirror swaps the incoming sky',distance(sample(.06),red)<=1)
+  sky.flip=false
+  const limit=sample(.39,.498)[0]
+  sky.edge=-100
+  check('A negative edge adjustment contracts the sky',sample(.39,.498)[0]<limit-100)
+  sky.edge=0
+  brush.strokes.push({size:12,mode:'erase',flow:100,feather:20,points:[[.3,.28,1]]})
+  check('Local erase cuts through a full sky',distance(sample(.3,.28),black)<2)
+
+  sky.source='rose'
+  sky.x=40
+  sky.warmth=-25
+  await prepareMasks(settings)
+  const before=sample(.65,.21)
+  transform(settings,'right')
+  check('Rotating a composite keeps its geometry',distance(before,sample(.79,.65))<4)
+  transform(settings,'left')
+  settings.crop={x:.03,y:.05,w:.94,h:.83}
+  const photo=block(w,h,'#738595')
+  r.setSource(photo)
+  const original=sample(.4,.9)
+  sky.light=100
+  check('Foreground lighting is optional and adjustable',distance(original,sample(.4,.9))>4)
+  sky.edge=20
+  r.draw(settings)
+  const exported=await r.exportImage(photo,settings,{type:'image/png'})
+  const bitmap=await createImageBitmap(exported)
+  const result=block(bitmap.width,bitmap.height,'black').getContext('2d',{willReadFrequently:true})
+  result.drawImage(bitmap,0,0)
+  bitmap.close()
+  const read=(x,y)=>result.getImageData(x,y,1,1).data
+  let gap=0
+  for(const x of [50,132,587,1564,2046,2047,2048,2049,2136]){
+    for(const y of [23,148,245,331,508]){
+      gap=Math.max(gap,distance(read(x,y),r.sample((x+.5)/canvas.width,(y+.5)/canvas.height)))
+    }
+  }
+  check('Tiled PNG matches 45 preview samples including the seam · '+gap,gap<=2)
+  const small=block(w/4,h/4,'#738595')
+  r.setSource(small,photo)
+  const region=r.draw(settings,{viewport:{x:.85,y:.1,w:.12,h:.25}})
+  check('Native window matches the sky near a tile seam',!!region&&distance(read(2048,148),
+    r.sample(2048.5/result.canvas.width,148.5/result.canvas.height))<=2)
+
+  if(r.highPrecision){
+    const width=1728,height=432,raw16=new Uint16Array(width*height*4)
+    raw16.fill(18000)
+    for(let i=3;i<raw16.length;i+=4)raw16[i]=65535
+    const raw={width,height,raw16,scene:{matrix:[1,0,0,0,1,0,0,0,1],clipLevels:[1,1,1]}}
+    r.setSource(raw)
+    sky.source=jpeg
+    sky.warmth=sky.light=sky.edge=0
+    settings.crop={x:0,y:0,w:1,h:1}
+    await prepareMasks(settings)
+    r.draw(settings)
+    const ref=r.sampleBase(.93,.1)
+    check('sRGB sky is converted to P3 for scene-linear inputs',ref[0]<red[0]-8&&ref[1]>red[1]+9)
+    const deep=await r.exportImage(raw,settings,{type:'image/png',bitDepth:16,colorSpace:'display-p3'})
+    const row=await readRow(deep,width,44,true,check)
+    const x=Math.floor(width*.93)
+    check('P3 export and working-space picker agree',distance(ref,row.slice(x*4,x*4+3).map(n=>n/257))<=2)
+    brush.exposure=-1
+    check('Mask corrections affect the replacement over RAW',sample(.93,.1)[0]<red[0]-36)
+  }
+  check('No WebGL error',canvas.getContext('webgl2').getError()===0)
+  let refused=false
+  try{await readSky(await encode(block(180,90,'transparent')))}catch(e){refused=/transparency/.test(e.message)}
+  check('No black matte on transparent imports',refused)
+  document.body.dataset.result='pass'
+}catch(e){
+  out.textContent+='ERROR '+e.message
+  document.body.dataset.result='fail'
+  throw e
+}finally{r?.dispose()}
+</script>
+</html>

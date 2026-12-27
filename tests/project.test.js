@@ -125,7 +125,7 @@ async function rewriteManifest(blob,edit) {
   const view = new DataView(bytes.buffer)
   const end = 44+view.getUint32(8,true)
   const data = JSON.parse(await blob.slice(44,end).text())
-  assert.equal(data.renderer,11)
+  assert.equal(data.renderer,12)
   edit(data)
   const manifest = new TextEncoder().encode(JSON.stringify(data))
   view.setUint32(8,manifest.length,true)
@@ -324,4 +324,18 @@ test('Renderer 11 rejects paths presented as earlier spot repairs',async()=>{
   record(item.data,{...defaults(),heals:[h]},'Add patch')
   const fileWithPath=await packProject(item,file)
   await assert.rejects(readProject(await rewriteManifest(fileWithPath,m=>{m.renderer=10})),/damaged/)
+})
+
+test('Portable sky settings require a compatible renderer and a valid brush mask',async()=>{
+  const {newSky}=await import('../lib/sky.js')
+  const item=photo(),s=defaults()
+  s.masks.push(newMask('brush',s.crop))
+  s.sky=newSky(0,'blue')
+  record(item.data,s,'Replace sky')
+  const blob=await packProject(item,file)
+  await assert.rejects(readProject(await rewriteManifest(blob,m=>{m.renderer=11})),/damaged/)
+  for(const invalid of [{source:'https://example.com'},{mask:1},{source:6},{amount:200}]){
+    const bad=await rewriteManifest(blob,m=>Object.assign(m.data.history[1].settings.sky,invalid))
+    await assert.rejects(readProject(bad),/damaged|Invalid editing/)
+  }
 })

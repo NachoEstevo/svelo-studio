@@ -62,8 +62,14 @@ function commit(label) {
 function jump(index) {
   const data=ctx.photo.data
   if(!data.history[index]) return
+  const previousSky=ctx.s.sky
   data.cursor=index
   ctx.s={...defaults(),...copySettings(data.history[index].settings)}
+  if(ctx.mode==='masks'&&ctx.s.sky&&!previousSky){
+    ctx.maskIndex=ctx.s.sky.mask
+    ctx.skyTool='move'
+    ctx.showMask=false
+  }
   save();refresh();ctx.thumb()
 }
 
@@ -78,6 +84,7 @@ function switchMode(mode) {
   ctx.opticTool=ctx.subjectPick=null
   ctx.healIndex=0
   ctx.mode=mode
+  ctx.skyTool=mode==='masks'&&ctx.s?.sky?'move':null
   ctx.pointAnchor=null
   ctx.sampling=null
   ctx.skin=ctx.showRange=false
@@ -125,7 +132,8 @@ async function select(photo) {
     photo.data??=newEdits(photo.id)
     if(photo.thumbDirty || first&&photo.data.cursor) ctx.thumb()
     ctx.s={...defaults(),...copySettings(photo.data.history[photo.data.cursor].settings)}
-    ctx.pointIndex=ctx.maskIndex=ctx.ratio=0
+    ctx.pointIndex=ctx.ratio=0
+    ctx.maskIndex=ctx.s.sky?.mask??0
     $('filename').textContent=photo.name
     $('preview').setAttribute('aria-label',photo.name)
     $('file-menu').title=photo.name+' · '+photo.width+' × '+photo.height+' px'
@@ -225,6 +233,7 @@ function keyDown(e) {
   }else if(mod&&key==='s'){e.preventDefault();$('project').click()}
   else if(mod||e.altKey) return
   else if(/^[0-5]$/.test(key)) rating(+key)
+  else if(key==='o'&&ctx.mode==='masks') $('show-mask')?.click()
   else if(key==='o'&&ctx.mode==='point') $('show-range')?.click()
   else if(key==='i') $('inspect')?.click()
   else if(key==='j') toggleClip()

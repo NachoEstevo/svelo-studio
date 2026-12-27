@@ -1,3 +1,4 @@
+import {skyShader} from './sky.js'
 import {rawDetailShader} from './raw-detail.js'
 import {sceneUniforms,sceneShader} from './scene.js'
 import {opticsShader} from './optics.js'
@@ -150,6 +151,7 @@ float opacity(int i, vec2 coord, vec3 source) {
 
 ${pointShader}
 ${sceneShader}
+${skyShader}
 
 vec3 outputColor(vec3 c) {
     bool inP3=wide;
@@ -200,6 +202,7 @@ void main() {
     if(showDetailMask){ pixel=deliver(color,raw.a); return; }
     if(sceneLinear)color=sceneColor(color,raw.rgb,coord,reference,maskAlpha);
     else color=graded(color);
+    if(skyMask>=0)color=replaceSky(color,coord,reference);
     if (baseOnly) { pixel=deliver(outputColor(color),raw.a); return; }
     if (pointCount>0) {
         float matte;

@@ -60,6 +60,12 @@ Earlier RAW edits retain their original rendering. Choose **Make linear copy** o
 
 **Masks** supports up to six gradients or brush masks. [Subject, People and Sky](docs/subject.md) create editable brush masks. Click an object or a single face, or select hair, skin, clothing and other portrait regions. Paint, erase or intersect with pen pressure. Restrict the result by hue and lightness. Review edges at 100%, especially around hair and foliage.
 
+### [Replace a sky](docs/sky.md)
+
+Choose **Masks → Sky → Replace sky**. Drag one of four skies into place or add your own. Set exposure, blend and foreground light, then refine the selection with the brush. The original stays intact.
+
+![Rose over Fitz Roy with the sky controls open](docs/images/replace-sky.jpg)
+
 ## Deliver a photo
 
 - Open the filename menu and choose [Soft proofing](docs/proof.md) to simulate a lab and paper ICC profile, inspect gamut warnings and create a print copy. The simulation stays out of the exported image.

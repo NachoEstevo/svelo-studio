@@ -1,3 +1,4 @@
+import {createSky} from './sky.js'
 import {bindRawDetail} from './raw-detail.js'
 import {uploadP3} from './p3.js'
 import {createScene,creativeGrade} from './scene.js'
@@ -123,6 +124,7 @@ export function createPipeline(gl, engine) {
   gl.texStorage3D(gl.TEXTURE_3D, 1, gl.RGB16F, 33, 33, 33)
   gl.activeTexture(gl.TEXTURE0)
   const brushes=createBrushes(gl,u)
+  const sky=createSky(gl,u)
   const optics=createOptics(gl,u)
   const proof=createProof(gl,u)
   const scene=createScene(gl,u,engine)
@@ -175,6 +177,7 @@ export function createPipeline(gl, engine) {
     gl.uniform1i(u.overlay, options.maskOverlay ?? -1)
     masks(gl, u, settings.masks)
     brushes.bind(settings.masks||[],ratio)
+    sky.bind(settings,ratio)
     bindPoints(gl,u,settings,input.scene||input.p3?{...options,wide:true}:options)
     proof.bind(options.proof)
     gl.uniform2f(u.grainShape,settings.grainSize??1,(settings.roughness??50)/100)
@@ -185,6 +188,7 @@ export function createPipeline(gl, engine) {
 
   function dispose() {
     brushes.dispose()
+    sky.dispose()
     optics.dispose()
     proof.dispose()
     scene.dispose()

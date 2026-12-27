@@ -13,24 +13,29 @@ a{color:#63e0cf}button:disabled{opacity:.5}
 <p>Choose the folder prepared with <code>docs/masks/coco.py</code>. All images and annotations stay in this tab. No changes are made to your library.</p>
 <label>Reference folder <input type="file" id="folder" webkitdirectory multiple></label>
 <label>Subset <select id="split"><option value="test">Evaluation</option><option value="tune">Tuning</option><option value="all">Both</option></select></label>
+<label><input id="replace" type="checkbox"> Replace skies and measure changes to the foreground</label>
 <button id="start" disabled>Run</button> <button id="stop" disabled>Stop after this photo</button>
 <p role="status"></p>
 <progress value="0"></progress>
 <p>Group · count · mean IoU · boundary accuracy · median time. For scenes without sky, the third column reports how often the mask covered more than 1% of labeled pixels.</p>
+<p>Replacement alternates Blue and Rose on sky tests. Change means more than eight levels in any RGB channel, pooled across labeled pixels on accepted photos.</p>
 <pre></pre>
 <a hidden download="svelo-mask-results.json">Save results</a>
 <script type="module">
-import {scorePhoto,summarize} from './mask-quality.js'
+import {scorePhoto,summarize,modesFor} from './mask-quality.js'
+import {skyCheck,summarizeChanges} from './sky-quality.js'
 const $=s=>document.querySelector(s)
 const folder=$('#folder'),start=$('#start'),stop=$('#stop'),split=$('#split')
 const status=$('[role=status]'),progress=$('progress'),link=$('a')
+const replace=$('#replace')
 let cancel=false
 folder.onchange=()=>{start.disabled=!folder.files.length}
 stop.onclick=()=>{cancel=stop.disabled=true}
 start.onclick=async()=>{
   const items=new Map(Array.from(folder.files,f=>[f.webkitRelativePath.split('/').slice(1).join('/'),f]))
   const rows=[]
-  start.disabled=folder.disabled=split.disabled=link.hidden=true
+  let check
+  start.disabled=folder.disabled=split.disabled=replace.disabled=link.hidden=true
   stop.disabled=cancel=false
   progress.value=0
   $('pre').textContent=''
@@ -38,24 +43,29 @@ start.onclick=async()=>{
   try{
     const manifest=items.get('suite.json')
     if(!manifest)throw Error('Choose the folder that contains suite.json.')
-    const entries=JSON.parse(await manifest.text()).filter(r=>split.value==='all'||split.value===r.split)
+    const entries=JSON.parse(await manifest.text()).filter(r=>(split.value==='all'||split.value===r.split)&&
+      (!replace.checked||modesFor(r.group).includes('sky')))
     if(!entries.length)throw Error('No images in this subset.')
+    if(replace.checked)check=await skyCheck()
     progress.max=entries.length
     for(const item of entries){
       if(cancel)break
       const file=items.get('data/'+item.id+'.jpg'),ref=items.get('reference/'+item.id+'.bin')
       if(!file||!ref)throw Error('Missing photo or label for '+item.id)
       status.textContent='Testing '+item.group+' · '+(progress.value+1)+' of '+entries.length
-      rows.push(...await scorePhoto(item,file,new Uint8Array(await ref.arrayBuffer())))
+      const truth=new Uint8Array(await ref.arrayBuffer())
+      if(check)rows.push(await check.measure(item,file,truth,rows.length))
+      else rows.push(...await scorePhoto(item,file,truth))
       progress.value++
-      $('pre').textContent=summarize(rows)
+      $('pre').textContent=summarize(rows)+(check?'\n\n'+summarizeChanges(rows):'')
     }
     status.textContent=(cancel?'Stopped':'Finished')+' · '+progress.value+' photos · '+rows.length+' selections'
   }catch(e){
     status.textContent=e.message
   }finally{
     stop.disabled=true
-    start.disabled=folder.disabled=split.disabled=false
+    check?.dispose()
+    start.disabled=folder.disabled=split.disabled=replace.disabled=false
     if(rows.length){
       link.href=URL.createObjectURL(new Blob([JSON.stringify(rows)],{type:'application/json'}))
       link.hidden=false
