@@ -49,7 +49,7 @@ float shapeWeight(int i,vec2 coord) {
     float feather = max(shape[i].y, 0.001);
     float weight;
     if (shape[i].x > 1.5) {
-        weight=texture(paint,vec3(coord,float(i))).a;
+        weight=texture(paint,vec3(coord,float(i))).r;
     } else if (shape[i].x > 0.5) {
         offset.x *= aspect;
         extent.x *= aspect;

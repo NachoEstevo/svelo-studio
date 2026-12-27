@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Svelo · Painting response</title>
+<link rel="icon" href="../assets/svelo.svg">
+<style>body{background:#151619;color:white;font:14px/1.6 system-ui;padding:1em}canvas{display:block;width:min(100%,940px)} pre{white-space:pre-wrap}</style>
+<h1>Brush response</h1>
+<pre></pre><canvas></canvas>
+<script type="module">
+import {createRenderer} from '../render/index.js'
+import {newMask,transform} from '../lib/geo.js'
+import {defaults} from '../lib/settings.js'
+import {prepareMasks} from '../render/brush.js'
+
+const log=s=>document.querySelector('pre').textContent+=s+'\n'
+const canvas=document.querySelector('canvas')
+const stats=series=>{
+  const ordered=series.slice().sort((a,b)=>a-b)
+  const n=frac=>ordered[Math.floor(frac*ordered.length)].toFixed(2)
+  return n(.5)+' / '+n(.95)+' ms'
+}
+function makeStroke(index,mode='add'){
+  const points=[]
+  for(let i=0;i<57;i++){
+    points.push([.12+i/75,.08+(index*19%83)/100+.043*Math.sin(i*.1+index),.75+.25*Math.cos(i*.12)])
+  }
+  return {size:2+index%6,feather:35+index%42,flow:59+index%42,points,mode}
+}
+const check=(label,v)=>{
+  if(!v)throw Error(label)
+  log('✓ '+label)
+}
+const drawFrame=()=>new Promise(requestAnimationFrame)
+let renderer
+try {
+  renderer=await createRenderer(canvas)
+  const source=document.createElement('canvas')
+  source.width=1920
+  source.height=1280
+  const paint=source.getContext('2d')
+  paint.fillStyle='#624e3c'
+  paint.fillRect(0,0,1920,1280)
+  const gray=paint.createLinearGradient(0,130,330,1200)
+  gray.addColorStop(0,'#191919')
+  gray.addColorStop(1,'#c1c1c1')
+  const alpha=document.createElement('canvas')
+  alpha.width=1001;alpha.height=709
+  const ctx=alpha.getContext('2d')
+  ctx.fillStyle=gray
+  ctx.fillRect(0,0,alpha.width,alpha.height)
+  const bitmap=alpha.toDataURL()
+  const settings=defaults()
+  settings.masks=Array.from({length:6},(_,i)=>({...newMask('brush',settings.crop),bitmap,
+    exposure:i===5?1.2:0}))
+  await prepareMasks(settings)
+  const mask=settings.masks[5]
+  renderer.setSource(source)
+  const gl=canvas.getContext('webgl2')
+  const draw=()=>renderer.draw(settings,{maskOverlay:5})
+  const frame=()=>{
+    draw()
+    const pixels=new Uint8Array(canvas.width*canvas.height*4)
+    gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+    return pixels
+  }
+  const snapshots=[]
+  function verify(label){
+    const cached=frame()
+    const current=settings.masks[5]
+    settings.masks[5]=structuredClone(current)
+    const fresh=frame()
+    settings.masks[5]=current
+    let gap=0,changed=0
+    for(let i=0;i<fresh.length;i++){
+      if(fresh[i]===cached[i])continue
+      changed++
+      gap=Math.max(gap,Math.abs(fresh[i]-cached[i]))
+    }
+    check(label+' · '+changed+' differing channels · max '+gap,gap===0)
+    snapshots.push(cached)
+    // The forced replay uses a separate mask object. Restore the working
+    // canvas before timing the next stroke.
+    draw()
+    renderer.sample(.5,.5)
+  }
+  const now=()=>performance.now()
+  async function run(mode){
+    const stroke=makeStroke(87,mode)
+    const list=stroke.points.splice(0)
+    const submit=[],complete=[],gap=[]
+    const build=now()
+    mask.strokes.push(stroke)
+    stroke.points.push(list.shift())
+    draw()
+    renderer.sample(.5,.5)
+    const first=now()-build
+    let previous
+    for(const point of list){
+      const start=await drawFrame()
+      if(previous)gap.push(start-previous)
+      previous=start
+      const t=now()
+      stroke.points.push(point)
+      draw()
+      submit.push(now()-t)
+      renderer.sample(.5,.5)
+      complete.push(now()-t)
+    }
+    log(mode+' · previous strokes '+(mask.strokes.length-1)+' · start '+first.toFixed(1)+' ms')
+    log('Submit '+stats(submit)+' · with readback '+stats(complete)+' · frame interval '+stats(gap))
+    verify('Incremental '+mode+' matches a full replay')
+  }
+  log('Median and p95. Native 1920 × 1280, six masks, 56 appended positions.')
+  draw()
+  renderer.sample(.5,.5)
+  await run('add')
+  for(let i=1;i<80;i++)mask.strokes.push(makeStroke(i,i%3?'add':'erase'))
+  draw()
+  renderer.sample(.5,.5)
+  await run('add')
+  await run('erase')
+  await run('intersect')
+  transform(settings,'right')
+  verify('Rotated stroke and bitmap match')
+  settings.masks.pop()
+  draw()
+  settings.masks.push(mask)
+  verify('Texture reallocates after removal and undo')
+  // A read-only thumbnail must preserve the live paint surface. A similar
+  // mask with a different point must still render different pixels.
+  let uploads=0
+  const upload=gl.texSubImage3D.bind(gl)
+  gl.texSubImage3D=(...args)=>{
+    if(args[0]===gl.TEXTURE_2D_ARRAY)uploads++
+    upload(...args)
+  }
+  const thumb=()=>renderer.exportImage(source,settings,{type:'image/png',maxEdge:300})
+  const pixels=await (await thumb()).arrayBuffer()
+  check('Matching thumbnail needs no new mask uploads',uploads===0)
+  const other=structuredClone(mask)
+  settings.masks[5]=other
+  other.strokes.at(-1).points=other.strokes.at(-1).points.map(([u,v,p])=>[1-u,1-v,p])
+  const changed=new Uint8Array(await (await thumb()).arrayBuffer())
+  check('A changed snapshot with the same point count is re-rendered',uploads===1&&
+    (pixels.byteLength!==changed.byteLength||new Uint8Array(pixels).some((v,i)=>v!==changed[i])))
+  settings.masks[5]=mask
+  renderer.draw({})
+  verify('After leaving a photo all brush layers can be rebuilt')
+  // Check a nonaligned width, corners, monotone horizontal and vertical
+  // segments, an in-place flip, multiple points per frame, and one tap.
+  source.width=903
+  source.height=1257
+  paint.fillStyle='#625346'
+  paint.fillRect(0,0,903,1257)
+  renderer.setSource(source)
+  mask.strokes=[]
+  transform(settings,'left')
+  draw()
+  for(const mode of ['add','erase','intersect','intersect','add']){
+    const stroke={size:9.8,feather:55,flow:83,mode,points:[[0,0,.6]]}
+    mask.strokes.push(stroke)
+    draw()
+    stroke.points.push([.3,0,.4],[.6,.5,1],[1,1,.9])
+    draw()
+    stroke.points.push([1,0,.65],[.6,.5,.5],[.6,.5,.4])
+    draw()
+  }
+  verify('Multiple stamps and clipped intersections match a full replay')
+  transform(settings,'flipX')
+  verify('Flip invalidates equal-length point arrays')
+  mask.strokes.pop()
+  verify('Removing the last stroke invalidates the cached surface')
+  check('Clean graphics state',gl.getError()===0)
+  // Small hashes make comparing the same browser across revisions easy.
+  for(const data of snapshots){
+    const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',data))
+    log(Array.from(bytes.subarray(0,10),b=>b.toString(16).padStart(2,'0')).join(''))
+  }
+  document.body.dataset.result='pass'
+}catch(error){
+  log('ERROR '+error.message)
+  document.body.dataset.result='fail'
+  throw error
+}finally{renderer?.dispose()}
+</script>
+</html>

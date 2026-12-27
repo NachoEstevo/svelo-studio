@@ -124,7 +124,7 @@ export async function exportImage(gl, pipeline, source, settings, options = {}) 
           upload(gl, texture, scratch)
         }
         target.bind(tile.w, tile.h)
-        pipeline.draw(texture, settings, view, { ...rect, width: w, height: h,scene:source.scene,p3:inputP3,sensor:source }, tile, { readback:true,preciseGrade:deep,toP3:wide })
+        pipeline.draw(texture, settings, view, { ...rect, width: w, height: h,scene:source.scene,p3:inputP3,sensor:source }, tile, { exporting:true,readback:true,preciseGrade:deep,toP3:wide })
         const bytes = target.read()
         if(deep)await encoder.write(tile,bytes)
         else data.putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer), tile.w, tile.h), x, y)
