@@ -1,7 +1,9 @@
 import {clamp,drag,$} from './shell.js'
 import {slider,tabs} from './controls.js'
 import {button} from './icons.js'
-import {newMask} from '../lib/geo.js'
+import {newMask,orientedRatio} from '../lib/geo.js'
+import {frameToSensor} from '../lib/optics.js'
+import {maskView,tipMatrix} from '../render/mask-space.js'
 import {prepareMasks} from '../render/brush.js'
 
 export async function addBitmapMask(ctx,bitmap,label,point,signal){
@@ -134,6 +136,7 @@ export function rangePanel(parent,ctx,m) {
 export function brushOverlay(area,ctx,m){
   const {crop}=ctx.s
   const brush=ctx.brush
+  const view=m.anchor==='photo'&&maskView(orientedRatio(ctx.photo,ctx.s),ctx.s)
   area.classList.add('brush-area')
   area.innerHTML='<i id="brush-tip" hidden></i>'
   const tip=area.firstChild
@@ -143,11 +146,16 @@ export function brushOverlay(area,ctx,m){
     tip.style.left=(e.clientX-rect.left)+'px'
     tip.style.top=(e.clientY-rect.top)+'px'
     sizeTip(tip,ctx,rect)
+    if(view)tip.style.transform='translate(-50%,-50%) matrix('+tipMatrix(view,...location(e,rect))+',0,0)'
+  }
+  function location(e,rect){
+    return [crop.x+crop.w*clamp((e.clientX-rect.left)/rect.width,0,1),
+            crop.y+crop.h*clamp((e.clientY-rect.top)/rect.height,0,1)]
   }
   function sample(e,rect){
-    return [crop.x+crop.w*clamp((e.clientX-rect.left)/rect.width,0,1),
-            crop.y+crop.h*clamp((e.clientY-rect.top)/rect.height,0,1),
-            e.pointerType==='pen'?clamp(e.pressure,.08,1):1]
+    const point=location(e,rect)
+    const [x,y]=view?frameToSensor(view,...point):point
+    return [x,y,e.pointerType==='pen'?clamp(e.pressure,.08,1):1]
   }
   area.addEventListener('pointermove',position)
   area.onpointerleave=()=>{tip.hidden=true}

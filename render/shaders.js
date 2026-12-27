@@ -173,7 +173,7 @@ void main() {
     vec2 point = tile.xy + vec2(gl_FragCoord.x, readback ? gl_FragCoord.y : tile.w - gl_FragCoord.y);
     vec2 frame = point / outputSize;
     vec2 coord = crop.xy + frame * crop.zw;
-    vec2 original = opticalPoint(coord);
+    vec2 original = opticalPoint(coord,inverseTransform);
     vec2 uv = (original * sourceSize - sourceRect.xy) / sourceRect.zw;
     vec4 raw = texture(photo, uv);
     vec3 reference=raw.rgb;

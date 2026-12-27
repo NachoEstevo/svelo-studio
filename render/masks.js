@@ -1,6 +1,7 @@
+import {maskView} from './mask-space.js'
 import {maskPlan} from '../lib/mask-links.js'
 
-export function bindMasks(gl, uniforms, items) {
+export function bindMasks(gl, uniforms, items, settings={}, ratio=1) {
   const count = Math.min(items?.length || 0, 6)
   gl.uniform1i(uniforms.maskCount, count)
   if (!count) return
@@ -13,14 +14,19 @@ export function bindMasks(gl, uniforms, items) {
     gl.uniform2iv(uniforms.maskLinks,plan.links)
   }
   const limits=[], falloff=[]
+  const warp=maskView(ratio,settings)?.matrix
   const positions = [], shape = [], corrections = [], tone = []
   for (let i = 0; i < count; ++i) {
     const m = items[i]
-    positions.push(m.x, m.y, m.dx, m.dy)
+    const project=warp&&m.type==='brush'&&m.anchor==='photo'
+    // Brush masks do not use the analytic shape's bounds. Reuse those
+    // four values for the upright inverse transform on corrected photos.
+    if(project)positions.push(...warp)
+    else positions.push(m.x, m.y, m.dx, m.dy)
     const r=m.range
     limits.push(...(r?[r.low/100,r.high/100,r.hue*Math.PI/180,r.width*Math.PI/180]:[0,0,0,0]))
     falloff.push((r?.softness??50)/100)
-    shape.push(m.type==='brush'?2:+(m.type === 'linear'), (m.feather ?? 100) / 100, +!!m.invert, +(m.enabled !== false))
+    shape.push(project?3:m.type==='brush'?2:+(m.type === 'linear'), (m.feather ?? 100) / 100, +!!m.invert, +(m.enabled !== false))
     corrections.push(m.exposure || 0, (m.contrast || 0) / 100, (m.saturation || 0) / 100, (m.temperature || 0) / 100)
     tone.push((m.shadows||0)/100,(m.highlights||0)/100,(m.tint||0)/100,(m.density??100)/100)
   }
@@ -35,7 +41,7 @@ export function bindMasks(gl, uniforms, items) {
 export const maskShader=`
 uniform int maskCount, overlay;
 uniform vec4 positions[6];    // x, y, dx, dy
-uniform vec4 shape[6];        // linear, feather, invert, enabled
+uniform vec4 shape[6];        // shape type, feather, invert, enabled
 uniform vec4 corrections[6];  // exposure, contrast, saturation, temperature
 uniform vec4 localTone[6];    // shadows, highlights, tint, density
 uniform bool linkedMasks;
@@ -49,7 +55,9 @@ float shapeWeight(int i,vec2 coord) {
     float feather = max(shape[i].y, 0.001);
     float weight;
     if (shape[i].x > 1.5) {
-        weight=texture(paint,vec3(coord,float(i))).r;
+        vec2 uv=coord;
+        if(shape[i].x>2.5)uv=opticalPoint(coord,mat2(positions[i].xy,positions[i].zw));
+        weight=texture(paint,vec3(uv,float(i))).r;
     } else if (shape[i].x > 0.5) {
         offset.x *= aspect;
         extent.x *= aspect;

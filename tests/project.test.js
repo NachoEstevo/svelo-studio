@@ -125,7 +125,7 @@ async function rewriteManifest(blob,edit) {
   const view = new DataView(bytes.buffer)
   const end = 44+view.getUint32(8,true)
   const data = JSON.parse(await blob.slice(44,end).text())
-  assert.equal(data.renderer,18)
+  assert.equal(data.renderer,19)
   edit(data)
   const manifest = new TextEncoder().encode(JSON.stringify(data))
   view.setUint32(8,manifest.length,true)
@@ -428,4 +428,22 @@ test('Version 15 cannot falsely label a linked mask as a stand-alone shape',asyn
   record(item.data,s,'Intersect')
   const blob=await packProject(item,file)
   await assert.rejects(readProject(await rewriteManifest(blob,m=>{m.renderer=15})),/damaged/)
+})
+
+test('Photo-anchored masks round-trip beside legacy masks and require renderer 19',async()=>{
+  const item=photo(),s=defaults()
+  const mask=newMask('brush',s.crop)
+  const legacy={...mask}
+  delete legacy.anchor
+  s.masks=[mask,legacy]
+  s.straighten=12
+  record(item.data,s,'Select and straighten')
+  const packed=await packProject(item,file)
+  const loaded=await readProject(packed)
+  assert.deepEqual(loaded.data.history[1].settings.masks.map(m=>m.anchor),['photo',undefined])
+  await assert.rejects(readProject(await rewriteManifest(packed,m=>{m.renderer=18})),/damaged/)
+  const invalid=await rewriteManifest(packed,m=>{
+    m.data.history[1].settings.masks[0].anchor='unknown'
+  })
+  await assert.rejects(readProject(invalid),/settings/)
 })

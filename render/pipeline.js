@@ -156,7 +156,7 @@ export function createPipeline(gl, engine) {
     gl.uniform1f(u.split, options.split || 0)
     gl.uniform1i(u.selectionStyle,options.selectionStyle||0)
     gl.uniform1i(u.overlay, options.maskOverlay ?? -1)
-    bindMasks(gl, u, settings.masks)
+    bindMasks(gl,u,settings.masks,settings,ratio)
     brushes.bind(settings.masks||[],ratio,options.exporting)
     sky.bind(settings,ratio)
     bindPoints(gl,u,settings,{...options,wide:base.wide})

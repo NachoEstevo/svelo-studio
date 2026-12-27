@@ -15,9 +15,10 @@ export function shootSettings(renderer) {
     feather:35,opacity:100,match:90,mode:'auto',path:[[.1,.1],[.5,.25]]}]
   if(renderer===18)settings.heals[0].wireDetail=true
   if(renderer===15) Object.assign(settings,{rawDetail:true,signalDetail:true})
-  if(renderer===12||renderer===16||renderer===17) {
+  if(renderer===12||renderer===16||renderer===17||renderer===19) {
     const crop={x:0,y:0,w:1,h:1}
     const brush=newMask('brush',crop)
+    if(renderer<19)delete brush.anchor
     brush.strokes=[{mode:'add',size:32,flow:60,feather:72,points:[[.5,.5,1],[.6,.5,.9]]}]
     if(renderer===17)brush.strokes[0].size=.2
     settings.sky=newSky(0,'rose')

@@ -28,10 +28,10 @@ uniform vec4 healSettings[16];
 
 ${reconstructionShader}
 
-vec2 opticalPoint(vec2 coord) {
+vec2 opticalPoint(vec2 coord,mat2 transform) {
     vec2 p = coord - .5;
     float d = lensWarp.z + 2. * dot(p,lensWarp.xy);
-    vec2 v = inverseTransform * (p/d);
+    vec2 v = transform * (p/d);
     return .5 + v * ((1. + lensWarp.w * 2. * dot(v,v)) / lensFringe.z);
 }
 

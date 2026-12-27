@@ -1,6 +1,7 @@
 import {selectionView} from './selection-view.js'
 import {sampleColor} from './display.js'
 import {maskTitle} from './subject.js'
+import {maskPrompt} from '../render/mask-space.js'
 import {autoMask} from '../lib/subject.js'
 import {maxPoints,newPoint,oklch} from '../lib/points.js'
 import {button,icon} from './icons.js'
@@ -20,10 +21,11 @@ async function limitSubject(ctx,{x,y},kind) {
   ctx.sampling=null
   ctx.refresh()
   try {
-    const image=await ctx.maskSource()
+    const image=await ctx.maskSource(kind)
     try {
       if(!valid())return
-      const bitmap=await autoMask(image,kind,{x:s.crop.x+x*s.crop.w,y:s.crop.y+y*s.crop.h})
+      const prompt=maskPrompt(ctx.photo,s,{x:s.crop.x+x*s.crop.w,y:s.crop.y+y*s.crop.h})
+      const bitmap=await autoMask(image,kind,prompt)
       if(valid())await ctx.addBitmapMask(bitmap,kind==='face'?'Face':'Subject',point)
     }finally{image.close()}
   }catch(error){

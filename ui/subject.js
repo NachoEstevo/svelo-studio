@@ -1,3 +1,4 @@
+import {maskPrompt} from '../render/mask-space.js'
 import {autoMask} from '../lib/subject.js'
 import {button} from './icons.js'
 
@@ -71,9 +72,9 @@ export function setupSubject(container,ctx) {
     const valid=()=>!task.signal.aborted&&container.isConnected&&ctx.s===s&&ctx.photo===photo&&ctx.mode==='masks'
     let source
     try {
-      source=await ctx.maskSource()
+      source=await ctx.maskSource(kind)
       if(!valid())return
-      const bitmap=await autoMask(source,kind,point,task.signal)
+      const bitmap=await autoMask(source,kind,maskPrompt(photo,s,point),task.signal)
       if(valid()&&!limit()){
         if(ctx.brush)ctx.brush.mode='add'
         await ctx.addBitmapMask(bitmap,names[kind],null,task.signal)
