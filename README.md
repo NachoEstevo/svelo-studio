@@ -1,6 +1,5 @@
 <div align="center">
-  <img src="assets/svelo.svg" width="56" alt="">
-  <h1>Svelo</h1>
+  <h1><a href="assets/svelo.svg"><img src="docs/images/svelo.png" width="260" alt="Svelo"></a></h1>
   <p><strong>A local photo studio for the browser.</strong><br>
   Shape light, measure color and carry a look across a shoot.</p>
   <p><a href="#start-editing">Get started</a> · <a href="#develop-a-raw">RAW</a> · <a href="#point-color-and-skin">Point Color</a> · <a href="#looks-and-luts">LUTs</a> · <a href="docs/color-science.md">Color science</a> · <a href="docs/ROADMAP.md">Roadmap</a></p>
@@ -36,11 +35,11 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173/). No package installation or Blood 
 3. Under **Color**, choose **As shot**, select a lighting preset, set **Temperature** from 2,000 to 25,000 K or use the eyedropper on neutral gray. Fine-tune **Tint**. Available controls depend on the camera metadata.
 4. Turn on **Highlight guide**. Amber indicates values above reference white. Red indicates likely camera clipping. Reduce exposure and inspect at 100%. Try **Reconstruct channels** on partially clipped areas, then adjust **Highlight roll-off** and **Highlight color blend**. Fully clipped areas have no surviving channel to guide recovery.
 5. Click **P3** or **sRGB** under the image. **Auto** checks both the screen and the browser. The inspector and histogram follow the preview. The export setting is independent.
-6. Open **Detail → Adaptive** and click **Auto** to measure noise in the full RAW. Check texture at **100%** and turn on **Mask** while adjusting **Edge masking**. Bright areas receive more sharpening. [See the controls, sample RAFs and measurements](docs/raw-detail.md).
+6. Open **Detail → Adaptive** and click **Auto** to measure noise in the full RAW. At high ISO, adjust **Multiscale** for larger patches of noise and **Protect skin** for portraits. Check texture at **100%** and turn on **Mask** while adjusting **Edge masking**. Bright areas receive more sharpening. [See the controls, sample RAFs and measurements](docs/raw-detail.md).
 
 Earlier RAW edits retain their original rendering. Choose **Make linear copy** on a legacy RAW to try the new process with the existing history. Keep external DCP files with your projects so another browser can relink them.
 
-[Camera color and Kelvin](docs/white-balance.md) · [Highlight reconstruction](docs/reconstruction.md) · [Fuji timings](docs/fuji.md) · [RAW pipeline](docs/raw.md) · [P3 display check](docs/display.md) · [Nikon sample and credit](docs/scene-input.md#reproduction-and-observations)
+[Camera color and Kelvin](docs/white-balance.md) · [Highlight reconstruction](docs/reconstruction.md) · [High ISO comparisons](docs/high-iso.md) · [Fuji timings](docs/fuji.md) · [RAW pipeline](docs/raw.md) · [P3 display check](docs/display.md) · [Nikon sample and credit](docs/scene-input.md#reproduction-and-observations)
 
 ## Point Color and Skin
 

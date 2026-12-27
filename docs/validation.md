@@ -6,12 +6,13 @@ Results from a local Apple M4 Pro on December 26, 2026. The reference run used N
 
 | Command or page | What it verifies |
 | --- | --- |
-| `(cd engine && blood check && blood test --release && blood lint)` | Type check, 20 native tests and lint. The reference build passed with zero findings. |
-| `npm run build` | Rebuilds the 71,422-byte WebAssembly binary with Blood and wasm-ld. The reference rebuild matched the committed file. |
-| `npm test` | 134 Node tests, followed by the compiled engine checks. Includes noise estimates, crop and mask transforms, history, Lab, CIEDE2000, export metadata, 56 global color controls and 96 tone ramps. |
+| `(cd engine && blood check && blood test --release && blood lint)` | Type check, 22 native tests and lint. The reference build passed with zero findings. |
+| `npm run build` | Rebuilds the 74,547-byte WebAssembly binary with Blood and wasm-ld. The reference rebuild matched the committed file. |
+| `npm test` | 138 Node tests, followed by the compiled engine checks. Includes noise estimates, crop and mask transforms, history, Lab, CIEDE2000, export metadata, 56 global color controls and 96 tone ramps. |
 | `node tests/color-accuracy.mjs` | Compares an RGB16F interpolation model to an independent exposure reference. [Results and assumptions](color-accuracy.md). |
 | [Renderer and 24 MP benchmark](http://127.0.0.1:4173/tests/renderer.html?stress) | Geometry, alpha, split view, sample readings, overlays, masks, detail, supported encoders, seams, zoom versus export, and timings. |
 | [Verify X-Trans](http://127.0.0.1:4173/tests/raw-performance.html) | Select **Verify X-Trans** and choose a local RAF. Compare the preview, refined frame, direct development and serial reference at native and Fit resolution. |
+| [Multiscale checks](http://127.0.0.1:4173/tests/multiscale.html) | Compare correlated noise, strands, fabric and skin texture against a clean reference. [Inspect native camera crops](high-iso.md). |
 | [Adaptive detail](http://127.0.0.1:4173/tests/raw-detail.html?bench=1) | Test noise reduction, stripe and edge contrast, the sharpening mask, native zoom, tiled output and draw times. [Measurements and camera files](raw-detail.md). |
 | [HueSatMap](http://127.0.0.1:4173/tests/huesat.html) | Compare GPU output with Blood on dual 2D and 3D tables, white balance, masks, extended highlights, tiled P3 export and the original frame. |
 | [Library checks](http://127.0.0.1:4173/tests/library.html) | Checks include DCP relinking, file retention, LUT naming and archival, thumbnail recovery, undo, history branching and storage fallback. Uses a temporary database. |
