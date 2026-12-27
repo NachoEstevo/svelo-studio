@@ -125,7 +125,7 @@ async function rewriteManifest(blob,edit) {
   const view = new DataView(bytes.buffer)
   const end = 44+view.getUint32(8,true)
   const data = JSON.parse(await blob.slice(44,end).text())
-  assert.equal(data.renderer,6)
+  assert.equal(data.renderer,7)
   edit(data)
   const manifest = new TextEncoder().encode(JSON.stringify(data))
   view.setUint32(8,manifest.length,true)
@@ -255,4 +255,25 @@ test('New RAW detail survives projects while previous renderers keep classic fil
   }
   item.data.process='p3'
   await assert.rejects(packProject(item,file),/settings/)
+})
+
+test('Protect skin keeps v6 history until a new adjustment opts into refinement',async()=>{
+  const item=photo()
+  item.data.process='scene'
+  const old={...defaults(),rawDetail:true,denoise:50,protectSkin:true}
+  record(item.data,old,'Protect skin')
+  const v6=await rewriteManifest(await packProject(item,file),m=>{
+    m.renderer=6
+    for(const {settings} of m.data.history)delete settings.skinRefine
+  })
+  const restored=await restoreProject(library,await readProject(v6))
+  assert.deepEqual(restored.data.history[1].settings,old)
+  const next={...old,skinRefine:true}
+  record(restored.data,next,'Auto detail')
+  const sidecar=await packProject({...item,data:restored.data},file,true)
+  assert.deepEqual((await readProject(sidecar)).data,restored.data)
+  assert.deepEqual(applyStyle({...old},styleFrom(next)),next)
+  await assert.rejects(readProject(await rewriteManifest(sidecar,m=>{m.renderer=6})),/damaged/)
+  const invalid=await rewriteManifest(sidecar,m=>{m.data.history[2].settings.skinRefine=1})
+  await assert.rejects(readProject(invalid),/settings/)
 })

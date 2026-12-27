@@ -30,8 +30,9 @@ function detailSliders(area,ctx,adaptive) {
       if(skin){
         skin.checked=!!s.protectSkin
         skin.disabled=!s.denoise
-        skin.parentElement.title=s.denoise?'Preserve texture in skin tones. Similar warm colors may also be affected.':
-          'Increase Luminance to use skin protection.'
+        skin.parentElement.title=!s.denoise?'Increase Luminance to use skin protection.':
+          s.protectSkin&&!s.skinRefine?'Earlier skin protection. Turn it off and back on to use the new filter.':
+          'Keep fine skin texture while reducing isolated grain. Similar warm colors may also be affected.'
       }
     }
   }
@@ -50,6 +51,7 @@ function detailSliders(area,ctx,adaptive) {
     skin=noise.querySelector('#protect-skin')
     if(skin)skin.onchange=()=>{
       s.protectSkin=skin.checked
+      s.skinRefine=skin.checked
       ctx.commit(s.protectSkin?'Protect skin':'Disable skin protection')
     }
     mask=sharp.querySelector('#detail-mask')

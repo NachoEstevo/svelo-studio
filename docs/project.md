@@ -20,7 +20,9 @@ Keep the downloaded file as a backup. Browser edits after a download stay in the
 
 Before trying an alternate grade, open **Projects → Local recovery point → Create point**. This keeps one checkpoint for the current photo, including LUTs and full history. **Recover copy** opens the checkpoint as a separate photo even if later edits replaced the redo branch. **Replace point** atomically updates it. Removing the photo or clearing browser data deletes its checkpoint. Download a project for an independent backup.
 
-Renderer version 6 adds **Multiscale** and **Protect skin**. Both start off when opening an older edit. A version 5 X-T4 project exported the same Display P3 PNG16 bytes before and after the upgrade in Chrome and WebKit, checked separately.
+Renderer version 7 refines **Protect skin**. Reopening an older project keeps the filter originally used for each history step. To try the new filter with the same settings, turn **Protect skin** off and back on. **Auto** in Detail also uses the new filter when protection is active. A version 6 X-T10 project at ISO 4000 produced byte-identical Display P3 PNG16 exports at a 2048 px long edge before and after the upgrade in Chrome and WebKit, checked separately.
+
+Version 6 introduced **Multiscale** and **Protect skin**. Both start off when opening an older edit. A version 5 X-T4 project also retained its Display P3 PNG16 output in both browsers.
 
 Version 5 records [Adaptive or Classic detail](raw-detail.md) and each slider value per history step. Earlier edits keep Classic. A preset or batch sync copies the values and keeps each destination's processing mode. **Auto** stores its result as one edit. The sharpening mask is temporary.
 

@@ -25,7 +25,7 @@ const width=2304,height=192
 const scene={matrix:[1,0,0,0,1,0,0,0,1],clipLevels:[1,1,1],whiteBalanceSource:'camera',xtrans:true}
 const clean={width,height,scene,raw16:new Uint16Array(width*height*4)}
 const source={...clean,raw16:new Uint16Array(clean.raw16.length)}
-const full={rawDetail:true,denoise:76,colorNoise:82,noiseDetail:50,noiseScale:85,protectSkin:true}
+const full={rawDetail:true,denoise:76,colorNoise:82,noiseDetail:50,noiseScale:85,protectSkin:true,skinRefine:true}
 const adaptive={...full,noiseScale:0,protectSkin:false}
 const tones=[[.145,.078,.049],[.278,.163,.105],[.465,.302,.221],[.18,.18,.18]]
 const skinStart=1312,patchWidth=192
@@ -122,7 +122,7 @@ function compareNoise(input,baseline,result) {
       next<prior*.97&&next<raw*.8)
   }
 }
-function compareTexture(baseline,unprotected,result) {
+function compareTexture(baseline,unprotected,legacy,result) {
   for(const [label,x,end,min] of [['Strands',864,1088,.85],['Fabric',1088,skinStart,.70]]){
     const prior=measure(baseline,x,end),next=measure(result,x,end)
     check(label+' contrast · Adaptive '+pct(prior.gain)+' · multiscale '+pct(next.gain),
@@ -131,9 +131,9 @@ function compareTexture(baseline,unprotected,result) {
   let improvement=0
   for(let k=0;k<tones.length;k++){
     const x=skinStart+k*patchWidth
-    const [prior,off,on]=[baseline,unprotected,result].map(p=>measure(p,x,x+patchWidth))
+    const [prior,off,v6,on]=[baseline,unprotected,legacy,result].map(p=>measure(p,x,x+patchWidth))
     const name=k===3?'Neutral control':'Skin tone '+(k+1)
-    log(name+' · contrast Adaptive / unprotected / protected '+[prior,off,on].map(m=>pct(m.gain)).join(' / '))
+    log(name+' · contrast Adaptive / unprotected / v6 / v7 '+[prior,off,v6,on].map(m=>pct(m.gain)).join(' / '))
     if(k===3){
       check('Skin protection leaves neutral texture stable',Math.abs(on.gain-off.gain)<.03)
       continue
@@ -141,8 +141,34 @@ function compareTexture(baseline,unprotected,result) {
     improvement+=on.gain-off.gain
     check(name+' retains more texture with protection and avoids color smearing',
       on.gain>off.gain+.01&&on.gain<1.1&&on.color<=prior.color*1.1)
+    check(name+' preserves v6 texture within one percentage point or better',
+      on.gain>=v6.gain-.01&&on.gray<=v6.gray*1.05)
   }
   check('Mean protected texture gain '+(100*improvement/3).toFixed(1)+' percentage points',improvement/3>.04)
+}
+function checkSpecks() {
+  // Sparse bright and dark grains in an otherwise constant skin tone.
+  // A flat reference separates cleanup from contrast on the pore chart.
+  const patch={...clean,raw16:new Uint16Array(clean.raw16.length)}
+  const noisy={...clean,raw16:new Uint16Array(clean.raw16.length)}
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const i=4*(y*width+x)
+    patch.raw16[i+3]=noisy.raw16[i+3]=65535
+    const speck=x%8===4&&y%8===4?(x%16===4?.018:-.018):0
+    for(let c=0;c<3;c++){
+      patch.raw16[i+c]=round(tones[1][c])
+      noisy.raw16[i+c]=round(tones[1][c]+speck)
+    }
+  }
+  r.setSource(patch)
+  reference=draw({})
+  r.setSource(noisy)
+  const rms=s=>measure(draw(s),0,384).gray
+  const v6=rms({...full,skinRefine:false}),v7=rms(full)
+  check('Isolated skin grain · RMS error falls '+pct(1-v7/v6)+' vs v6',v7<v6*.95)
+  const colorOnly={...full,denoise:0}
+  const a=draw(colorOnly),b=draw({...colorOnly,protectSkin:false})
+  check('Color-only reduction ignores protection',a.every((v,i)=>v===b[i]))
 }
 async function checkSeams(result) {
   const y=91
@@ -188,15 +214,17 @@ try{
   const input=draw({})
   const baseline=draw(adaptive)
   const unprotected=draw({...full,protectSkin:false})
+  const legacy=draw({...full,skinRefine:false})
   const result=draw(full)
   compareNoise(input,baseline,result)
-  compareTexture(baseline,unprotected,result)
+  compareTexture(baseline,unprotected,legacy,result)
   check('The equal-brightness color boundary stays sharp and the clipped site stays unchanged',
     [2191,2192,2264].every(x=>{
       const i=pos(x,91)
       return reference.slice(i,i+4).every((v,c)=>Math.abs(v-result[i+c])<=1)
     }))
   await checkSeams(result)
+  checkSpecks()
   check('No WebGL errors',gl.getError()===gl.NO_ERROR)
   r.setSource(source)
   r.draw(full)

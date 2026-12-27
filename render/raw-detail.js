@@ -18,13 +18,15 @@ export function bindRawDetail(gl,u,engine,input,s,options) {
   const amount=s.denoise||color?(s.noiseScale||0)/100:0
   const broad=amount?noiseReading(engine,sensor,true):null
   const weight=broad?broad.confidence*scale:0
+  const skin=s.protectSkin&&scene.whiteBalanceSource!=='monochrome'
   gl.uniform4f(u.broadNoise,Math.min(.025,(broad?.luma||0)*weight),
     Math.min(.035,(broad?.chroma||0)*weight),amount,
-    s.protectSkin&&scene.whiteBalanceSource!=='monochrome'?1:0)
+    skin?1:0)
+  gl.uniform1i(u.skinRefine,!!(skin&&s.denoise&&s.skinRefine))
 }
 
 export const rawDetailShader = `
-uniform bool adaptiveDetail, showDetailMask;
+uniform bool adaptiveDetail, showDetailMask, skinRefine;
 uniform vec4 noiseModel; // luma sigma, chroma sigma, sampling scale, X-Trans
 uniform vec2 noiseControls; // color amount, detail preservation
 uniform vec4 broadNoise; // coarse luma/chroma sigma, multiscale, skin protection
@@ -72,64 +74,8 @@ vec3 broadBands(vec2 uv,vec2 stepUV,vec3 base,vec2 sigma,vec2 amount) {
     return total*(amount/norm).xyy;
 }
 
-// Separate range weights for brightness and chroma. Even at equal
-// brightness a strong red/blue boundary should block color averaging.
-vec3 cleanBands(vec2 uv,vec2 stepUV,vec3 center) {
-    float preserve=noiseControls.y;
-    vec2 amount=vec2(detail.x,noiseControls.x);
-    vec2 floorSigma=vec2(.00065,.0009)+vec2(.006,.009)*amount*amount;
-    vec2 sigma=max(noiseModel.xy,floorSigma*noiseModel.z);
-    vec2 span=sigma*mix(5.8,1.65,preserve)*(.75+.5*amount);
-    vec2 inverseVar=1./(span*span);
-    vec3 sum=vec3(0.);
-    vec2 count=vec2(1.);
-    vec2 nearEnergy=vec2(0.),farEnergy=vec2(0.);
-    vec3 localSum=vec3(0.);
-    vec2 slope=vec2(0.);
-    for(int i=0;i<25;i++){
-        if(i==12)continue;
-        vec2 offset=vec2(i%5-2,i/5-2);
-        vec4 sampleRGB=textureLod(photo,uv+stepUV*offset,0.);
-        vec3 d=cameraBands(sampleRGB.rgb)-center;
-        localSum+=d;
-        slope+=offset*d.x;
-        float spatial=sampleRGB.a/(1.+.38*dot(offset,offset));
-        float dy=d.x*d.x;
-        float dc=dot(d.yz,d.yz)*.5;
-        vec2 energy=vec2(dy,dc);
-        if(dot(offset,offset)<3.)nearEnergy+=energy;
-        else farEnergy+=energy;
-        vec2 dist=energy*inverseVar;
-        // The chroma pass also respects brightness edges, with a wider
-        // tolerance so luminance grain does not pin a colored speck.
-        dist.y+=dy*min(inverseVar.x,inverseVar.y)*.5;
-        vec2 weight=spatial/(1.+dist*dist);
-        count+=weight;
-        sum+=weight.xyy*d;
-    }
-    // If the outer 16 sites differ more than the inner eight on average,
-    // this is likely a coherent transition. Protect it per band.
-    vec2 structure=smoothstep(vec2(.12),vec2(.7),1.-2.*nearEnergy/max(farEnergy,vec2(1e-10)));
-    vec2 gain=amount*(1.-preserve*preserve*(.25+.65*structure));
-    vec3 filtered=center+sum*(gain/count).xyy;
-    if(broadNoise.z==0.&&broadNoise.w==0.)return filtered;
-    vec3 mean=localSum/25.;
-    float skin=broadNoise.w*skinWeight(center+mean);
-    float variance=(nearEnergy.x+farEnergy.x)/25.-mean.x*mean.x;
-    float relative=(variance+dot(slope,slope)/1250.)/(sigma.x*sigma.x);
-    // A smooth warm shadow needs the same cleanup as a neutral shadow.
-    float guard=.72*skin*smoothstep(.43,1.23,relative);
-    if(broadNoise.z>0.) {
-        // Compare local variance and directional energy to the measured
-        // noise floor. Keep fine strands and high-contrast woven texture.
-        float textureGuard=smoothstep(.85,2.,relative)*(.76+.24*preserve);
-        guard+=broadNoise.z*textureGuard*(1.-guard);
-        vec2 strength=broadNoise.z*amount*(1.-.45*preserve*preserve);
-        filtered+=broadBands(uv,stepUV,filtered,sigma,strength);
-    }
-    filtered.x=mix(filtered.x,center.x,guard);
-    return filtered;
-}
+${denoiseShader(false)}
+${denoiseShader(true)}
 
 // A symmetric inner ring produces the luminance band. On X-Trans, test
 // that a similar gradient persists across a second, wider neighborhood.
@@ -174,7 +120,8 @@ float sharpenCamera(vec2 uv,vec2 stepUV,float center,float cleaned,out float gat
 vec3 adaptiveFilter(vec2 uv,vec2 stepUV,vec3 color) {
     vec3 bands=cameraBands(color);
     vec3 clean=bands;
-    if(!showDetailMask&&(detail.x>0.||noiseControls.x>0.)) clean=cleanBands(uv,stepUV,bands);
+    if(!showDetailMask&&(detail.x>0.||noiseControls.x>0.))
+        clean=skinRefine?cleanRefined(uv,stepUV,bands):cleanBands(uv,stepUV,bands);
     float gate=0.;
     if(detail.y>0.)clean.x+=sharpenCamera(uv,stepUV,bands.x,clean.x,gate);
     vec3 d=clean-bands;
@@ -186,3 +133,78 @@ vec3 adaptiveFilter(vec2 uv,vec2 stepUV,vec3 color) {
     return max(vec3(0.),color+delta*(1.-protectedSite));
 }
 `
+
+// Specialize at shader build time. Adding the inner sum to the old loop
+// changes rounding in 16-bit exports even when refinement is switched off.
+// A uniform selects one path for the entire draw, with the same texture taps.
+function denoiseShader(refine) {
+  return `
+// Separate range weights for brightness and chroma. Even at equal
+// brightness a strong red/blue boundary should block color averaging.
+vec3 ${refine?'cleanRefined':'cleanBands'}(vec2 uv,vec2 stepUV,vec3 center) {
+    float preserve=noiseControls.y;
+    vec2 amount=vec2(detail.x,noiseControls.x);
+    vec2 floorSigma=vec2(.00065,.0009)+vec2(.006,.009)*amount*amount;
+    vec2 sigma=max(noiseModel.xy,floorSigma*noiseModel.z);
+    vec2 span=sigma*mix(5.8,1.65,preserve)*(.75+.5*amount);
+    vec2 inverseVar=1./(span*span);
+    vec3 sum=vec3(0.);
+    vec2 count=vec2(1.);
+    vec2 nearEnergy=vec2(0.),farEnergy=vec2(0.);
+    vec3 localSum=vec3(0.);
+    ${refine?'float innerSum=0.;':''}
+    vec2 slope=vec2(0.);
+    for(int i=0;i<25;i++){
+        if(i==12)continue;
+        vec2 offset=vec2(i%5-2,i/5-2);
+        vec4 sampleRGB=textureLod(photo,uv+stepUV*offset,0.);
+        vec3 d=cameraBands(sampleRGB.rgb)-center;
+        localSum+=d;
+        slope+=offset*d.x;
+        float spatial=sampleRGB.a/(1.+.38*dot(offset,offset));
+        float dy=d.x*d.x;
+        float dc=dot(d.yz,d.yz)*.5;
+        vec2 energy=vec2(dy,dc);
+        if(dot(offset,offset)<3.) {
+            nearEnergy+=energy;
+            ${refine?'innerSum+=(i%2==1?2.:1.)*d.x;':''}
+        } else farEnergy+=energy;
+        vec2 dist=energy*inverseVar;
+        // The chroma pass also respects brightness edges, with a wider
+        // tolerance so luminance grain does not pin a colored speck.
+        dist.y+=dy*min(inverseVar.x,inverseVar.y)*.5;
+        vec2 weight=spatial/(1.+dist*dist);
+        count+=weight;
+        sum+=weight.xyy*d;
+    }
+    // If the outer 16 sites differ more than the inner eight on average,
+    // this is likely a coherent transition. Protect it per band.
+    vec2 structure=smoothstep(vec2(.12),vec2(.7),1.-2.*nearEnergy/max(farEnergy,vec2(1e-10)));
+    vec2 gain=amount*(1.-preserve*preserve*(.25+.65*structure));
+    vec3 filtered=center+sum*(gain/count).xyy;
+    if(broadNoise.z==0.&&broadNoise.w==0.)return filtered;
+    vec3 mean=localSum/25.;
+    float skin=broadNoise.w*skinWeight(center+mean);
+    float variance=(nearEnergy.x+farEnergy.x)/25.-mean.x*mean.x;
+    float relative=(variance+dot(slope,slope)/1250.)/(sigma.x*sigma.x);
+    // A smooth warm shadow needs the same cleanup as a neutral shadow.
+    ${refine?`
+    // Binomial 3×3 residual with double weight on axial neighbors.
+    // A large residual relative to the wider patch suggests a speck.
+    float fine=innerSum/16.;
+    float isolated=smoothstep(.32,1.9,fine*fine/max(variance,1e-10));
+    float guard=skin*smoothstep(.43,1.23,relative)*(1.-isolated);`:
+    'float guard=.72*skin*smoothstep(.43,1.23,relative);'}
+    if(broadNoise.z>0.) {
+        // Compare local variance and directional energy to the measured
+        // noise floor. Keep fine strands and high-contrast woven texture.
+        float textureGuard=smoothstep(.85,2.,relative)*(.76+.24*preserve);
+        guard+=broadNoise.z*textureGuard*(1.-guard);
+        vec2 strength=broadNoise.z*amount*(1.-.45*preserve*preserve);
+        filtered+=broadBands(uv,stepUV,filtered,sigma,strength);
+    }
+    filtered.x=mix(filtered.x,center.x,guard);
+    return filtered;
+}
+`
+}
