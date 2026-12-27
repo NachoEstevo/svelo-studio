@@ -1,0 +1,210 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Svelo · Multiscale noise reduction</title>
+<link rel="icon" href="../assets/svelo.svg">
+<style>
+body{font:14px/1.6 system-ui;max-width:1080px;margin:32px auto;padding:0 16px;background:#151619;color:#eee}
+canvas{width:100%;height:auto}pre{white-space:pre-wrap}
+</style>
+<h1>High ISO · Multiscale noise reduction</h1>
+<p>Deterministic linear camera patches simulate correlated grain, colored blotches, strands, fabric, skin texture, a neutral control, a sharp color edge and clipping. All comparisons use the rendered clean image as a reference.</p>
+<canvas></canvas><pre></pre>
+<script type="module">
+import {createRenderer} from '../render/index.js'
+import {sceneProxy} from '../lib/raw-scene.js'
+import {readRow} from './read-png.js'
+
+const canvas=document.querySelector('canvas')
+const log=s=>document.querySelector('pre').textContent+=s+'\n'
+const failures=[]
+function check(name,ok) {
+  log((ok?'✓ ':'✗ ')+name)
+  if(!ok)failures.push(name)
+}
+const pct=x=>(100*x).toFixed(1)+'%'
+const width=2304,height=192
+const scene={matrix:[1,0,0,0,1,0,0,0,1],clipLevels:[1,1,1],whiteBalanceSource:'camera',xtrans:true}
+const clean={width,height,scene,raw16:new Uint16Array(width*height*4)}
+const source={...clean,raw16:new Uint16Array(clean.raw16.length)}
+const full={rawDetail:true,denoise:76,colorNoise:82,noiseDetail:50,noiseScale:85,protectSkin:true}
+const adaptive={...full,noiseScale:0,protectSkin:false}
+const tones=[[.145,.078,.049],[.278,.163,.105],[.465,.302,.221],[.18,.18,.18]]
+const skinStart=1312,patchWidth=192
+const round=v=>Math.round(65535*Math.max(0,Math.min(1,v)))
+
+// Each correlated field uses its own independent random grid. The two
+// chroma offsets cancel exactly in Y = (R + 2G + B) / 4.
+let seed=77731
+function random(){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0
+  return seed/2147483648-1
+}
+function blocks(n) {
+  const stride=Math.ceil(width/n)
+  const grid=Float32Array.from({length:stride*Math.ceil(height/n)},random)
+  return (x,y)=>grid[Math.floor(y/n)*stride+Math.floor(x/n)]
+}
+const pair=blocks(2),triple=blocks(3),quad=blocks(4),tint=blocks(3)
+function signal(x,y) {
+  if(x<864)return [.18,.18,.18]
+  if(x<1088) {
+    const strand=Math.sin((x+.21*y+2*Math.sin(y/19))*.32)
+    const v=.19-.083*Math.exp(-strand*strand*21)
+    return [v,v,v]
+  }
+  if(x<skinStart) {
+    const v=.18+.021*Math.sin(1.12*x+.41*y)+.013*Math.sin(.49*x-1.4*y)
+    return [v,v,v]
+  }
+  if(x<2080) {
+    const local=x-skinStart
+    const base=tones[Math.floor(local/patchWidth)]
+    const u=local%patchWidth
+    const pores=.013*Math.sin(.93*u+.44*y)*Math.cos(.64*y)+.008*Math.sin(1.7*u-.6*y)
+    return base.map(c=>c+pores)
+  }
+  if(x===2264)return [1,1,1]
+  return x<2192?[.28,.18,.08]:[.08,.18,.28]
+}
+for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const i=4*(y*width+x)
+  const rgb=signal(x,y)
+  const blotch=x>=384&&x<864
+  const grain=blotch?0:.010*random()+.008*pair(x,y)+.010*quad(x,y)
+  const rb=.017*triple(x,y)+(blotch?0:.009*random())
+  const green=.009*tint(x,y)+(blotch?0:.005*random())
+  const offsets=[grain+rb-green,grain+green,grain-rb-green]
+  for(let c=0;c<3;c++){
+    clean.raw16[i+c]=round(rgb[c])
+    source.raw16[i+c]=round(rgb[c]+(x>=2080?0:offsets[c]))
+  }
+  clean.raw16[i+3]=source.raw16[i+3]=65535
+}
+
+// Invert the sRGB display transfer before measuring camera-space error.
+const linear=Array.from({length:256},(_,i)=>{
+  const c=i/255
+  return c<=.04045?c/12.92:((c+.055)/1.055)**2.4
+})
+const pos=(x,y)=>((height-1-y)*width+x)*4
+const luma=(p,i)=>(linear[p[i]]+2*linear[p[i+1]]+linear[p[i+2]])/4
+let r,gl,reference
+function draw(s) {
+  r.draw(s)
+  const bytes=new Uint8Array(width*height*4)
+  gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,bytes)
+  return bytes
+}
+function measure(p,left,right) {
+  let n=0,sum=0,target=0,squares=0,cross=0,gray=0,color=0
+  for(let y=12;y<height-12;y++)for(let x=left+12;x<right-12;x++){
+    const i=pos(x,y)
+    const actual=luma(p,i),expected=luma(reference,i)
+    const d=actual-expected
+    gray+=d*d
+    color+=((linear[p[i]]-linear[reference[i]]-d)**2+(linear[p[i+2]]-linear[reference[i+2]]-d)**2)/2
+    sum+=actual
+    target+=expected
+    squares+=expected*expected
+    cross+=actual*expected
+    n++
+  }
+  // Least-squares slope against known clean detail. Uncorrelated grain
+  // raises RMS contrast even on a blurred patch, so RMS alone is misleading.
+  return {gray:Math.sqrt(gray/n),color:Math.sqrt(color/n),gain:(cross-sum*target/n)/(squares-target*target/n)}
+}
+function compareNoise(input,baseline,result) {
+  for(const [label,x,end,band] of [
+    ['Gray grain',0,384,'gray'],['Chroma grain',0,384,'color'],['3 px colored blotches',384,864,'color']
+  ]){
+    const [raw,prior,next]=[input,baseline,result].map(p=>measure(p,x,end)[band])
+    log(label+' RMSE · input / Adaptive / multiscale '+[raw,prior,next].map(v=>v.toFixed(5)).join(' / '))
+    check(label+' error falls '+pct(1-next/prior)+' vs Adaptive and '+pct(1-next/raw)+' vs input',
+      next<prior*.97&&next<raw*.8)
+  }
+}
+function compareTexture(baseline,unprotected,result) {
+  for(const [label,x,end,min] of [['Strands',864,1088,.85],['Fabric',1088,skinStart,.70]]){
+    const prior=measure(baseline,x,end),next=measure(result,x,end)
+    check(label+' contrast · Adaptive '+pct(prior.gain)+' · multiscale '+pct(next.gain),
+      next.gain>min&&next.gain>=prior.gain-.07&&next.gain<1.08)
+  }
+  let improvement=0
+  for(let k=0;k<tones.length;k++){
+    const x=skinStart+k*patchWidth
+    const [prior,off,on]=[baseline,unprotected,result].map(p=>measure(p,x,x+patchWidth))
+    const name=k===3?'Neutral control':'Skin tone '+(k+1)
+    log(name+' · contrast Adaptive / unprotected / protected '+[prior,off,on].map(m=>pct(m.gain)).join(' / '))
+    if(k===3){
+      check('Skin protection leaves neutral texture stable',Math.abs(on.gain-off.gain)<.03)
+      continue
+    }
+    improvement+=on.gain-off.gain
+    check(name+' retains more texture with protection and avoids color smearing',
+      on.gain>off.gain+.01&&on.gain<1.1&&on.color<=prior.color*1.1)
+  }
+  check('Mean protected texture gain '+(100*improvement/3).toFixed(1)+' percentage points',improvement/3>.04)
+}
+async function checkSeams(result) {
+  const y=91
+  const delta=(data,start,stop,scale=1)=>{
+    let peak=0
+    for(let x=start;x<stop;x++)for(let c=0;c<3;c++)
+      peak=Math.max(peak,Math.abs(result[pos(x,y)+c]-Math.round(data[4*x+c]/scale)))
+    return peak
+  }
+  const png=await r.exportImage(source,full,{type:'image/png'})
+  const bitmap=await createImageBitmap(png)
+  const surface=document.createElement('canvas')
+  surface.width=width
+  surface.height=height
+  const ctx=surface.getContext('2d')
+  ctx.drawImage(bitmap,0,0)
+  bitmap.close()
+  const peak=delta(ctx.getImageData(0,y,width,1).data,2016,2080)
+  check('PNG8 seam at 2048 px · max '+peak+' display levels',peak<=1)
+  if(r.highPrecision){
+    const png16=await r.exportImage(source,full,{type:'image/png',bitDepth:16})
+    const row=await readRow(png16,width,y)
+    const error=Math.max(...[768,1536].map(edge=>delta(row,edge-32,edge+32,257)))
+    check('PNG16 seams at 768 and 1536 px · max '+error+' display levels',error<=1)
+  }
+  r.setSource(sceneProxy(source,576),source)
+  const region=r.draw(full,{viewport:{x:.58,y:.2,w:.16,h:.6}})
+  check('Native zoom uses a full-resolution window',region&&canvas.width<width)
+  if(!region)return
+  const x=1400,row=new Uint8Array(256*4)
+  gl.readPixels(x-Math.round(region.x*width),canvas.height-1-y+Math.round(region.y*height),
+    row.length/4,1,gl.RGBA,gl.UNSIGNED_BYTE,row)
+  check('Native zoom matches the full frame across the 1536 px seam',
+    row.every((v,i)=>Math.abs(v-result[pos(x,y)+i])<=1))
+}
+try{
+  r=await createRenderer(canvas)
+  gl=canvas.getContext('webgl2')
+  r.display.set('srgb')
+  r.setSource(clean)
+  reference=draw({})
+  r.setSource(source)
+  const input=draw({})
+  const baseline=draw(adaptive)
+  const unprotected=draw({...full,protectSkin:false})
+  const result=draw(full)
+  compareNoise(input,baseline,result)
+  compareTexture(baseline,unprotected,result)
+  check('The equal-brightness color boundary stays sharp and the clipped site stays unchanged',
+    [2191,2192,2264].every(x=>{
+      const i=pos(x,91)
+      return reference.slice(i,i+4).every((v,c)=>Math.abs(v-result[i+c])<=1)
+    }))
+  await checkSeams(result)
+  check('No WebGL errors',gl.getError()===gl.NO_ERROR)
+  r.setSource(source)
+  r.draw(full)
+  if(failures.length)throw Error(failures.length+' checks failed')
+  document.body.dataset.result='pass'
+}catch(error){
+  document.body.dataset.result='fail'
+  log('ERROR '+error.message)
+  throw error
+}finally{r?.dispose()}
+</script></html>

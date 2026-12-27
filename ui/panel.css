@@ -130,7 +130,10 @@ aside{grid-area:panel;background:var(--panel);border-left:1px solid var(--edge);
 .detail-tools button{min-height:29px;gap:5px;border-radius:16px;font-size:12px;font-weight:600;padding:0 9px}
 #detail-zoom[aria-pressed=true]{color:var(--lime);border-color:var(--lime)}
 .detail-sliders h3{font-size:13px;font-weight:650}
-.noise-sliders>h3,.sharpen-sliders>.row{margin-bottom:10px}
+.noise-sliders>.row,.sharpen-sliders>.row{margin-bottom:10px;min-height:25px}
+.noise-sliders label{font-size:12px;gap:6px;cursor:pointer}
+.noise-sliders label:has(:disabled){color:var(--muted);cursor:default}
+.noise-sliders input[type=checkbox]{margin:0}
 .sharpen-sliders{border-top:1px solid var(--edge);padding-top:13px;margin-top:3px}
 .sharpen-sliders small{margin-left:8px;font-size:11.5px;color:var(--muted)}
 #detail-mask{margin-left:auto;min-height:25px;padding:0 9px;font-size:11.5px;gap:5px;border-radius:16px}

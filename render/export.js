@@ -49,7 +49,8 @@ export async function exportImage(gl, pipeline, source, settings, options = {}) 
   }
   const texture = createTexture(gl)
   const target = createTarget(gl,deep)
-  const detailHalo = settings.clarity ? Math.ceil(Math.min(w, h) * 0.009) + 8 : 5
+  const detailHalo = settings.clarity ? Math.ceil(Math.min(w, h) * 0.009) + 8 :
+    source.scene && settings.rawDetail && settings.noiseScale ? 7 : 5
   const halo = source.scene && settings.reconstruction ? Math.max(detailHalo,reconstructionHalo) : detailHalo
   const maxSize = gl.getParameter(gl.MAX_TEXTURE_SIZE)
   const step = Math.min(deep?768:2048, Math.floor((maxSize - 2 * halo - 4) / Math.SQRT2))

@@ -7,7 +7,7 @@ function detailSliders(area,ctx,adaptive) {
   const {s,scene}=ctx
   const hasColor=scene?.whiteBalanceSource!=='monochrome'
   const controls=[]
-  let mask
+  let mask,skin
   const add=(group,key,options)=>controls.push(slider(group,ctx,s,key,options))
   function sync() {
     for(const key of ['radius','masking']){
@@ -19,15 +19,27 @@ function detailSliders(area,ctx,adaptive) {
       mask.disabled=!s.sharpen
       if(mask.disabled)ctx.detailMask=false
       mask.setAttribute('aria-pressed',!!ctx.detailMask)
-      const row=area.querySelector('.noiseDetail')
       const active=s.denoise||(hasColor&&s.colorNoise)
-      row.classList.toggle('inactive',!active)
-      row.title=active?'Keep fine texture as noise is reduced.':'Increase noise reduction to see this adjustment.'
+      for(const key of ['noiseDetail','noiseScale']){
+        const row=area.querySelector('.'+key)
+        row.classList.toggle('inactive',!active)
+        row.title=!active?'Increase noise reduction to see this adjustment.':key==='noiseScale'?
+          'Reduce broader patches of noise while protecting fine strands and fabric.':
+          'Keep fine texture as noise is reduced.'
+      }
+      if(skin){
+        skin.checked=!!s.protectSkin
+        skin.disabled=!s.denoise
+        skin.parentElement.title=s.denoise?'Preserve texture in skin tones. Similar warm colors may also be affected.':
+          'Increase Luminance to use skin protection.'
+      }
     }
   }
   if(adaptive){
     area.innerHTML=`<div class="noise-sliders" role="group" aria-label="Noise reduction">
-        <h3>Noise reduction</h3>
+        <div class="row"><h3>Noise reduction</h3>
+          ${hasColor?'<label class="row">Protect skin<input type="checkbox" id="protect-skin"></label>':''}
+        </div>
       </div>
       <div class="sharpen-sliders" role="group" aria-label="Sharpening">
         <div class="row"><h3>Sharpening</h3>${scene.xtrans?'<small>X-Trans</small>':''}
@@ -35,6 +47,11 @@ function detailSliders(area,ctx,adaptive) {
         </div>
       </div>`
     const noise=area.firstElementChild,sharp=area.lastElementChild
+    skin=noise.querySelector('#protect-skin')
+    if(skin)skin.onchange=()=>{
+      s.protectSkin=skin.checked
+      ctx.commit(s.protectSkin?'Protect skin':'Disable skin protection')
+    }
     mask=sharp.querySelector('#detail-mask')
     mask.title='White areas receive more sharpening. Black areas are protected.'
     mask.onclick=()=>{
@@ -44,6 +61,7 @@ function detailSliders(area,ctx,adaptive) {
     }
     add(noise,'denoise',{name:'Luminance',label:'Luminance noise reduction',onInput:sync})
     if(hasColor)add(noise,'colorNoise',{name:'Color',label:'Color noise reduction',range:[0,100],onInput:sync})
+    add(noise,'noiseScale',{name:'Multiscale',range:[0,100]})
     add(noise,'noiseDetail',{name:'Preserve detail',range:[0,100],reset:rawDetailDefaults.noiseDetail})
     add(sharp,'sharpen',{name:'Amount',label:'Sharpening',onInput:sync})
     add(sharp,'radius')
@@ -86,7 +104,7 @@ export function detailPanel(body,ctx) {
       // waiting, or apply the result after a switch, reset or undo.
       const s=ctx.s
       const sliders=area.firstElementChild
-      const values=()=>[s.rawDetail,s.colorNoise,s.noiseDetail,...detail.map(k=>s[k])].join()
+      const values=()=>[...Object.keys(rawDetailDefaults),...detail].map(k=>s[k]).join()
       const initial=values()
       const label=auto.lastChild
       auto.disabled=true
