@@ -74,6 +74,17 @@ export async function measureWireDetail(renderer,display,photo,check) {
       const a=draw(manual),b=draw(manual.map(s=>({...s,wireDetail:true})))
       check(mode+' is independent of the Auto wire profile',a.every((v,i)=>v===b[i]))
     }
+    const x=Math.floor(w*.47),y=Math.floor(h*.3),radius=4
+    const path=[[.1,y/h],[x/w,y/h],[x/w,.9]]
+    const corner={...heals[0],...patchPins(path,w,h,radius),radius:1000*radius/Math.min(w,h)}
+    const a=draw([corner]),b=draw([{...corner,wireDetail:true}])
+    let painted=0,different=0
+    for(let j=y-radius;j<y+radius;j++)for(let i=x-radius;i<x+radius;i++) {
+      const p=4*(j*w+i)
+      if(difference(a,p,marked)>1)painted++
+      if(difference(a,p,b))different++
+    }
+    check('A right-angle bend falls back to strips across the stroke',painted>10&&!different)
   }
   const totals={}
   for(const p of centers) {

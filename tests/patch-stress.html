@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Svelo · Patch stress test</title>
+<link rel="icon" href="../assets/svelo.svg">
+<style>
+  body{background:#151619;color:white;font:14px/1.6 system-ui;padding:1em}
+  canvas{display:block;max-width:100%;max-height:65vh}pre{white-space:pre-wrap}
+  button,input{font:inherit;color-scheme:dark}
+</style>
+<h1>Patch stress test</h1>
+<p>Compare 8 and 16 overlapping repairs, then check native zoom and two full-resolution PNG16 exports.
+Keep this tab active. Large photos can take a minute. Files stay in memory and are never added to the library.</p>
+<button disabled>Run Tokyo again</button> or <input type="file" accept="image/jpeg,.raf" aria-label="Test a JPEG or Fujifilm RAF" disabled>
+<pre></pre><canvas></canvas>
+<script type="module">
+import {runPatchStress} from './patch-stress.js'
+const button=document.querySelector('button'),input=document.querySelector('input')
+const output=document.querySelector('pre')
+const log=line=>output.textContent+=line+'\n'
+
+async function run(file) {
+  button.disabled=input.disabled=true
+  delete document.body.dataset.result
+  output.textContent=''
+  try {
+    if(!file) {
+      const image=await fetch('../assets/photos/5.jpg').then(r=>r.blob())
+      file=new File([image],'Tokyo.jpg',{type:'image/jpeg'})
+    }
+    await runPatchStress(document.querySelector('canvas'),file,log)
+    document.body.dataset.result='pass'
+  } catch(error) {
+    log('ERROR '+error.message)
+    document.body.dataset.result='fail'
+    console.error(error)
+  } finally {
+    input.value=''
+    button.disabled=input.disabled=false
+  }
+}
+input.onchange=()=>{if(input.files.length)run(input.files[0])}
+button.onclick=()=>run()
+run()
+</script>
+</html>

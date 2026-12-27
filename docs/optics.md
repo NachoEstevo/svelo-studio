@@ -19,6 +19,8 @@ Auto compares strips on opposite sides of the stroke along nine directions. It l
 
 Check foliage, lettering and intersections at 100%. Where a thin cable crosses a sharp edge, a short Clone stroke with a source on the same edge can give a cleaner result. Svelo samples the original photo for every repair and composites overlaps in creation order. Earlier projects retain the Auto behavior used when each stroke was created. Redraw an existing patch to use the new wire treatment.
 
+At a sharp turn, an estimate taken along the straight continuation of one segment can miss the next segment. Svelo falls back to the opposite strips if the outer sample would stray more than one brush radius from the neighboring line or the path reverses. This geometry fix can affect pixels around tight bends in strokes created with the first version 18 build. Strokes saved before version 18 never use the wire profile.
+
 Patches and spots share a limit of 16 repairs per photo. Svelo keeps up to 128 points per patch in [sensor coordinates](../lib/patch.js), so the path stays on the subject after crop, straighten, rotation or flips. The [GPU pass](../render/patch.js) uses a fixed 36.25 KiB path texture. Tiled output loads the section of each stroke that can affect that tile, plus its sampling neighborhood. A distant manual source can increase this area beyond the GPU texture limit. Choose a nearer source or a smaller export size if that happens.
 
 ## Align architecture
@@ -54,17 +56,19 @@ These figures describe synthetic marks on real photos. The smallest whole-frame 
 
 ### Thin wires across edges
 
-The [thin-wire test](../tests/patch-wire.js) draws eight curved or sharply bent lines 1.45 pixels wide. It changes each RGB channel by up to 14 levels and offsets the trace by up to 0.48 pixels. The browser page runs four bundled photos. A separate run used 448 COCO photos excluded from the initial thin-wire trials. The table reports mean absolute channel error on the wire core against the clean photo. Both browsers agreed to two decimals.
+The [thin-wire test](../tests/patch-wire.js) draws eight curved or sharply bent lines 1.45 pixels wide. It changes each RGB channel by up to 14 levels and offsets the trace by up to 0.48 pixels. The browser page runs four bundled photos. A separate run used 448 COCO photos excluded from the initial thin-wire trials. The table reports mean absolute channel error on the wire core against the clean photo. Ranges cover both browsers.
 
 | Local contrast in the clean image | Before repair | Previous Auto | New Auto |
 | --- | ---: | ---: | ---: |
-| Smooth, under 6 levels | 10.95 | 4.39 | 3.26 |
-| Textured, 6 to 35 levels | 11.36 | 12.47 | 7.48 |
-| Edge, over 35 levels | 11.29 | 26.72 | 16.02 |
+| Smooth, under 6 levels | 10.95 | 4.39 | 3.26–3.27 |
+| Textured, 6 to 35 levels | 11.36 | 12.47 | 7.48–7.49 |
+| Edge, over 35 levels | 11.29 | 26.72 | 16.05 |
 
 Contrast here is the average absolute RGB difference between pixels three rows above and below the wire. Sharp edges remain difficult. On those pixels, Auto still introduced more error on average than leaving the faint wire in place.
 
 ### Native zoom and output
+
+Run the [optional Patch stress test](http://127.0.0.1:4173/tests/patch-stress.html) in an active tab. It starts with Tokyo and accepts a local JPEG or RAF. It times 8 and 16 overlapping strokes, including paths at the 128-point limit. Each measurement includes a synchronous pixel read to wait for the GPU. These times exclude pointer input and UI work. The page then checks native samples against PNG16, packs the project in memory, decodes its original again and compares the two exports byte for byte.
 
 In both browsers, all 18 sampled points in two PNG exports agreed with the full preview, including a rotated, mirrored crop with lens corrections. A three-tile Display P3 PNG16 test retained 1,576 distinct red values in a repaired scene-linear ramp. On the [X-T4 RAF](fuji.md), eleven samples across a native 1840 × 296 crop matched the 16-bit P3 export within half an 8-bit level with noise reduction and sharpening active.
 

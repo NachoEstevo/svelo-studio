@@ -50,6 +50,7 @@ export function createPatches(gl,u) {
 
 export const patchShader = `
 uniform highp sampler2D patchPaths;
+const float wireReach=2.6;
 
 bool outsidePath(vec2 p,vec4 bounds,float radius) {
     vec2 delta=max(bounds.xy-p,p-bounds.zw)*sourceSize;
@@ -58,7 +59,8 @@ bool outsidePath(vec2 p,vec4 bounds,float radius) {
 
 // Test capsules directly in sensor pixels. An analytic footprint avoids
 // resolution-dependent brush stamps and seams between export tiles.
-float patchDistance(int index,int count,vec2 p,float radius,out vec2 normal,out vec2 delta) {
+float patchDistance(int index,int count,vec2 p,float radius,out vec2 normal,out vec2 delta,out int nearest) {
+    nearest=-1;
     float best=radius*radius;
     normal=vec2(0.);
     delta=vec2(0.);
@@ -75,6 +77,7 @@ float patchDistance(int index,int count,vec2 p,float radius,out vec2 normal,out 
             vec2 d=u-v*clamp(dot(u,v)/max(len2,1e-12),0.,1.);
             float dist=dot(d,d);
             if(dist<best) {
+                nearest=j+k;
                 best=dist;
                 delta=d;
                 normal=len2>0.?vec2(-v.y,v.x)*inversesqrt(len2):vec2(0.);
@@ -104,10 +107,10 @@ vec4 wireDifference(vec2 p,vec2 n,float reach,float side) {
 // already under the wire. Opaque wires still need the replacement strip.
 vec3 preserveDetail(vec2 pixel,vec2 n,float reach,float side,float radius,vec3 target,float cost) {
     vec2 t=vec2(-n.y,n.x)*radius;
-    vec4 a=wireDifference(pixel-t*2.6,n,reach,side);
+    vec4 a=wireDifference(pixel-t*wireReach,n,reach,side);
     vec4 b=wireDifference(pixel-t*.95,n,reach,side);
     vec4 c=wireDifference(pixel+t*.95,n,reach,side);
-    vec4 d=wireDifference(pixel+t*2.6,n,reach,side);
+    vec4 d=wireDifference(pixel+t*wireReach,n,reach,side);
     if(min(min(a.a,b.a),min(c.a,d.a))<.99)return target;
     vec3 middleA=max(min(a.rgb,b.rgb),min(c.rgb,d.rgb));
     vec3 middleB=min(max(a.rgb,b.rgb),max(c.rgb,d.rgb));
@@ -233,16 +236,38 @@ vec3 patchMatch(vec2 pixel,vec2 shift,float radius,vec2 n,vec2 delta) {
     return sum/max(total,.001);
 }
 
+// Only borrow the profile around a bend if the outer sample still falls
+// within one radius of the adjoining segment. Reject a reversal outright.
+bool tracksWire(int index,int count,int nearest,vec2 pixel,vec2 n,float radius) {
+    vec4 seg=texelFetch(patchPaths,ivec2(2+nearest+nearest/8,index),0);
+    vec2 t=vec2(n.y,-n.x);
+    for(int side=-1;side<=1;side+=2) {
+        vec2 end=(side<0?seg.xy:seg.zw)*sourceSize;
+        float dist=dot(end-pixel,t)*float(side);
+        if(dist>=wireReach*radius)continue;
+        int i=nearest+side;
+        if(i<0 || i>=count)continue;
+        vec4 adjacent=texelFetch(patchPaths,ivec2(2+i+i/8,index),0);
+        vec2 d=(adjacent.zw-adjacent.xy)*sourceSize;
+        if(dot(t,d)<0. || abs(dot(n,d))*(wireReach*radius-dist)>length(d)*radius)return false;
+    }
+    return true;
+}
+
 float patchSource(int index,vec2 p,vec4 settings,float radius,out vec2 source,out vec3 bias) {
     vec4 meta=texelFetch(patchPaths,ivec2(0,index),0);
     vec2 normal,delta;
-    float r=patchDistance(index,int(meta.x),p,radius,normal,delta);
-    if(r>=1.)return 0.;
+    int nearest;
+    float r=patchDistance(index,int(meta.x),p,radius,normal,delta,nearest);
+    // sqrt(radius²) / radius can round below 1 on a miss. Do not run
+    // the strip search across the entire bounding box of a diagonal.
+    if(nearest<0 || r>=1.)return 0.;
     float alpha=(1.-smoothstep(1.-max(.001,settings.y),1.,r))*settings.z;
     vec2 pixel=p*sourceSize;
     if(meta.y<=0.) {
         vec2 donor;
-        alpha*=autoPatch(pixel,radius,normal,delta,meta.y<0.,donor,bias);
+        bool detail=meta.y<0. && tracksWire(index,int(meta.x),nearest,pixel,normal,radius);
+        alpha*=autoPatch(pixel,radius,normal,delta,detail,donor,bias);
         source=donor/sourceSize;
     } else {
         source=p+meta.zw;
