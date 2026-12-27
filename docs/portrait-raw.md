@@ -59,17 +59,19 @@ On a [repeatable red-light chart](http://127.0.0.1:4173/tests/multiscale.html) t
 
 ### Six real exposures
 
-The [landmarks and measurement function](../tests/portrait-range.js) use the files and EV above. Each row uses its own 5 × 5 P3 sample, native 80 × 80 crops and Auto with sharpening off. The first two changes isolate recovery with uniformity set to zero. The last column measures the fraction of pixels in a separate control patch that changed by at least one sRGB display level with default Skin color alone. These are targeted probes of spill, not face recognition scores.
+The [landmarks and measurement function](../tests/portrait-range.js) use the files and EV above. Each row uses its own 5 × 5 P3 sample, native 80 × 80 crops and Auto with sharpening off. The first two changes isolate recovery with uniformity set to zero. The last column measures the fraction of pixels in a separate control patch that changed by at least one sRGB display level with default Skin color alone. These probes measure spill. They do not score face detection.
+
+Each arrow compares the previous Auto to the [high ISO adjustment](iso-check/README.md). Pass `{signalDetail:false}` as the fifth argument of `measurePortrait` to reproduce the previous measurements. Both Chrome 159 and WebKit 26 reproduced all six previous reports exactly with that option. The Z 50 sample shifted from 73 to 72 in red. All other P3 sample values stayed the same.
 
 | File | P3 sample | Flat Y change | Subtle gradient change | Control changed |
 | --- | --- | ---: | ---: | ---: |
-| Sony daylight | 130,104,97 | +0.02% | +0.08% | 0.5% |
-| Sony night | 170,136,137 | +0.59% | +1.36% | 0.2% |
-| X-T4 | 125,102,80 | +0.01% | +0.02% | 34.1% |
-| D810 | 96,75,55 | +0.17% | +0.29% | 77.1% |
-| X-H1 | 103,51,25 | +0.15% | +0.12% | 100% |
-| Z 50 | 73,51,37 | +1.55% | +1.92% | 43.7% |
+| Sony daylight | 130,104,97 | +0.02% → +0.02% | +0.08% → +0.13% | 0.5% → 0.5% |
+| Sony night | 170,136,137 | +0.59% → +0.87% | +1.36% → +1.15% | 0.2% → 0.3% |
+| X-T4 | 125,102,80 | +0.01% → 0.00% | +0.02% → +0.02% | 34.1% → 34.0% |
+| D810 | 96,75,55 | +0.17% → +0.50% | +0.29% → +0.29% | 77.1% → 76.9% |
+| X-H1 | 103,51,25 | +0.15% → +0.10% | +0.12% → +0.12% | 100% → 100% |
+| Z 50 | 72,51,37 | +1.55% → +2.59% | +1.92% → +1.56% | 43.7% → 49.5% |
 
-A radial mask centered on the cheek with a 140 px radius and 40% feather reduced the changed fraction to zero in every control, even with recovery enabled. A second musician in the Z 50 scene went from 77.2% changed to zero. These results check the mask boundary. They cannot establish subject-detection accuracy.
+A radial mask centered on the cheek with a 140 px radius and 40% feather reduced the changed fraction to zero in every control, even with recovery enabled. A second musician in the Z 50 scene went from 77.5% changed to zero with current Auto. These results check the mask boundary. They cannot establish subject-detection accuracy.
 
-On the X-H1 cheek and eye, the recovered signal peaked at just one display level. The strong eye gradient changed by +0.09%. Extreme red light leaves little channel headroom. The Z 50 was the most sensitive case, with a +3.53% change in strong cheek gradients. None of the six cheek patches acquired new 8-bit clipped pixels from recovery alone. The Zoom comparison, point reset, undo and redo were exercised in Chrome 159 and WebKit 26. The measured variation and missing clean skin references warrant keeping this adjustment optional.
+On the X-H1 cheek and eye, the recovered signal peaked at just one display level. The strong eye gradient changed by +0.09%. Extreme red light leaves little channel headroom. The Z 50 was the most sensitive case, with a +2.68% change in strong cheek gradients compared with +3.53% previously. None of the six cheek patches acquired new 8-bit clipped pixels from recovery alone. The Zoom comparison, point reset, undo and redo were exercised in Chrome 159 and WebKit 26. The measured variation and missing clean skin references warrant keeping this adjustment optional.

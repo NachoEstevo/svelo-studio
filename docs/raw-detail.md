@@ -12,6 +12,8 @@ Open **Detail → Adaptive** on a scene-linear RAW. Click **Auto**, then **100%*
 4. Set **Amount** above zero. Use a small **Radius** for fine texture and watch for halos as you increase it.
 5. Turn on **Mask**. Increase **Edge masking** until smooth areas go dark and the edges you want to sharpen remain bright. Turn it off to judge the result. The overlay leaves the histogram, inspector and export in color.
 
+On a noisy color RAW above ISO 800, **Auto** can smooth flat areas and retain directional texture separately. It uses the existing luminance and multiscale controls. Older edits keep their original response. See the [matched ISO comparisons](iso-check/README.md) for results on 16 pairs and a way to check your own files.
+
 ![Sharpening mask at 100 percent on the same RAF. The edges of the patches are bright and their surfaces are mostly black.](images/raw-detail-mask.jpg)
 
 New RAWs start in Adaptive with both noise amounts and sharpening at zero. The image bypasses filtering until you apply an adjustment. Edits from before version 5 keep Classic. Version 5 edits retain their original filtering. Reset restores the original mode. See [project compatibility](project.md#recovery-and-compatibility) for presets and history.

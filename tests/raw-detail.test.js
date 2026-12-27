@@ -51,19 +51,24 @@ test('Auto uses high ISO only with supporting measurements, and handles missing 
   const dark={...source,scene:{iso:6400}}
   const high=autoRawDetail(engine,dark)
   assert.equal(low.noiseScale,0)
+  assert.equal(low.signalDetail,false)
   assert.ok(high.noiseScale>0&&high.denoise>low.denoise&&high.colorNoise>low.colorNoise)
   assert.equal(high.protectSkin,true)
   assert.equal(high.skinRefine,true)
+  assert.equal(high.signalDetail,true)
   const mono=autoRawDetail(engine,{...dark,scene:{...dark.scene,whiteBalanceSource:'monochrome'}})
   assert.equal(mono.protectSkin,false)
   assert.equal(mono.skinRefine,false)
+  assert.equal(mono.signalDetail,false)
   assert.equal(mono.colorNoise,0)
   const frame={...dark,raw16:new Uint16Array(4)}
   const silent=autoRawDetail({...engine,rawNoise:()=>({...empty(),confidence:1})},frame)
   assert.deepEqual([silent.denoise,silent.colorNoise,silent.noiseScale],[0,0,0])
+  assert.equal(silent.signalDetail,false)
   const broad=autoRawDetail({...engine,rawNoiseScales:()=>({...noisy,chroma:.007})},
     {...source,raw16:new Uint16Array(4)})
   assert.ok(broad.noiseScale>0&&broad.noiseScale<=100)
+  assert.equal(broad.signalDetail,false)
 })
 
 test('Isolated broad color mottling activates chroma cleanup without luminance filtering',()=>{

@@ -34,12 +34,13 @@ function differences(before,after) {
 
 // Run in a browser with a renderer bound to image.sceneProxy and the full
 // image for native zoom. The camera files never leave the browser.
-export function measurePortrait(renderer,canvas,image,entry) {
+export function measurePortrait(renderer,canvas,image,entry,{signalDetail}={}) {
   const {naturalWidth:w,naturalHeight:h}=image
   const gl=canvas.getContext('webgl2')
   renderer.display.set('srgb')
   const {name,ev,...landmarks}=entry
   const auto={...autoRawDetail(renderer.engine,image),sharpen:0,exposure:ev}
+  if(signalDetail!==undefined)auto.signalDetail=signalDetail
   const [x,y]=entry.cheek
   const mask={...newMask('radial',full()),x:(x+40)/w,y:(y+40)/h,dx:140/w,dy:140/h,feather:40}
   function draw([x,y],settings) {

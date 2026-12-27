@@ -125,7 +125,7 @@ async function rewriteManifest(blob,edit) {
   const view = new DataView(bytes.buffer)
   const end = 44+view.getUint32(8,true)
   const data = JSON.parse(await blob.slice(44,end).text())
-  assert.equal(data.renderer,14)
+  assert.equal(data.renderer,15)
   edit(data)
   const manifest = new TextEncoder().encode(JSON.stringify(data))
   view.setUint32(8,manifest.length,true)
@@ -393,4 +393,16 @@ test('A LUT with identical coefficients and different primaries remains a separa
       await assert.rejects(readProject(invalid),/damaged/)
     }
   }finally{cubes.delete(id)}
+})
+
+test('Signal-aware noise reduction is explicit and reversible',async()=>{
+  const item=photo()
+  item.data.process='scene'
+  record(item.data,{...defaults(),rawDetail:true,denoise:65,signalDetail:true},'Auto detail')
+  const blob=await packProject(item,file)
+  const {data}=await readProject(blob)
+  assert.deepEqual(data.history.map(h=>h.settings.signalDetail),[false,true])
+  await assert.rejects(readProject(await rewriteManifest(blob,m=>{m.renderer=14})),/damaged/)
+  const bad=await rewriteManifest(blob,m=>m.data.history[1].settings.signalDetail=1)
+  await assert.rejects(readProject(bad),/settings/)
 })

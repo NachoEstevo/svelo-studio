@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Svelo · Matched RAW exposures</title>
+<link rel="icon" href="../assets/svelo.svg">
+<style>
+body{font:15px/1.55 system-ui;background:#16181a;color:#e5eee9;max-width:800px;padding:24px;margin:0 auto}
+p{max-width:76ch;color:#b5c3bf}
+form,fieldset{display:flex;align-items:end;flex-wrap:wrap;gap:15px;border:0;padding:0;margin:0;min-width:0}
+label{display:grid;gap:5px;font-size:13px;min-width:0}
+input,button{font:inherit;color:inherit;background:#252a2b;border:1px solid #ffffff36;border-radius:8px;padding:9px}
+button{font-weight:600;cursor:pointer}
+button[type=submit]{background:#89dfd4;color:#161819}
+:disabled{opacity:.55;cursor:default}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+input{min-width:0;max-width:100%;box-sizing:border-box}
+section{overflow-x:auto}
+table{width:100%;min-width:580px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:8px 4px;text-align:right;border-bottom:1px solid #ffffff24}
+th:first-child,td:first-child{text-align:left}
+</style>
+<h1>Compare RAW detail at different ISOs</h1>
+<p>Choose two exposures of the same still scene from the same camera. Keep the framing, focus and aperture fixed. The check matches brightness and aligns native crops. Compare the previous and current Auto settings with and without sharpening. Files stay outside the library.</p>
+<form>
+  <fieldset>
+    <label>Lower ISO reference<input type="file" id="low" required></label>
+    <label>Higher ISO sample<input type="file" id="high" required></label>
+    <button type="submit">Compare</button>
+  </fieldset>
+  <button type="button" disabled>Stop</button>
+</form>
+<pre role="status"></pre>
+<section aria-label="Comparison results">
+<table hidden>
+  <thead><tr><th>Detail</th><th>Flat Y error</th><th>Flat color error</th><th>Texture error</th><th>Texture</th><th>Y edges</th><th>Color edges</th></tr></thead>
+  <tbody></tbody>
+</table>
+</section>
+<p>Errors are local RMS differences in 8-bit sRGB levels. Lower means closer to the reference. Y measures brightness. Percentages show response to reference texture or edges relative to Detail off. Values near 100% indicate similar contrast. A dash means there were too few reliable samples.</p>
+<p>A low-ISO reference still has noise and may differ in lighting or focus. A correct match needs a fixed viewpoint. The check skips crops that move or fail to align.</p>
+<script type="module">
+import {measurePair} from './iso-check.js'
+import {rawAccept} from '../lib/raw.js'
+const $=s=>document.querySelector(s)
+const stop=$('button[type="button"]')
+const log=line=>$('pre').textContent+=line+'\n'
+for(const input of document.querySelectorAll('input'))input.accept=rawAccept
+function show({reference,sample,match,auto,accepted,samples,metrics}) {
+  $('pre').textContent=''
+  log(sample.model+' · ISO '+reference.iso+' → '+sample.iso)
+  log('Exposure match '+match.ev.toFixed(2)+' EV · median absolute deviation '+match.mad.toFixed(2)+' EV')
+  log(accepted+' / 12 crops · '+samples.flat+' flat, '+samples.texture+' textured, '+samples.edge+' brightness edge and '+samples.colorEdge+' color edge pixels')
+  log('Auto · Luminance '+auto.denoise+' · Color '+auto.colorNoise+' · Multiscale '+auto.noiseScale+' · Sharpen '+auto.sharpen)
+  if(!auto.signalDetail)log('This file did not trigger the high-ISO adjustment.')
+  const names=['Off','Previous Auto, sharpening off','Previous Auto','Auto','Auto, sharpening off']
+  const value=v=>v===null?'—':v.toFixed(2)
+  const pct=v=>v===null?'—':(100*v).toFixed(1)+'%'
+  $('tbody').replaceChildren()
+  metrics.forEach(({luma,chroma,textureError,texture,edge,colorEdge},i)=>{
+    const row=$('tbody').insertRow()
+    for(const item of [names[i],value(luma),value(chroma),value(textureError),pct(texture),pct(edge),pct(colorEdge)])row.insertCell().textContent=item
+  })
+  $('table').hidden=false
+}
+$('form').onsubmit=async event=>{
+  event.preventDefault()
+  $('pre').textContent=''
+  $('table').hidden=true
+  const controller=new AbortController()
+  $('fieldset').disabled=true
+  stop.disabled=false
+  stop.onclick=()=>controller.abort()
+  try {
+    const result=await measurePair($('#low').files[0],$('#high').files[0],log,controller.signal)
+    show(result)
+  } catch(error) {
+    log(controller.signal.aborted?'Stopped.':'Error · '+error.message)
+  } finally {
+    $('fieldset').disabled=false
+    stop.disabled=true
+    stop.onclick=null
+  }
+}
+</script>
+</html>

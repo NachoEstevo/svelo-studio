@@ -9,6 +9,8 @@ export function bindRawDetail(gl,u,engine,input,s,options) {
   const guided=enabled&&s.denoise&&scene.whiteBalanceSource!=='monochrome'&&
     s.points?.some(p=>p.enabled&&p.skin&&p.recoverTexture&&p.amount)
   gl.uniform1i(u.guidedTexture,!!guided)
+  gl.uniform1i(u.signalDetail,!!(enabled&&s.signalDetail&&s.denoise&&s.noiseScale&&
+    s.noiseDetail!==100&&scene.whiteBalanceSource!=='monochrome'))
   if (!enabled) return
   const {luma,chroma,confidence} = noiseReading(engine,sensor)
   // Box resampling lowers noise energy. Retain a little more than the
@@ -29,7 +31,7 @@ export function bindRawDetail(gl,u,engine,input,s,options) {
 }
 
 export const rawDetailShader = `
-uniform bool adaptiveDetail, showDetailMask, skinRefine, guidedTexture;
+uniform bool adaptiveDetail, showDetailMask, skinRefine, guidedTexture, signalDetail;
 uniform vec4 noiseModel; // luma sigma, chroma sigma, sampling scale, X-Trans
 uniform vec2 noiseControls; // color amount, detail preservation
 uniform vec4 broadNoise; // coarse luma/chroma sigma, multiscale, skin protection
@@ -125,7 +127,7 @@ vec3 adaptiveFilter(vec2 uv,vec2 stepUV,vec3 color,out float recovered) {
     vec3 bands=cameraBands(color);
     vec3 clean=bands;
     if(!showDetailMask&&(detail.x>0.||noiseControls.x>0.))
-        clean=skinRefine||guidedTexture?cleanRefined(uv,stepUV,bands,recovered):cleanBands(uv,stepUV,bands);
+        clean=skinRefine||guidedTexture||signalDetail?cleanRefined(uv,stepUV,bands,recovered):cleanBands(uv,stepUV,bands);
     float gate=0.;
     if(detail.y>0.)clean.x+=sharpenCamera(uv,stepUV,bands.x,clean.x,gate);
     vec3 d=clean-bands;
@@ -213,6 +215,22 @@ vec3 ${refine?'cleanRefined':'cleanBands'}(vec2 uv,vec2 stepUV,vec3 center${refi
     }
     filtered.x=mix(filtered.x,center.x,guard);
     ${refine?`
+    if(signalDetail) {
+        // Reuse the 3×3 and 5×5 estimates. In a flat neighborhood move
+        // toward the inner mean, bounded by the residual in that ring.
+        float support=dot(slope,slope)/max(1250.*variance,1.25e-7);
+        float direction=smoothstep(.12,.58,support);
+        float missing=center.x-filtered.x;
+        float remaining=clamp(fine+missing,min(0.,fine),max(0.,fine));
+        float avoid=max(guard,.85*smoothstep(.5,2.,relative));
+        float cleanup=remaining*(1.-direction)*(1.-structure.x)*(1.-avoid);
+        // At a sustained edge restore only the part shared by the lost
+        // signal and the inner-to-outer band. Ignore isolated specks.
+        float band=1.35*(fine-mean.x);
+        float ridge=clamp(band,min(0.,missing),max(0.,missing))*direction*structure.x*(1.-isolated);
+        float response=smoothstep(.05,.25,broadNoise.z*amount.x)*(1.-smoothstep(.65,1.,preserve));
+        filtered.x+=response*(cleanup+ridge);
+    }
     // A point can protect fine structure under any illuminant. Pass only
     // the lost coherent signal forward. Keep the chroma pass unchanged.
     if(guidedTexture) {

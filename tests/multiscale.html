@@ -123,6 +123,22 @@ function compareNoise(input,baseline,result) {
       next<prior*.97&&next<raw*.8)
   }
 }
+function checkHighISO(baseline,result) {
+  const same=(a,b)=>a.every((v,i)=>v===b[i])
+  const current=draw({...full,signalDetail:true})
+  check('High ISO refinement changes the render only when enabled',
+    same(draw({...full,signalDetail:false}),result)&&!same(current,result))
+  for(const [name,setting] of [['Luminance off',{denoise:0}],['Multiscale off',{noiseScale:0}],['Preserve 100',{noiseDetail:100}]]) {
+    check(name+' bypasses high ISO refinement',same(draw({...full,...setting}),draw({...full,...setting,signalDetail:true})))
+  }
+  const rms=measure(current,0,384).gray
+  check('High ISO gray grain RMSE · '+rms.toFixed(5)+' vs Adaptive',rms<measure(baseline,0,384).gray)
+  for(const [label,x,end,min] of [['Strands',864,1088,.85],['Fabric',1088,skinStart,.70]]) {
+    const gain=measure(current,x,end).gain
+    check('High ISO '+label+' contrast · '+pct(gain),gain>min&&gain<1.08)
+  }
+  return current
+}
 function compareTexture(baseline,unprotected,legacy,result) {
   for(const [label,x,end,min] of [['Strands',864,1088,.85],['Fabric',1088,skinStart,.70]]){
     const prior=measure(baseline,x,end),next=measure(result,x,end)
@@ -171,7 +187,8 @@ function checkSpecks() {
   const a=draw(colorOnly),b=draw({...colorOnly,protectSkin:false})
   check('Color-only reduction ignores protection',a.every((v,i)=>v===b[i]))
 }
-async function checkSeams(result) {
+async function checkSeams(result,settings=full) {
+  log(settings.signalDetail?'High ISO · export and zoom':'Multiscale · export and zoom')
   const y=91
   const delta=(data,start,stop,scale=1)=>{
     let peak=0
@@ -179,7 +196,7 @@ async function checkSeams(result) {
       peak=Math.max(peak,Math.abs(result[pos(x,y)+c]-Math.round(data[4*x+c]/scale)))
     return peak
   }
-  const png=await r.exportImage(source,full,{type:'image/png'})
+  const png=await r.exportImage(source,settings,{type:'image/png'})
   const bitmap=await createImageBitmap(png)
   const surface=document.createElement('canvas')
   surface.width=width
@@ -190,13 +207,13 @@ async function checkSeams(result) {
   const peak=delta(ctx.getImageData(0,y,width,1).data,2016,2080)
   check('PNG8 seam at 2048 px · max '+peak+' display levels',peak<=1)
   if(r.highPrecision){
-    const png16=await r.exportImage(source,full,{type:'image/png',bitDepth:16})
+    const png16=await r.exportImage(source,settings,{type:'image/png',bitDepth:16})
     const row=await readRow(png16,width,y)
     const error=Math.max(...[768,1536].map(edge=>delta(row,edge-32,edge+32,257)))
     check('PNG16 seams at 768 and 1536 px · max '+error+' display levels',error<=1)
   }
   r.setSource(sceneProxy(source,576),source)
-  const region=r.draw(full,{viewport:{x:.58,y:.2,w:.16,h:.6}})
+  const region=r.draw(settings,{viewport:{x:.58,y:.2,w:.16,h:.6}})
   check('Native zoom uses a full-resolution window',region&&canvas.width<width)
   if(!region)return
   const x=1400,row=new Uint8Array(256*4)
@@ -219,12 +236,15 @@ try{
   const result=draw(full)
   compareNoise(input,baseline,result)
   compareTexture(baseline,unprotected,legacy,result)
+  const current=checkHighISO(baseline,result)
   check('The equal-brightness color boundary stays sharp and the clipped site stays unchanged',
     [2191,2192,2264].every(x=>{
       const i=pos(x,91)
-      return reference.slice(i,i+4).every((v,c)=>Math.abs(v-result[i+c])<=1)
+      return reference.slice(i,i+4).every((v,c)=>Math.abs(v-result[i+c])<=1&&Math.abs(v-current[i+c])<=1)
     }))
   await checkSeams(result)
+  r.setSource(source)
+  await checkSeams(current,{...full,signalDetail:true})
   checkSpecks()
   checkSampleTexture(r,draw,measure,check,full,source,v=>reference=v)
   check('No WebGL errors',gl.getError()===gl.NO_ERROR)
