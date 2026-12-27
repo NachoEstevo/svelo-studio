@@ -60,7 +60,7 @@ Earlier RAW edits retain their original rendering. Choose **Make linear copy** o
 
 ## Masks
 
-Press **M** and choose [Subject, People or Sky](docs/subject.md). Click an object or a face, or select hair, skin, clothing and other portrait regions. The arrow next to **Sky** also offers **Water** and **Vegetation**. Every selection becomes an editable brush mask.
+Press **M** and choose [Subject, People or Sky](docs/subject.md). Click an object or [drag a box around it](docs/masks/objects.md). Select one face, hair, skin, clothing or another portrait region. The arrow next to **Sky** also offers **Water** and **Vegetation**. Every selection becomes an editable brush mask.
 
 [Combine up to six masks](docs/masks/combine.md). Add, subtract or intersect other selections, sample hue and light from the original or refine with a pressure-sensitive brush. Try intersecting **Water** with a linear gradient to adjust just the distant reflections. **O** toggles the overlay. **Shift O** cycles through red, aqua and white on black. [See real-photo comparisons](docs/masks/results.md) for common misses.
 

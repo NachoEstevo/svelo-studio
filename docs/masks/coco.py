@@ -26,7 +26,7 @@ suite = []
 (root/'reference').mkdir(exist_ok=True)
 
 
-def select(group, count, classes, minimum, needs=(), exclude=()):
+def select(group, count, classes, minimum, needs=(), exclude=(), maximum=1):
     found = 0
     for raw in items:
         i = raw['image_id']
@@ -38,7 +38,7 @@ def select(group, count, classes, minimum, needs=(), exclude=()):
         labels = {s['category_id'] for s in segments}
         if labels.intersection(exclude) or (needs and not labels.intersection(needs)):
             continue
-        candidates = sorted((s for s in segments if s['category_id'] in classes and not s['iscrowd']),
+        candidates = sorted((s for s in segments if s['category_id'] in classes and not s['iscrowd'] and s['area']<=maximum*total),
                             key=lambda s: -s['area'])
         if classes and (not candidates or candidates[0]['area'] < minimum*total):
             continue
@@ -61,6 +61,9 @@ def select(group, count, classes, minimum, needs=(), exclude=()):
             if group in ('people','animals','transport','objects'):
                 # An ideal click maximally far from both background and frame.
                 # This is a segmentation test and does not assess detection.
+                if maximum<1:
+                    a,b,w,h=best['bbox']
+                    info['box']=[a/photo['width'],b/photo['height'],w/photo['width'],h/photo['height']]
                 d = distance_transform_edt(np.pad(ids == best['id'],1))[1:-1,1:-1]
                 y,x = np.unravel_index(d.argmax(),d.shape)
                 info.update(x=(x+.5)/photo['width'],y=(y+.5)/photo['height'])
@@ -82,7 +85,9 @@ def select(group, count, classes, minimum, needs=(), exclude=()):
 
 
 with zipfile.ZipFile(root/'panoptic_val2017.zip') as archive:
-    reserve = '--horizons' in sys.argv or '--landscape' in sys.argv
+    details = '--details' in sys.argv
+    scenery = details or '--landscape' in sys.argv
+    reserve = scenery or '--horizons' in sys.argv
     select('water', 20, [187], .04, [155,178,148])
     select('trees', 25, [187], .04, [184])
     select('buildings', 25, [187], .04, [197,128,95])
@@ -94,9 +99,9 @@ with zipfile.ZipFile(root/'panoptic_val2017.zip') as archive:
     select('animals', 20, range(16,26), .05)
     select('transport', 20, range(2,10), .05)
     select('objects', 20, range(27,91), .05)
-    if '--horizons' in sys.argv or '--landscape' in sys.argv:
+    if scenery or '--horizons' in sys.argv:
         # Disjoint challenge set. Keep the general suite's IDs reserved.
-        reserve = '--landscape' in sys.argv
+        reserve = scenery
         select('snow', 30, [187], .05, [159])
         select('water', 45, [187], .05, [155,178,148])
         select('mountains', 25, [187], .05, [192,198])
@@ -104,16 +109,25 @@ with zipfile.ZipFile(root/'panoptic_val2017.zip') as archive:
         select('buildings', 20, [187], .05, [197,128,95])
         select('open', 20, [187], .4)
         select('other', 20, [], 0, [159,155], [187])
-    if '--landscape' in sys.argv:
+    if scenery:
         # Reserve groups explored during calibration, including unsupported
         # classes, so the negatives and remaining assignments are stable.
-        reserve = False
+        reserve = details
         select('mountain', 30, [192], .05)
         select('waterRegion', 50, [148,155,178], .08)
         select('vegetation', 50, [184,193,119,64], .08)
         select('architecture', 50, [128,197], .08)
         select('road', 40, [149], .08)
         select('absent', 30, [], 0, exclude=[192,148,155,178,184,193,119,64,128,197,149])
+
+    if details:
+        # Pick a smaller instance even when a larger one is nearby.
+        used.update((86956,80932,246454))  # Disjoint from the face benchmark.
+        reserve = False
+        select('animals',50,range(16,26),.003,maximum=.05)
+        select('transport',50,range(2,10),.003,maximum=.05)
+        select('objects',50,range(27,91),.003,maximum=.05)
+        select('people',50,[1],.003,maximum=.05)
 
 (root/'suite.json').write_text(json.dumps(suite,indent=2))
 

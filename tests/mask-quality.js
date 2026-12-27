@@ -33,7 +33,25 @@ export function modesFor(group) {
   return ['animals','objects','transport'].includes(group)?['subject']:['sky']
 }
 
-export async function scorePhoto(entry,file,truth,modes=modesFor(entry.group)) {
+// Simulate a loose, slightly off-center drag. The model gets the box center
+// only. A separate click uses the label's deepest interior point as a control.
+export function boxPrompt({id,box:[x,y,w,h]}) {
+  const fx=(+id%19)/18,fy=(Math.floor(+id/19)%17)/16
+  const cx=x+w*(.5+(fx-.5)*.18),cy=y+h*(.5+(fy-.5)*.18)
+  const sw=(1.14+.20*fy)*w,sh=(1.14+.20*fx)*h
+  const sx=Math.max(0,cx-.5*sw),sy=Math.max(0,cy-.5*sh)
+  return [sx,sy,Math.min(1,cx+.5*sw)-sx,Math.min(1,cy+.5*sh)-sy]
+}
+
+function prompt(mode,entry) {
+  if(mode==='subject')return {x:entry.x,y:entry.y}
+  if(mode!=='box'&&mode!=='center')return
+  const box=boxPrompt(entry)
+  if(mode==='box')return {box}
+  return {x:box[0]+box[2]/2,y:box[1]+box[3]/2}
+}
+
+export async function scorePhoto(entry,file,truth,modes=entry.box?['subject','center','box']:modesFor(entry.group)) {
   const img=await createImageBitmap(file)
   const canvas=document.createElement('canvas')
   const w=canvas.width=img.width,h=canvas.height=img.height
@@ -44,7 +62,8 @@ export async function scorePhoto(entry,file,truth,modes=modesFor(entry.group)) {
       let empty=false,mask
       const start=performance.now()
       try{
-        const url=await autoMask(img,mode,mode==='subject'?entry:undefined)
+        const point=prompt(mode,entry)
+        const url=await autoMask(img,point?'subject':mode,point)
         const bitmap=new Image()
         bitmap.src=url
         await bitmap.decode()
@@ -64,7 +83,7 @@ export async function scorePhoto(entry,file,truth,modes=modesFor(entry.group)) {
 export function summarize(rows) {
   const groups=new Map()
   for(const r of rows){
-    const key=r.iou===null?'No '+(r.mode||'sky'):r.mode==='subject'?r.group+' · click':r.mode
+    const key=r.iou===null?'No '+(r.mode||'sky'):r.box?r.group+' · '+r.mode:r.mode==='subject'?r.group+' · click':r.mode
     if(!groups.has(key))groups.set(key,[])
     groups.get(key).push(r)
   }

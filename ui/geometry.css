@@ -70,6 +70,8 @@
 .create-mask button{font-size:12px;gap:4px;padding:0 5px}
 #auto-masks .row{margin-top:-11px}
 #studio:has(#auto-masks .active) .geo-area{cursor:crosshair}
+#studio:has(.selection-status:not([hidden])) :is(#brush-tip,.mask-lines,.mask-pin){visibility:hidden}
+.subject-box{position:absolute;pointer-events:none;border:1px dashed #fff;border-radius:3px;box-shadow:0 0 0 1px #0009,inset 0 0 0 1px #0006;background:color-mix(in srgb,var(--accent) 16%,transparent)}
 .mask-range{margin:13px 0 4px}
 .mask-range summary{font-weight:600;cursor:pointer;font-size:12.5px;padding:8px 0}
 .mask-range button{width:100%;font-size:12px;margin-bottom:8px}

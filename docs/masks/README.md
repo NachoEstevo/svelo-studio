@@ -14,6 +14,16 @@ The script writes an index, one byte per reference pixel and 480 local photograp
 
 Start the studio and select the directory in the [local benchmark](http://127.0.0.1:4173/tests/mask-corpus.html). Choose **Evaluation** for the held-out 240 photos. The other 240 were used to tune settings. An image without a usable mask still counts. The script skips pixels labeled void and ignores crowd regions for person tests. Foreground begins at 128 out of 255. Boundary accuracy pools classified pixels within two horizontal or vertical pixels of a reference transition, skipping the outer two pixels and unlabeled neighbors. The browser writes per-photo metrics to a downloadable JSON file. Timing varies with machine load.
 
+## Test small subjects
+
+Use another copy of the two annotation files in a fresh directory. The command below selects 400 additional photographs, including subjects with larger examples of the same class nearby. Choose **Evaluation** and leave **Replace skies** off. The page runs the three [small-object prompts](objects.md) on each of 200 reserved images.
+
+```sh
+/tmp/svelo-masks/bin/python docs/masks/coco.py /path/to/object-checks --details
+```
+
+With the studio running and Playwright available separately, run `node tests/subject-input.mjs` to check a tap, a forward drag, Escape, a reverse drag on a zoomed square crop, Space to pan and reloading the saved selections. Set `PLAYWRIGHT` to an absolute module path if needed.
+
 ## Build the sky model
 
 Download the two original `skysegsmall_sim-opt-fp16` files from the [pinned MIT-licensed release tree](https://github.com/xiongzhu666/Sky-Segmentation-and-Post-processing/tree/1f7811b32b64ddc957269defff84bc87a3f0b74f) into a scratch directory. The converter checks their SHA-256 digests before reading the graph.

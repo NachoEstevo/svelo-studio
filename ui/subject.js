@@ -17,7 +17,7 @@ export function maskTitle(mask,otherwise='Mask'){
 
 export function setupSubject(container,ctx) {
   container.innerHTML=`<div class="row geo-tools create-mask">
-    ${button('new-subject','Select a subject or object with a click','subject','Subject','outline')}
+    ${button('new-subject','Click a subject or drag a box around it','subject','Subject','outline')}
     ${button('new-portrait','Select people or portrait regions','people','People','outline')}
     <div class="sky-select">
       ${button('new-sky','Select sky','sky','Sky','outline')}
@@ -97,11 +97,15 @@ export function setupSubject(container,ctx) {
   }
   function choose(kind,target,text){
     begin(target,text)
-    pick=point=>run(kind,target,point)
+    pick={select:point=>run(kind,target,point)}
+    if(kind==='subject'){
+      job=new AbortController()
+      pick.boxSignal=job.signal
+    }
     ctx.subjectPick=pick
   }
   status.lastElementChild.onclick=end
-  subject.onclick=()=>choose('subject',subject,'Click inside a person, animal or object.')
+  subject.onclick=()=>choose('subject',subject,'Click an object or drag a box around it.')
   sky.onclick=()=>run('sky',sky)
   for(const [toggle,panel] of [[people,parts],[more,regions]]){
     toggle.setAttribute('aria-controls',panel.id)

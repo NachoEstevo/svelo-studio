@@ -75,7 +75,7 @@ export function rangePanel(parent,ctx,m) {
       pick.classList.remove('active')
       $('surface').classList.remove('range-pick')
       hint.hidden=true
-      if(ctx.subjectPick===sample)ctx.subjectPick=null
+      if(ctx.subjectPick?.select===sample)ctx.subjectPick=null
       if(ctx.cancelSelection===cancel)ctx.cancelSelection=null
     }
     function sample(point){
@@ -103,7 +103,7 @@ export function rangePanel(parent,ctx,m) {
       pick.classList.add('active')
       $('surface').classList.add('range-pick')
       hint.hidden=false
-      ctx.subjectPick=sample
+      ctx.subjectPick={select:sample}
       ctx.cancelSelection=cancel
     }
   }
@@ -189,11 +189,46 @@ export function brushOverlay(area,ctx,m){
 
 export function interceptSubject(area,ctx) {
   area.addEventListener('pointerdown',e=>{
-    if(!ctx.subjectPick||e.button!==0)return
+    const pick=ctx.subjectPick
+    if(!pick||e.button!==0)return
     e.preventDefault()
     e.stopImmediatePropagation()
+    if(!e.isPrimary)return
     const {crop}=ctx.s,rect=area.getBoundingClientRect()
-    ctx.subjectPick({x:crop.x+(e.clientX-rect.left)/rect.width*crop.w,
-      y:crop.y+(e.clientY-rect.top)/rect.height*crop.h})
+    const x=clamp((e.clientX-rect.left)/rect.width,0,1)
+    const y=clamp((e.clientY-rect.top)/rect.height,0,1)
+    const click={x:crop.x+x*crop.w,y:crop.y+y*crop.h}
+    if(!pick.boxSignal)return pick.select(click)
+
+    const outline=document.createElement('i')
+    outline.className='subject-box'
+    outline.hidden=true
+    area.append(outline)
+    const id=e.pointerId
+    const events=new AbortController()
+    const options={signal:events.signal}
+    function update(ev) {
+      if(ev.pointerId!==id)return
+      const u=clamp((ev.clientX-rect.left)/rect.width,0,1)
+      const v=clamp((ev.clientY-rect.top)/rect.height,0,1)
+      const l=Math.min(x,u),t=Math.min(y,v),w=Math.abs(x-u),h=Math.abs(y-v)
+      outline.hidden=w*rect.width<5||h*rect.height<5
+      if(outline.hidden)return click
+      Object.assign(outline.style,{left:l*100+'%',top:t*100+'%',width:w*100+'%',height:h*100+'%'})
+      return {box:[crop.x+l*crop.w,crop.y+t*crop.h,w*crop.w,h*crop.h]}
+    }
+    function finish(ev) {
+      if(ev.pointerId!==undefined&&ev.pointerId!==id)return
+      const point=ev.type==='pointerup'&&update(ev)
+      events.abort()
+      outline.remove()
+      if(area.hasPointerCapture(id))area.releasePointerCapture(id)
+      if(point&&ctx.subjectPick===pick&&area.isConnected)pick.select(point)
+    }
+    area.setPointerCapture(id)
+    area.addEventListener('pointermove',update,options)
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])area.addEventListener(type,finish,options)
+    pick.boxSignal.addEventListener('abort',finish,options)
+    window.addEventListener('blur',finish,options)
   },true)
 }
