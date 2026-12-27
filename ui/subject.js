@@ -41,8 +41,11 @@ export function setupSubject(container,ctx) {
     let source
     try {
       source=await ctx.maskSource()
-      if(!valid()) return
-      const bitmap=await autoMask(source,kind,point,task.signal)
+      let bitmap
+      try {
+        if(!valid())return
+        bitmap=await autoMask(source,kind,point,task.signal)
+      }finally {source.close?.()}
       if(valid()&&!limit()) {
         if(ctx.brush) ctx.brush.mode='add'
         await ctx.addBitmapMask(bitmap,point?'Subject':'Sky')

@@ -123,7 +123,7 @@ export function shortcuts(){
     ['Point Color / Show range','D / O'],['Compare / Show original','C / Hold \\'],['Clipping warnings','J'],['Inspect color','I / Shift-click'],['Focus / Filmstrip / Library','F / G / B'],
     ['Previous / Next photo','← →'],['Rate / Clear rating','1–5 / 0'],
     ['Copy / Paste settings',modKey+' C / '+modKey+' V'],['Undo / Redo',modKey+' Z / Shift '+modKey+' Z'],
-    ['Import / Export',modKey+' O / '+modKey+' E'],['Reset a slider','Double-click its label'],
+    ['Save or open a project',modKey+' S'],['Import / Export',modKey+' O / '+modKey+' E'],['Reset a slider','Double-click its label'],
   ]))
 }
 

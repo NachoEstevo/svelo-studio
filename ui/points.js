@@ -1,3 +1,4 @@
+import {autoMask} from '../lib/subject.js'
 import {maxPoints,newPoint,oklch} from '../lib/points.js'
 import {button,icon} from './icons.js'
 import {$,clamp} from './shell.js'
@@ -6,7 +7,29 @@ import {slider,tabs} from './controls.js'
 const hex=rgb=>'#'+rgb.map(n=>n.toString(16).padStart(2,'0')).join('').toUpperCase()
 const name=p=>p.skin?'Skin':'Point Color'
 
+async function limitSubject(ctx,{x,y}) {
+  const s=ctx.s,point=s.points[ctx.pointIndex]
+  const valid=()=>ctx.mode==='point'&&ctx.s===s&&s.points[ctx.pointIndex]===point
+  if(!point||ctx.findingSubject)return
+  ctx.findingSubject=true
+  ctx.sampling=null
+  ctx.refresh()
+  try {
+    const image=await ctx.maskSource()
+    try {
+      if(!valid())return
+      const bitmap=await autoMask(image,'subject',{x:s.crop.x+x*s.crop.w,y:s.crop.y+y*s.crop.h})
+      if(valid())await ctx.addBitmapMask(bitmap,'Subject',point)
+    }finally{image.close()}
+  }catch(error){if(valid())ctx.notify(error.message)}
+  finally{
+    ctx.findingSubject=false
+    if(ctx.mode==='point')ctx.refresh()
+  }
+}
+
 export function addSample(ctx,x,y) {
+  if(ctx.sampling==='subject')return limitSubject(ctx,{x,y})
   const rgb=ctx.sampleBase(x,y)
   if(!rgb||oklch(rgb)[1]<.004) {
     ctx.notify('Choose a colored area away from white, gray or transparent pixels.')
@@ -22,6 +45,7 @@ export function addSample(ctx,x,y) {
     ctx.pointIndex=points.push(p)-1
     ctx.commit('Sample '+name(p).toLowerCase())
   }
+  ctx.pointAnchor={x,y,point:points[ctx.pointIndex]}
   ctx.sampling=null
   ctx.refresh(true)
 }
@@ -65,8 +89,9 @@ export function pointPanel(panel,ctx) {
   add.onclick=()=>{ctx.sampling=p&&ctx.sampling==='add'?null:'add';ctx.showRange=false;ctx.refresh()}
   if(points.length)strip.insertAdjacentHTML('beforeend','<small>'+points.length+' / '+maxPoints+'</small>')
   if(ctx.sampling){
+    const pickingSubject=ctx.sampling==='subject'
     area.insertAdjacentHTML('beforeend',`<div class="pick-guide">${icon('target',28)}<h3>Click on the photo</h3>
-      <p class="hint">${ctx.skin?'Sample a cheek or forehead in even light. Use the person’s own skin tone as your reference.':'Choose a color to adjust. Similar colors will respond together.'}</p>
+      <p class="hint">${pickingSubject?'Click inside the person or object to limit this sample to the subject.':ctx.skin?'Sample a cheek or forehead in even light. Use the person’s own skin tone as your reference.':'Choose a color to adjust. Similar colors will respond together.'}</p>
       <div id="live-color"></div>${p?button('cancel-point','Cancel sampling','x','Cancel','outline',14):''}</div>`)
     if(p)$('cancel-point').onclick=()=>{ctx.sampling=null;ctx.refresh()}
     return
@@ -82,7 +107,8 @@ export function pointPanel(panel,ctx) {
     ${button('remove-point','Delete sample','trash','','',16)}</div>
     <div class="row sample-options"><label><input type="checkbox" id="show-range" ${ctx.showRange?'checked':''}>Show range</label>
     <select id="point-scope" aria-label="Limit to mask"><option value="-1">Whole photo</option>
-      ${ctx.s.masks.map((m,i)=>'<option value="'+i+'">Mask '+(i+1)+(m.enabled?'':' · Hidden')+'</option>').join('')}</select></div>
+      ${ctx.s.masks.map((m,i)=>'<option value="'+i+'">'+(['Subject','Sky'].includes(m.label)?m.label:'Mask')+' '+(i+1)+(m.enabled?'':' · Hidden')+'</option>').join('')}</select></div>
+    ${p.mask<0&&ctx.s.masks.length<6?button('isolate','Limit this sample to the subject','masks',ctx.findingSubject?'Selecting…':'Limit to subject','outline',16):''}
     <div class="point-body"></div>`)
   $('replace-point').onclick=()=>{ctx.sampling='replace';ctx.showRange=false;ctx.refresh()}
   $('toggle-point').onclick=()=>{p.enabled=!p.enabled;change(p.enabled?'Enable sample':'Disable sample')}
@@ -90,6 +116,13 @@ export function pointPanel(panel,ctx) {
   $('show-range').onchange=e=>{ctx.showRange=e.target.checked;ctx.draw()}
   $('point-scope').value=p.mask
   $('point-scope').onchange=e=>{p.mask=Number(e.target.value);change('Limit sample to mask')}
+  if($('isolate')){
+    $('isolate').disabled=!!ctx.findingSubject
+    $('isolate').onclick=()=>{
+      if(ctx.pointAnchor?.point===p)return limitSubject(ctx,ctx.pointAnchor)
+      ctx.sampling='subject';ctx.showRange=false;ctx.refresh()
+    }
+  }
   const body=area.querySelector('.point-body')
   body.classList.toggle('inactive',!p.enabled)
   function control(parent,key,label,range,colors,reset=0) {
@@ -118,5 +151,5 @@ export function pointPanel(panel,ctx) {
   control(details,'softness','Softness',[0,100],null,base.softness)
   body.insertAdjacentHTML('beforeend',button('reset-point','Reset adjustment','reset','Reset sample','outline',15))
   $('reset-point').onclick=()=>{Object.assign(p,base,{mask:p.mask});change('Reset sample')}
-  if(!ctx.s.masks.length)body.insertAdjacentHTML('beforeend','<p class="hint">Create a mask to limit this adjustment to part of the photo.</p>')
+  if(p.mask>=0)body.insertAdjacentHTML('beforeend','<p class="hint">Refine the selection in Masks. Turn off Show range to see the finished photo.</p>')
 }

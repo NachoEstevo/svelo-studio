@@ -74,6 +74,7 @@ function switchMode(mode) {
   ctx.opticTool=ctx.subjectPick=null
   ctx.healIndex=0
   ctx.mode=mode
+  ctx.pointAnchor=null
   ctx.sampling=null
   ctx.skin=ctx.showRange=false
   $('point-pin').hidden=true
@@ -229,7 +230,8 @@ function keyDown(e) {
     e.preventDefault()
     if(key==='?') showShortcuts()
     else $(shortcuts[key]).click()
-  }else if(mod||e.altKey) return
+  }else if(mod&&key==='s'){e.preventDefault();$('project').click()}
+  else if(mod||e.altKey) return
   else if(/^[0-5]$/.test(key)) rating(+key)
   else if(key==='o'&&ctx.mode==='point') $('show-range')?.click()
   else if(key==='i') $('inspect')?.click()
@@ -269,7 +271,7 @@ async function boot() {
   ctx.exportImage=renderer.exportImage
   ctx.bakeColor=renderer.bakeColor
   ctx.sampleBase=renderer.sampleBase
-  ctx.addBitmapMask=(bitmap,label)=>addBitmapMask(ctx,bitmap,label)
+  ctx.addBitmapMask=(bitmap,label,point)=>addBitmapMask(ctx,bitmap,label,point)
   ctx.library=library
   ctx.gallery=gallery
   ctx.applySettings=photos=>applySettings(ctx,renderer,photos)
