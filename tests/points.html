@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Luma · Point Color tests</title>
+<link rel="icon" href="../assets/luma.svg">
+<pre></pre><canvas></canvas>
+<script type="module">
+import {createRenderer} from '../render/index.js'
+import {newPoint,oklch} from '../lib/points.js'
+
+const log=document.querySelector('pre')
+function check(name,result){
+  if(!result)throw Error(name)
+  log.textContent+='✓ '+name+'\n'
+}
+try {
+  const renderer=await createRenderer(document.querySelector('canvas'))
+  const c=document.createElement('canvas')
+  c.width=800;c.height=160
+  const ctx=c.getContext('2d')
+  const skin=[194,128,92]
+  const chart=[skin,[185,113,98],[179,104,84],[235,229,226],[12,99,175],[145,145,145],skin,[226,74,133]]
+  chart.forEach((rgb,i)=>{ctx.fillStyle='rgb('+rgb+')';ctx.fillRect(i*100,0,100,160)})
+  renderer.setSource(c)
+  const read=(p={},opts={},extra={})=>{
+    renderer.draw({points:[{...newPoint(skin),...p}],...extra},opts)
+    return chart.map((_,i)=>renderer.sample((i+.5)/8,.5).slice(0,3))
+  }
+  const near=(a,b,t=1)=>a.every((x,i)=>Math.abs(x-b[i])<=t)
+  const first=read()
+  check('No-op pass',first.every((c,i)=>near(c,chart[i])))
+  const shifted=read({hue:80})
+  check('Target hue changes',!near(shifted[0],skin,10))
+  check('Neutral and unrelated blue protected',near(shifted[5],chart[5])&&near(shifted[4],chart[4]))
+  check('Base sample excludes correction',near(renderer.sampleBase(.0625,.5),skin))
+  check('Disabled point bypass',near(read({enabled:false,hue:80})[0],skin))
+  const range=read({hue:80},{rangeView:0})
+  check('Show range leaves excluded pixels dim',range[4][2]<50&&near(range[0],shifted[0]))
+  check('Selection hidden from inspection',near(renderer.inspect(4.5/8,.5).after,chart[4]))
+  const target=oklch(skin)
+  const skinPass=read({...newPoint(skin,true),uniformHue:95,uniformChroma:85,hueRange:60})
+  const before=oklch(chart[1]),after=oklch(skinPass[1])
+  check('Hue closer to sampled skin',Math.abs(after[2]-target[2])<Math.abs(before[2]-target[2]))
+  check('Chroma closer to sampled skin',Math.abs(after[1]-target[1])<Math.abs(before[1]-target[1]))
+  check('Skin lightness protected',Math.abs(after[0]-before[0])<.003)
+  check('Separate lightness control',!near(read({uniformLight:100})[1],chart[1],2))
+  const mask={type:'radial',x:.0625,y:.5,dx:.13,dy:.4,enabled:true,feather:20}
+  const local=read({mask:0,hue:80},{},{masks:[mask]})
+  check('Equal colors separated by mask',near(local[0],shifted[0])&&near(local[6],skin))
+  const gray=read({},{},{mono:{enabled:true,red:100,green:0,blue:0}})
+  check('Monochrome channel weights',near(gray[0],[194,194,194]))
+  const wrap=read({rgb:[226,60,103],hueRange:28,hue:90})
+  check('Wrap across red',!near(wrap[7],chart[7],10))
+  const multiple=read({},{},{points:[{...newPoint(skin),hue:80},{...newPoint(chart[4]),hue:75}]})
+  check('Two independent samples',near(multiple[0],shifted[0])&&!near(multiple[4],chart[4]))
+  renderer.dispose()
+  document.body.dataset.result='pass'
+}catch(e){log.textContent+='ERROR '+e.message;document.body.dataset.result='fail';throw e}
+</script></html>

@@ -72,7 +72,7 @@ export async function createRenderer(canvas) {
 
   // Probe identical pixels on either side of the edit. Drawing just this
   // patch bypasses UI overlays without repainting the visible canvas.
-  function samplePatch(x, y, original) {
+  function samplePatch(x, y, original, baseOnly=false) {
     if (!frame) return null
     const { settings, view, tile, region } = frame
     const column = Math.min(view.width - 1, Math.floor(x * view.width))
@@ -83,7 +83,7 @@ export async function createRenderer(canvas) {
     if (left < tile.x || top < tile.y || left+w > tile.x+tile.w || top+h > tile.y+tile.h) return null
     patch.bind(w, h)
     pipeline.draw(region?.texture ?? texture, settings, view, region?.input ?? input,
-      {x:left, y:top, w, h}, {readback:true, split:original ? 1 : 0})
+      {x:left, y:top, w, h}, {readback:true, baseOnly, split:original ? 1 : 0})
     const pixels = patch.read()
     const rgb = [0, 0, 0]
     let count = 0
@@ -133,6 +133,7 @@ export async function createRenderer(canvas) {
 
   return {
     engine, limit, setSource, draw, histogram, sample, sampleOriginal, inspect, dispose,
+    sampleBase: (x,y)=>samplePatch(x,y,false,true),
     exportImage: (original, settings, options) => exportImage(gl, pipeline, original, structuredClone(settings), options),
   }
 }

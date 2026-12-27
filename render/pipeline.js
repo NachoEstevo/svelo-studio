@@ -1,3 +1,4 @@
+import {bindPoints} from './points.js'
 import { fragment, vertex } from './shaders.js'
 
 const colorKeys = [
@@ -139,6 +140,8 @@ export function createPipeline(gl, engine) {
     gl.uniform1f(u.split, options.split || 0)
     gl.uniform1i(u.overlay, options.maskOverlay ?? -1)
     masks(gl, u, settings.masks)
+    bindPoints(gl,u,settings,options)
+    gl.uniform2f(u.grainShape,settings.grainSize??1,(settings.roughness??50)/100)
     gl.viewport(0, 0, tile.w, tile.h)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }

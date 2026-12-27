@@ -1,3 +1,4 @@
+import {pointShader} from './points.js'
 export const vertex = `#version 300 es
 void main() {
     // A single full-screen triangle avoids a diagonal raster seam.
@@ -21,6 +22,7 @@ uniform int clipping;
 uniform vec2 sharpening;     // radius in image pixels, edge masking
 uniform float split, aspect, clarityRadius;
 uniform vec4 detail;          // denoise, sharpen, texture, clarity
+uniform vec2 grainShape;
 uniform vec3 effects;         // dehaze, vignette, grain
 uniform int maskCount, overlay;
 uniform vec4 positions[6];    // x, y, dx, dy
@@ -116,6 +118,8 @@ float opacity(int i, vec2 coord) {
     return shape[i].z > 0.5 ? 1.0 - weight : weight;
 }
 
+${pointShader}
+
 vec3 localGrade(vec3 color, vec4 adjust, float shadow, float weight) {
     float dark = 1.0 - smoothstep(0.04, 0.62, luminance(color));
     color *= exp2((adjust.x + shadow * 1.7 * dark) * weight / 2.2);
@@ -147,6 +151,16 @@ void main() {
     vec3 color = detailFilter(uv, raw.rgb);
     // A 33³ lattice places both ends of the domain at texel centers.
     color = texture(colors, (gridIndex(color) + 0.5) / 33.0).rgb;
+    if (baseOnly) { pixel=vec4(color,raw.a); return; }
+    if (pointCount>0) {
+        float matte;
+        color=pointColor(color,coord,matte);
+        if(rangeView>=0) {
+            pixel=vec4(mix(vec3(luminance(color)*.25),color,matte),raw.a);
+            return;
+        }
+    }
+    if (mono.r+mono.g+mono.b>0.) color=vec3(dot(color,mono));
     if (effects.x != 0.0) {
         float density = 0.28 * effects.x;
         float darkness = 1.0 - min(color.r, min(color.g, color.b));
@@ -167,7 +181,10 @@ void main() {
     float edge = smoothstep(0.04, 1.95, dot(dist, dist));
     color = mix(color, vec3(step(0.0, effects.y)), edge * abs(effects.y) * 0.94);
     if (effects.z > 0.0) {
-        float grain = noise(uvec2(point)) + noise(uvec2(point) + 301u);
+        uvec2 cell=uvec2(point/grainShape.x);
+        float grain=noise(cell)+noise(cell+301u);
+        float textureNoise=noise(uvec2(point*1.89)+179u);
+        grain*=1.+(grainShape.y-.5)*(1.25*textureNoise+.65);
         color += grain * effects.z * 0.17;
     }
     if (clipping != 0) {
