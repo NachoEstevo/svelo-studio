@@ -1,6 +1,6 @@
 import { $, escape } from './shell.js'
 import { button } from './icons.js'
-import { download } from './dialogs.js'
+import { download, destination, pickDestination } from './dialogs.js'
 import { batchJobs, exportNames, runBatch } from '../lib/project-batch.js'
 import { createBatchArchive } from '../lib/batch-archive.js'
 
@@ -26,7 +26,9 @@ function fields(photos,highPrecision) {
           <option value="srgb">sRGB</option><option value="display-p3">Display P3</option></select></label>
         <label>Print resolution<select id="batch-ppi">
           <option value="0">Default</option>${[240,300,360,600].map(n=>'<option value="'+n+'">'+n+' ppi</option>').join('')}</select></label>
+        ${destination('batch-destination','Download ZIP')}
       </div>
+      <p class="error" role="alert" id="batch-pick-error"></p>
       <ol class="batch-list">${photos.map(photo=>`<li><img alt="" loading="lazy" src="${escape(photo.thumb)}"><span></span></li>`).join('')}</ol>
       <button class="primary" id="batch-start">Start export</button>
     </form>`
@@ -56,18 +58,30 @@ function configure(ctx,dialog,photos) {
   form.oninput=update
   update()
   $('batch-close').onclick=()=>dialog.close()
-  form.onsubmit=e=>{
+  form.onsubmit=async e=>{
     e.preventDefault()
     const jobs=batchJobs(photos,pattern.value,format.value)
-    queue(ctx,dialog,jobs,{
+    const options={
       type:'image/'+format.value.replace('16',''),bitDepth:format.value.endsWith('16')?16:8,quality:+quality.value/100,
       colorSpace:space.disabled?'srgb':space.value,
       maxEdge:edge.value==='-1'?+size.value:+edge.value,ppi:resolution.disabled?0:+resolution.value,
-    })
+    }
+    let folder
+    if ($('batch-destination')?.value==='folder') {
+      const button=$('batch-start')
+      button.disabled=true
+      try {folder=await pickDestination()}
+      catch (error) {
+        button.disabled=false
+        if (dialog.open) $('batch-pick-error').textContent=error.name==='AbortError'?'':error.message
+        return
+      }
+    }
+    if (dialog.open) queue(ctx,dialog,jobs,options,folder)
   }
 }
 
-function queue(ctx,dialog,jobs,options) {
+function queue(ctx,dialog,jobs,options,folder) {
   dialog.innerHTML=`<div class="row"><h2 id="batch-heading">Batch export</h2>
     ${button('batch-close','Close batch export','x')}</div>
     <div id="batch-summary" role="status"></div>
@@ -86,7 +100,9 @@ function queue(ctx,dialog,jobs,options) {
   const close=$('batch-close'), cancel=$('batch-cancel'), retry=$('batch-retry'), zip=$('batch-zip')
   const progress=$('batch-progress'), summary=$('batch-summary'), mode=$('batch-mode'), error=$('batch-error')
   const rows=new Map()
-  let controller,archive=createBatchArchive(),part=1,used=false,limit=''
+  zip.hidden=!!folder
+  const resultLabel=folder?' saved':' ready'
+  let controller,archive=folder?null:createBatchArchive(),part=1,used=false,limit=''
   let total=0,ready=0
   dialog.querySelectorAll('li').forEach((row,i)=>{
     const job=jobs[i]
@@ -106,16 +122,21 @@ function queue(ctx,dialog,jobs,options) {
     state.progress=job.progress
     state.row.querySelector('button').disabled=!job.blob
     state.row.querySelector('button').hidden=!!job.saved
+    if (folder&&done) {
+      const label=state.row.querySelector('span')
+      label.textContent=label.title=job.name
+    }
     const size=job.blob?.size
     const detail=job.error||(!done?Math.floor(job.progress*100)+'%':size?(size/1048576).toFixed(2)+' MiB':'')
     state.row.querySelector('small').textContent=job.status+(detail?' · '+detail:'')
     progress.value=total
-    summary.textContent=ready+' of '+jobs.length+' ready'
-    mode.textContent=archive.streaming?'Writing ZIP to local browser storage.':
+    summary.textContent=ready+' of '+jobs.length+resultLabel
+    mode.textContent=folder?'Saving to '+folder.name+' · Existing names get a number.':archive.streaming?'Writing ZIP to local browser storage.':
       'Local streaming unavailable. Each ZIP can hold up to '+Math.round(archive.limit/1048576)+' MiB.'
   }
 
   function release(file) {
+    if (!file) return
     // Object URLs for a download stay valid for one minute. Give the browser
     // that interval to finish reading its backing file before removing it.
     if (used&&file.streaming) setTimeout(()=>file.remove(),65000)
@@ -141,17 +162,17 @@ function queue(ctx,dialog,jobs,options) {
       limit=''
     }
     try {
-      const result=await runBatch(ctx,jobs,options,controller.signal,update,archive)
+      const result=await runBatch(ctx,jobs,options,controller.signal,update,archive,folder)
       limit=result.limit
       if (limit) error.textContent=limit+' Download this ZIP. When it finishes, choose Next ZIP to continue.'
     } catch (cause) {error.textContent=cause.message}
     if (!dialog.open) return release(archive)
     const stopped=controller.signal.aborted
-    summary.textContent=ready+' of '+jobs.length+' ready'+(stopped?' · Stopped':limit?' · ZIP '+part:
+    summary.textContent=ready+' of '+jobs.length+resultLabel+(stopped?' · Stopped':limit?' · ZIP '+part:
       ready<jobs.length?' · Some files failed':'')
-    if (archive.streaming) mode.textContent=archive.count?'ZIP stored locally until you close this dialog.':''
+    if (archive?.streaming) mode.textContent=archive.count?'ZIP stored locally until you close this dialog.':''
     close.disabled=false
-    zip.disabled=!archive.count
+    zip.disabled=!archive?.count
     cancel.hidden=true
     retry.hidden=ready===jobs.length
     retry.disabled=!!limit

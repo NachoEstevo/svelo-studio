@@ -1,3 +1,5 @@
+import {saveToFolder} from '../lib/folder-output.js'
+import {exportBase} from '../lib/project-batch.js'
 import {tagOutput} from '../render/metadata.js'
 import {preferences} from './preferences.js'
 import {$,escape,modal,notify,modKey} from './shell.js'
@@ -27,6 +29,17 @@ export function download(blob,name) {
   setTimeout(()=>URL.revokeObjectURL(link.href),60000)
 }
 
+export function destination(id,label) {
+  if(typeof window.showDirectoryPicker!=='function') return ''
+  return `<label>Destination<select id="${id}">
+    <option value="download">${label}</option><option value="folder">Choose folder…</option>
+  </select></label>`
+}
+
+export function pickDestination() {
+  return window.showDirectoryPicker({id:'svelo-exports',mode:'readwrite'})
+}
+
 function exportDialog(ctx) {
   const {photo,s}=ctx
   const {width,height}=dimensions(photo.width,photo.height,s)
@@ -53,10 +66,13 @@ function exportDialog(ctx) {
       <option value="240">240 ppi</option><option value="300">300 ppi</option><option value="360">360 ppi</option>
       <option value="600">600 ppi</option></select></label>
     <p id="print-size" class="hint" hidden></p>
+    ${destination('destination','Download')}
     <p id="export-error" class="error"></p>
     ${button('download','Download photo','import','Download','primary')}
     </form>`)
   const form=$('export-form')
+  const controller=new AbortController()
+  $('dialog').addEventListener('close',()=>controller.abort(),{once:true})
   if(ctx.highPrecision&&photo.rasterColor) {
     $('format').value=/\.tiff?$/i.test(photo.name)?'tiff16':'png16'
     if(photo.data.process==='p3-16') $('output-space').value='display-p3'
@@ -72,7 +88,13 @@ function exportDialog(ctx) {
   function size(){
     return $('edge').value==='-1'?+$('custom').value:+$('edge').value
   }
+  const toFolder=()=>$('destination')?.value==='folder'
   function update() {
+    const submit=$('download')
+    const action=toFolder()?'Choose folder…':'Download'
+    submit.lastChild.textContent=action
+    submit.title=action
+    submit.setAttribute('aria-label',action)
     const format=$('format').value,deep=format.endsWith('16')
     $('quality-box').hidden=deep||format==='png'
     $('ppi').options[0].textContent=format==='tiff16'?'Default · 300 ppi':'Use browser default'
@@ -101,22 +123,27 @@ function exportDialog(ctx) {
   form.onsubmit=async e=>{
     e.preventDefault()
     const format=$('format').value.replace('16',''), quality=$('quality').value/100
-    const name=($('base').value.trim()||basename)+'.'+(format==='jpeg'?'jpg':format)
+    const base=$('base').value.trim()||basename
+    let name=(toFolder()?exportBase(base):base)+'.'+(format==='jpeg'?'jpg':format)
     const options={type:'image/'+format,quality,maxEdge:size(),bitDepth:$('format').value.endsWith('16')?16:8,ppi:Number($('ppi').value)}
     if(options.bitDepth===16&&!$('space-box').hidden) options.colorSpace=$('output-space').value
     const submit=$('download')
+    $('export-error').textContent=''
     submit.textContent=ctx.rawStatus?'Developing at full quality…':'Exporting…'
     for(const el of form.elements) el.disabled=true
     try{
+      const folder=toFolder()?await pickDestination():null
+      if(!form.isConnected||!$('dialog').open) return
       const blob=await tagOutput(await ctx.exportPhoto(options),options.ppi)
       if(!form.isConnected||!$('dialog').open) return
-      download(blob,name)
+      if(folder) name=await saveToFolder(folder,name,blob,controller.signal)
+      else download(blob,name)
+      if(!form.isConnected||!$('dialog').open) return
       $('dialog').close()
       notify(name+' · '+(blob.size/1048576).toFixed(2)+' MB')
     }catch(err){
       if(!form.isConnected) return
-      $('export-error').textContent=err.message
-      submit.textContent='Try again'
+      $('export-error').textContent=err.name==='AbortError'?'':err.message
       for(const el of form.elements) el.disabled=false
       update()
     }
