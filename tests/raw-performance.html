@@ -9,14 +9,19 @@ input,button,select{font:inherit;color:inherit;border:1px solid #ffffff42;border
 button{color:#161819;background:#89dfd4;font-weight:600}button:disabled{opacity:.5}
 form{display:flex;align-items:center;flex-wrap:wrap;gap:8px}canvas{width:100%}pre{white-space:pre-wrap}
 #crops{display:flex;gap:20px;flex-wrap:wrap}figure{margin:0}figure canvas{width:192px}figcaption{font-size:13px}
+a{color:#89dfd4}
 </style>
 <h1>Measure RAW performance</h1>
+<a href="raf-pressure.html">Compare batches, worker limits and memory pressure</a>
 <p>Choose one local camera file and run each mode on the same machine. The test renders 60 frames per edit after 10 warm-ups. Measurements include the histogram readback. The photo stays out of the library. Verify X-Trans runs five decodes to check every sample against the serial decoder. Allow extra time and memory.</p>
 <form><input type="file" aria-label="Camera file" required>
 <select aria-label="Process"><option value="scene">Scene linear · full</option>
 <option value="serial">Scene linear · serial</option>
 <option value="verify">Verify X-Trans</option>
 <option value="preview">Scene linear · interactive</option><option value="srgb">Legacy RAW</option></select>
+<select id="workers" aria-label="Worker limit"><option value="">Automatic workers</option>
+<option value="1">1 worker</option><option value="2">Up to 2</option><option value="4">Up to 4</option>
+<option value="6">Up to 6</option></select>
 <button>Measure</button></form>
 <pre role="status"></pre>
 <div id="crops"></div>
@@ -35,6 +40,7 @@ if(patch){
   $('p').textContent='Choose a local RAW to compare a 192 × 192 pixel crop at '+patch+
     '. Coordinates start at the top left of the developed image. The photo stays out of the library.'
   $('select').hidden=true
+  $('#workers').hidden=true
   document.title='Svelo · RAW detail comparison'
 }
 
@@ -51,10 +57,10 @@ function preview(image){
   return p
 }
 
-async function measure(renderer,file,process) {
+async function measure(renderer,file,process,maxWorkers) {
   const start=now()
   const interactive=process==='preview'
-  const image=await decodeRaw(file,process==='srgb'?'srgb':'scene',{preview:interactive,parallel:process!=='serial'})
+  const image=await decodeRaw(file,process==='srgb'?'srgb':'scene',{preview:interactive,parallel:process!=='serial',maxWorkers})
   const decode=now()-start
   const small=preview(image)
   renderer.setSource(small,image===small?null:image)
@@ -99,14 +105,15 @@ $('form').onsubmit=async e=>{
   $('pre').textContent='Developing…\n'
   let renderer
   try{
+    const maxWorkers=Number($('#workers').value)||undefined
     if ($('select').value==='verify') {
       const {verifyRaf} = await import('./raf-verify.js')
-      await verifyRaf($('input').files[0],log)
+      await verifyRaf($('input').files[0],log,maxWorkers)
       return
     }
     renderer=await createRenderer($('body>canvas'))
     $('pre').textContent=''
-    await measure(renderer,$('input').files[0],$('select').value)
+    await measure(renderer,$('input').files[0],$('select').value,maxWorkers)
   }catch(error){log('Error · '+error.message)}
   finally{renderer?.dispose();$('button').disabled=false}
 }

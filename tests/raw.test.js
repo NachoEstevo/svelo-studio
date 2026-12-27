@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {isRaw} from '../lib/raw.js'
+import {isRaw,releaseRawFrame} from '../lib/raw.js'
 import {developRaw} from '../lib/raw-decode.js'
 import {dngFixture} from './raw-fixture.js'
 
@@ -10,6 +10,26 @@ test('RAW detection covers original File names and persisted Blob types', () => 
   assert.equal(isRaw({type:'image/x-luma-raw'}), true)
   assert.equal(isRaw({name:'test.arw.jpg',type:'image/jpeg'}), false)
   assert.equal(isRaw({type:'image/png'}), false)
+})
+
+test('Temporary frames can release both native and Fit buffers without touching preview or raster arrays',()=>{
+  const fresh=()=>({rawInfo:{},width:32,raw16:new Uint16Array(32*4),sceneProxy:{raw16:new Uint16Array(8*4)}})
+  const preview={...fresh(),rawPreview:true}, raster={...fresh(),rawInfo:undefined,raster16:true}
+  for (const frame of [preview,raster]) {
+    releaseRawFrame(frame)
+    assert.deepEqual([frame.width,frame.raw16.length,frame.sceneProxy.raw16.length],[32,128,32])
+  }
+  for (const shared of [true,false]) {
+    const frame=fresh()
+    if (shared) frame.sceneProxy.raw16=frame.raw16
+    releaseRawFrame(frame)
+    releaseRawFrame(frame)
+    assert.equal(frame.width,0)
+    if (ArrayBuffer.prototype.transfer) {
+      assert.equal(frame.raw16.length,0)
+      assert.equal(frame.sceneProxy.raw16.length,0)
+    }
+  }
 })
 
 test('LibRaw develops a generated RGGB DNG with no preview and retains 16-bit detail', async () => {

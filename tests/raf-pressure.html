@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Svelo · RAW workloads</title>
+<link rel="icon" href="../assets/svelo.svg">
+<style>
+*{box-sizing:border-box}
+body{font:15px/1.55 system-ui;color:#e5eee9;background:#16181a;max-width:840px;margin:42px auto;padding:0 20px}
+h1{font-size:28px;margin:10px 0}
+p{color:#b5c3bf;max-width:77ch}
+a{color:#89dfd4}
+fieldset{display:flex;flex-wrap:wrap;gap:12px;align-items:end;border:0;padding:0;margin:1.4em 0 1em}
+label{display:grid;gap:5px;font-size:13px}
+input,select,button{color:inherit;font:inherit;background:#252a2b;border:1px solid #ffffff36;border-radius:8px;padding:9px;max-width:100%}
+button{cursor:pointer;font-weight:600}
+button[type=submit]{background:#89dfd4;color:#161819;margin-right:6px}
+:disabled{opacity:.6;cursor:default}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+canvas{width:100%;margin-top:16px}
+</style>
+<a href="raw-performance.html">Single file and pixel verification</a>
+<h1>Measure RAW workloads</h1>
+<p>Choose local camera files. Svelo processes them sequentially outside the library. Keep this tab in front. The interactive modes develop an X-Trans preview and refine it at full quality. The rendering mode also draws the Fit view and reads the histogram.</p>
+<form>
+  <fieldset>
+    <label>Camera files<input type="file" required multiple></label>
+    <label>Workload<select name="mode">
+      <option value="interactive">Interactive decode</option>
+      <option value="ui">Interactive + Fit render</option>
+      <option value="direct">Direct full quality</option>
+    </select></label>
+    <label>Worker limit<select name="workers">
+      <option value="">Automatic</option><option>1</option><option>2</option><option>4</option><option>6</option>
+      <option value="0">Serial reference</option>
+    </select></label>
+    <label>Rounds<select name="rounds"><option>1</option><option>2</option><option>3</option><option>5</option></select></label>
+    <label>Retain in tab<select name="hold">
+      <option value="0">None</option><option value="64">64 MiB</option><option value="192">192 MiB</option>
+    </select></label>
+  </fieldset>
+  <button type="submit">Measure</button><button type="button" disabled>Stop</button>
+</form>
+<p>The worker limit can only lower the automatic cap. Retained memory is an extra page buffer. Start with None, especially on a phone. A large file and buffer together can exhaust tab memory. The frame size counts native and Fit arrays only. Use a process monitor to measure peak footprint and CPU time.</p>
+<pre role="status"></pre>
+<canvas hidden></canvas>
+<script type="module" src="raf-pressure.js"></script>
+</html>

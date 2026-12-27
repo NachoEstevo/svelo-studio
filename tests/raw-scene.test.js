@@ -107,3 +107,41 @@ test('The library thumbnail uses a smaller buffer than the 16-bit editing previe
   assert.equal(result.preview.length,4*result.previewWidth*result.previewHeight)
   assert.ok(result.preview.every(n=>n===255))
 })
+
+test('Camera downsampling matches exact pixel overlaps on integer, fractional and tiled footprints',()=>{
+  const iw=84, ih=33
+  const raw16=Uint16Array.from({length:iw*ih*4},(_,i)=>i%4===3?65535:(i*35323)%65536)
+  const image={naturalWidth:iw,naturalHeight:ih,width:4,height:3,raw16}
+  for (const [width,height] of [[83,32],[42,11],[52,37],[7,1],[1,1],[29,13],[59,16]]) {
+    const sx=iw/width, sy=ih/height
+    for (const Type of [Uint16Array,Float32Array]) {
+      const integer=Type===Uint16Array
+      const expected=new Type(4*width*height)
+      const scale=1/((integer?1:65535)*sx*sy)
+      for (let y=0;y<height;y++) for (let x=0;x<width;x++) {
+        const sum=[0,0,0]
+        for (let j=0;j<ih;j++) {
+          const dy=Math.min((y+1)*sy,j+1)-Math.max(y*sy,j)
+          if (dy<=0) continue
+          for (let i=0;i<iw;i++) {
+            const dx=Math.min((x+1)*sx,i+1)-Math.max(x*sx,i)
+            if (dx<=0) continue
+            for (let c=0;c<3;c++) sum[c]+=dy*dx*raw16[4*(j*iw+i)+c]
+          }
+        }
+        const p=(y*width+x)*4
+        for(let c=0;c<3;c++) expected[p+c]=sum[c]*scale+(integer?.5:0)
+        expected[p+3]=integer?65535:1
+      }
+      for (let y=0;y<height;y+=9) for (let x=0;x<width;x+=13) {
+        const w=Math.min(13,width-x), h=Math.min(9,height-y)
+        const tile=new Type(4*w*h)
+        resampleRaw(image,width,height,x,y,w,h,tile)
+        for (let j=0;j<h;j++) {
+          const start=4*((y+j)*width+x)
+          assert.deepEqual(tile.subarray(4*w*j,4*w*(j+1)),expected.subarray(start,start+4*w))
+        }
+      }
+    }
+  }
+})

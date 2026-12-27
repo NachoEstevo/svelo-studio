@@ -21,26 +21,27 @@ function compare(a,b) {
 
 // Keep only the preceding frame for comparison. The stock worker is
 // independent of both the optional accelerator and its packed sensor plane.
-export async function verifyRaf(file,log) {
+export async function verifyRaf(file,log,maxWorkers) {
   const times = {}
   async function measure(label,run) {
     const start = performance.now()
     const image = await run()
+    if (image.rawThreads>maxWorkers) throw Error('Worker limit exceeded.')
     const ms = performance.now()-start
     times[label] = ms
     log(label+' · '+ms.toFixed(1)+' ms · '+image.rawThreads+' worker'+(image.rawThreads===1?'':'s'))
     return image
   }
 
-  let preview = await measure('Interactive',()=>decodeRaw(file,'scene',{preview:true}))
+  let preview = await measure('Interactive',()=>decodeRaw(file,'scene',{preview:true,maxWorkers}))
   if (!preview.rawPreview || !preview.refineRaw) throw Error('This RAF or browser does not support accelerated X-Trans.')
   log(preview.scene.model+' · '+preview.naturalWidth+' × '+preview.naturalHeight)
   compare(preview,await measure('Reference preview',()=>decodeRaw(file,'scene',{preview:true,parallel:false})))
   let refined = await measure('Refinement',()=>preview.refineRaw())
   preview = null
-  if (refined.rawPreview || refined.rawThreads<2) throw Error('Refinement used a fallback.')
-  const direct = await measure('Direct full',()=>decodeRaw(file,'scene'))
-  if (direct.rawThreads<2) throw Error('Direct development used a fallback.')
+  if (refined.rawPreview || !refined.rawAccelerated) throw Error('Refinement used a fallback.')
+  const direct = await measure('Direct full',()=>decodeRaw(file,'scene',{maxWorkers}))
+  if (!direct.rawAccelerated) throw Error('Direct development used a fallback.')
   compare(refined,direct)
   refined = null
   compare(direct,await measure('Reference full',()=>decodeRaw(file,'scene',{parallel:false})))

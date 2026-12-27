@@ -10,6 +10,7 @@ import {decodeWideRaw} from '../lib/wide-raw.js'
 import {openLibrary,decodePhoto} from '../lib/library.js'
 import {createPng16} from '../lib/png16.js'
 import {createRenderer} from '../render/index.js'
+import {checkBatch} from './raw-batch.js'
 
 const log = document.querySelector('pre')
 function check(name,value){
@@ -52,6 +53,7 @@ try{
   bitmap.close()
   const renderer = await createRenderer(document.createElement('canvas'))
   try {
+    await checkBatch(library,photo,linear,image,file,renderer,check)
     if(renderer.highPrecision) {
       renderer.setSource(image)
       const out = await renderer.exportImage(image,{}, {type:'image/png',bitDepth:16})
