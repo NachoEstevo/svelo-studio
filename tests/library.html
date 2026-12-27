@@ -11,7 +11,7 @@
 <h1>Luma · Library tests</h1>
 <pre></pre>
 <script type="module">
-import { openLibrary } from '../lib/library.js'
+import { decodePhoto, openLibrary } from '../lib/library.js'
 import { cubes } from '../engine/cube.js'
 
 const name = 'luma-library-test-' + crypto.getRandomValues(new Uint32Array(4)).join('-')
@@ -39,6 +39,18 @@ async function verify() {
   await library.save(demo)
   const source = await library.original('demo-1')
   const file = new File([source], demo.name, { type: source.type })
+  const decode = HTMLImageElement.prototype.decode
+  try {
+    HTMLImageElement.prototype.decode = async function() {
+      await decode.call(this)
+      throw new DOMException('Decode pressure', 'EncodingError')
+    }
+    check('Loaded JPEG survives an async decode rejection', (await decodePhoto(file)).naturalWidth === 2560)
+  } finally {
+    HTMLImageElement.prototype.decode = decode
+  }
+  const invalid = new File(['broken'], 'bad.jpg', { type: 'image/jpeg' })
+  check('Invalid input rejected', await library.add(invalid).then(() => false, () => true))
   const photo = await library.add(file, true)
   const image = library.takePreview(photo.id)
   check('One reusable import decode', image?.naturalWidth === 2560 && !library.takePreview(photo.id))

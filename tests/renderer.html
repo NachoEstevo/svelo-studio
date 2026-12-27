@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="es">
+<html lang="en-US">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="../assets/luma.svg">
-<title>Luma · Pruebas de renderizado</title>
+<title>Luma · Renderer tests</title>
 <style>
   body{margin:36px auto;max-width:880px;padding:0 16px;color:#efeff1;background:#18191c;font:14px/1.6 system-ui}
   pre{white-space:pre-wrap;overflow-wrap:anywhere}
@@ -11,8 +11,8 @@
   button:disabled{opacity:.6;cursor:default}
   canvas{max-width:100%}
 </style>
-<h1>Luma · Pruebas de renderizado</h1>
-<button disabled>Medir rendimiento con 24 MP</button>
+<h1>Luma · Renderer tests</h1>
+<button disabled>Run 24 MP benchmark</button>
 <pre></pre>
 <canvas></canvas>
 <script type="module">
@@ -51,42 +51,49 @@ async function verify(renderer) {
   bitmap.close()
   const sample = (x=.25,y=.25)=>renderer.sample(x,y)
   renderer.draw()
-  check('Color neutro',same(sample(),swatches[0]))
-  check('Alfa',same(sample(.51,.51),[255,0,0,102]))
+  check('Neutral color',same(sample(),swatches[0]))
+  check('Alpha',same(sample(.51,.51),[255,0,0,102]))
   const bins = renderer.histogram()
-  check('Histograma RGB',bins.length===768 && bins[108]===160*110-16*16)
+  check('RGB histogram',bins.length===768 && bins[108]===160*110-16*16)
   for (const [rotation,quadrant] of [[90,2],[180,3],[270,1]]) {
     renderer.draw({rotation})
-    check('Rotación '+rotation+'°',same(sample(),swatches[quadrant]))
+    check('Rotation '+rotation+'°',same(sample(),swatches[quadrant]))
   }
   renderer.draw({flipX:true})
-  check('Espejo horizontal',same(sample(),swatches[1]))
+  check('Horizontal flip',same(sample(),swatches[1]))
   renderer.draw({flipY:true})
-  check('Espejo vertical',same(sample(),swatches[2]))
+  check('Vertical flip',same(sample(),swatches[2]))
   const crop = {x:.5,y:.5,w:.5,h:.5}
   renderer.draw({crop})
-  check('Recorte',same(sample(),swatches[3]) && canvas.width===160)
+  check('Crop',same(sample(),swatches[3]) && canvas.width===160)
   renderer.draw({crop},{uncropped:true})
-  check('Encuadre completo',same(sample(),swatches[0]) && canvas.width===320)
+  check('Full frame',same(sample(),swatches[0]) && canvas.width===320)
   renderer.draw({exposure:1},{split:.5})
-  check('Comparación',same(sample(),swatches[0]) && sample(.75)[0]>220)
+  check('Before and after',same(sample(),swatches[0]) && sample(.75)[0]>220)
   renderer.draw({},{clipping:true})
-  check('Aviso de recorte tonal',sample(0,0)[1]<100 && sample(1,1)[2]===255)
+  check('Clipping warnings',sample(0,0)[1]<100 && sample(1,1)[2]===255)
+  renderer.draw({},{clipping:1})
+  check('Shadows only',sample(0,0)[1]===255 && sample(1,1)[2]===255)
+  renderer.draw({},{clipping:2})
+  check('Highlights only',sample(0,0)[1]<100 && sample(1,1)[2]===0)
+  renderer.draw({},{clipping:3})
+  check('Both warnings',sample(0,0)[1]<100 && sample(1,1)[2]===255)
+  check('Warnings do not contaminate the histogram',same(renderer.histogram(),bins))
 
   const radial = {type:'radial',x:.25,y:.25,dx:.20,dy:.20,feather:50,exposure:1}
   const linear = {type:'linear',x:.5,y:.5,dx:.22,dy:0,feather:100,exposure:1}
   renderer.draw({masks:[radial]})
-  check('Máscara radial',sample()[0]>120 && same(sample(.75),swatches[1]))
+  check('Radial mask',sample()[0]>120 && same(sample(.75),swatches[1]))
   renderer.draw({masks:[radial]},{maskOverlay:0})
-  check('Selección',sample()[1]<80)
+  check('Mask overlay',sample()[1]<80)
   renderer.draw({masks:[linear]})
-  check('Máscara lineal',same(sample(),swatches[0]) && sample(.75)[0]>220)
+  check('Linear mask',same(sample(),swatches[0]) && sample(.75)[0]>220)
   renderer.draw({masks:[{...linear,invert:true}]})
-  check('Invertir',sample()[0]>120 && same(sample(.75),swatches[1]))
+  check('Inverted mask',sample()[0]>120 && same(sample(.75),swatches[1]))
   renderer.draw({masks:[{...linear,enabled:false}]})
-  check('Desactivar',same(sample(.75),swatches[1]))
+  check('Disabled mask',same(sample(.75),swatches[1]))
   renderer.draw({masks:Array(6).fill(linear)})
-  check('Seis máscaras',same(sample(),swatches[0]) && sample(.75)[0]===255)
+  check('Six masks',same(sample(),swatches[0]) && sample(.75)[0]===255)
 
   renderer.draw({exposure:-1})
   const before = sample()
@@ -96,18 +103,19 @@ async function verify(renderer) {
   copy.height = decoded.height
   const data = copy.getContext('2d',{willReadFrequently:true})
   data.drawImage(decoded,0,0)
-  check('PNG original',decoded.width===320 && decoded.height===220 && same(data.getImageData(80,55,1,1).data,swatches[0]))
-  check('Alfa PNG',same(data.getImageData(164,114,1,1).data,[255,0,0,102]))
-  check('Conservar la vista previa al exportar',same(sample(),before))
+  check('Full-size PNG',decoded.width===320 && decoded.height===220 && same(data.getImageData(80,55,1,1).data,swatches[0]))
+  check('PNG transparency',same(data.getImageData(164,114,1,1).data,[255,0,0,102]))
+  check('Preview remains intact during export',same(sample(),before))
   decoded.close()
   for (const type of ['image/jpeg','image/webp']) {
-    if (!copy.toDataURL(type).startsWith('data:'+type)) { log('El navegador no codifica '+type); continue }
+    if (!copy.toDataURL(type).startsWith('data:'+type)) { log('Browser has no encoder for '+type); continue }
     const encoded = await renderer.exportImage(source,{rotation:90},{type,maxEdge:160})
     const thumb = await createImageBitmap(encoded)
-    check('Redimensionar '+type,thumb.width===110 && thumb.height===160 && encoded.type===type)
+    check('Resize '+type,thumb.width===110 && thumb.height===160 && encoded.type===type)
     thumb.close()
   }
 
+  verifyControls(renderer,source,ctx)
   source.width = 2600
   source.height = 2200
   const gradient = ctx.createLinearGradient(0,0,2600,2200)
@@ -118,11 +126,11 @@ async function verify(renderer) {
   ctx.fillRect(0,0,2600,2200)
   ctx.fillStyle = 'white'
   for (let i=0; i<2600; i+=47) ctx.fillRect(i,0,3,2200)
-  const settings = {...effects(),rotation:90,crop:{x:.02,y:.03,w:.96,h:.87},masks:[linear]}
+  const settings = {...effects(),rotation:90,crop:{x:.02,y:.03,w:.96,h:.87},masks:[linear],radius:2.3,masking:47}
   renderer.setSource(source)
   renderer.draw(settings)
   const big = await createImageBitmap(await renderer.exportImage(source,settings,{type:'image/png'}))
-  check('Tamaño por mosaicos',big.width===canvas.width && big.height===canvas.height)
+  check('Tiled dimensions',big.width===canvas.width && big.height===canvas.height)
   copy.width = big.width
   copy.height = big.height
   data.drawImage(big,0,0)
@@ -130,12 +138,71 @@ async function verify(renderer) {
   for (const x of points) for (const y of points) {
     const a = sample((x+.5)/big.width,(y+.5)/big.height)
     const b = data.getImageData(x,y,1,1).data
-    if (!same(a,b)) throw Error('Diferencia en el mosaico '+x+', '+y)
+    if (!same(a,b)) throw Error('Tile mismatch at '+x+', '+y)
+  }
+  check('Tile seams and borders',true)
+  const proxy = await createImageBitmap(source,{resizeWidth:650,resizeHeight:550})
+  renderer.setSource(proxy,source)
+  proxy.close()
+  for (const viewport of [{x:.1,y:.25,w:.35,h:.3},{x:.64,y:.7,w:.36,h:.3}]) {
+    const region = renderer.draw(settings,{viewport})
+    check('Bounded zoom texture',!!region && canvas.width < big.width*.6 && canvas.height < big.height*.6)
+    for (let i=0; i<24; i++) {
+      const x = Math.floor((viewport.x+viewport.w*i/24)*big.width)
+      const y = Math.floor((viewport.y+viewport.h*i/24)*big.height)
+      const rgba = sample((x+.5)/big.width,(y+.5)/big.height)
+      if (!same(rgba,data.getImageData(x,y,1,1).data)) throw Error('Zoom mismatch at '+x+', '+y)
+    }
+    check('Native zoom matches full-resolution export',true)
   }
   big.close()
-  check('Unión de mosaicos y bordes',true)
   const gl = canvas.getContext('webgl2')
-  check('WebGL sin errores',gl.getError()===gl.NO_ERROR)
+  check('No WebGL errors',gl.getError()===gl.NO_ERROR)
+}
+
+function verifyControls(renderer,source,ctx) {
+  // A deterministic textured ramp reveals noise reduction, edge masks and
+  // sharpening. Flat swatches alone can't exercise those controls.
+  const {width,height} = source
+  const pixels = ctx.createImageData(width,height)
+  for (let y=0; y<height; y++) for (let x=0; x<width; x++) {
+    const i=(y*width+x)*4
+    const noise = ((x*31+y*59+x*y)%23)-11
+    pixels.data.set([x*.7+noise,y+noise,40+(x%56)*2+noise,255],i)
+  }
+  ctx.putImageData(pixels,0,0)
+  renderer.setSource(source)
+  const gl = canvas.getContext('webgl2')
+  function read(s) {
+    renderer.draw(s)
+    const bytes = new Uint8Array(width*height*4)
+    gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,bytes)
+    return bytes
+  }
+  const original=read({})
+  function changed(label,s,before=original) {
+    const after=read(s)
+    let count=0
+    for (let i=0; i<before.length; i+=4) {
+      if (before[i]!==after[i] || before[i+1]!==after[i+1] || before[i+2]!==after[i+2]) count++
+      if (before[i+3]!==after[i+3]) throw Error('Alpha changed in '+label)
+    }
+    check(label+' · '+count+' changed pixels',count>100)
+  }
+  for (const key of ['sharpen','denoise','clarity','texture','dehaze','vignette','grain']) {
+    changed(key,{[key]:75})
+  }
+  const sharp=read({sharpen:80})
+  changed('Sharpening radius',{sharpen:80,radius:2.3},sharp)
+  changed('Edge masking',{sharpen:80,masking:90},sharp)
+  check('No sharpening when amount is zero',same(original,read({radius:3,masking:70})))
+  changed('Straighten',{straighten:13})
+  changed('Calibration',{calibration:[[40,10]]})
+  const mask={type:'radial',x:.35,y:.55,dx:.3,dy:.4,feather:40}
+  for (const key of ['exposure','temperature','contrast','saturation','shadows']) {
+    changed('Local '+key,{masks:[{...mask,[key]:key==='exposure'?1:70}]})
+  }
+  changed('Feather',{masks:[{...mask,exposure:1,feather:95}]},read({masks:[{...mask,exposure:1}]}))
 }
 
 function effects() {
@@ -147,7 +214,7 @@ function effects() {
 }
 
 async function benchmark(renderer) {
-  log('\nFoto 1 ampliada a 6000 × 4000 px. Vista previa de 2304 × 1536 px.')
+  log('\nSample 1 enlarged to 6000 × 4000 px. Preview at 2304 × 1536 px.')
   const image = new Image()
   image.src = '../assets/photos/1.jpg'
   await image.decode()
@@ -158,28 +225,30 @@ async function benchmark(renderer) {
   const large = await createImageBitmap(enlarged)
   enlarged.width = 0
   const preview = await createImageBitmap(large,{resizeWidth:2304,resizeHeight:1536,resizeQuality:'high'})
-  renderer.setSource(preview)
+  renderer.setSource(preview,large)
   preview.close()
   const opts = effects()
-  log('40 muestras de renderizado con histograma, tras 5 de calentamiento.')
-  for (const [name,settings] of [['Exposición',{}],['Exposición y efectos',opts]]) {
+  log('40 renders including histogram readback, after 5 warmup runs.')
+  const native={viewport:{x:.35,y:.48,w:1280/6000,h:800/4000}}
+  for (const [name,settings,options] of [['Exposure',{}],['Exposure with effects',opts],['100% zoom with effects',opts,native]]) {
     const samples = []
     for (let i=-5; i<40; i++) {
       settings.exposure = i*.02
       const start = performance.now()
-      renderer.draw(settings)
+      renderer.draw(settings,options)
       renderer.histogram()
       if (i>=0) samples.push(performance.now()-start)
     }
     samples.sort((a,b)=>a-b)
     log(name+' · p50 '+samples[20].toFixed(2)+' ms · p95 '+samples[37].toFixed(2)+' ms')
   }
+  check('24 MP zoom buffer · '+canvas.width+' × '+canvas.height,canvas.width<=1536 && canvas.height<=1056)
   const start = performance.now()
   const blob = await renderer.exportImage(large,opts,{type:'image/jpeg',quality:.94})
-  log('Exportación JPEG al 94 % · '+(performance.now()-start).toFixed(2)+' ms')
+  log('JPEG export at 94% quality · '+(performance.now()-start).toFixed(2)+' ms')
   large.close()
   const decoded = await createImageBitmap(blob)
-  check('JPEG de 6000 × 4000 px',decoded.width===6000 && decoded.height===4000)
+  check('6000 × 4000 px JPEG',decoded.width===6000 && decoded.height===4000)
   decoded.close()
 }
 

@@ -4,8 +4,8 @@ import { createTarget, createTexture, upload } from './pipeline.js'
 function encode(canvas, type, quality) {
   return new Promise((resolve, reject) => {
     canvas.toBlob(blob => {
-      if (!blob) reject(Error('No se pudo guardar la imagen. Probá con un tamaño menor.'))
-      else if (blob.type !== type) reject(Error('Tu navegador no permite exportar a este formato.'))
+      if (!blob) reject(Error('Unable to save the image. Try a smaller size.'))
+      else if (blob.type !== type) reject(Error('Your browser can’t export this file format.'))
       else resolve(blob)
     }, type, quality)
   })
@@ -25,7 +25,7 @@ export async function exportImage(gl, pipeline, source, settings, options = {}) 
   output.width = view.width
   output.height = view.height
   const data = output.getContext('2d', { willReadFrequently: true })
-  if (!data) throw Error('No hay memoria suficiente para exportar a este tamaño.')
+  if (!data) throw Error('There isn’t enough memory to export at this size.')
 
   // The input can exceed MAX_TEXTURE_SIZE. Upload overlapping tiles and render
   // into a separate target to leave the live preview and its histogram untouched.
@@ -36,13 +36,13 @@ export async function exportImage(gl, pipeline, source, settings, options = {}) 
   const halo = settings.clarity ? Math.ceil(Math.min(w, h) * 0.009) + 8 : 5
   const maxSize = gl.getParameter(gl.MAX_TEXTURE_SIZE)
   const step = Math.min(2048, Math.floor((maxSize - 2 * halo - 4) / Math.SQRT2))
-  if (step < 1) throw Error('La imagen supera el tamaño admitido por tu GPU.')
+  if (step < 1) throw Error('The image exceeds your GPU’s maximum size.')
   try {
     for (let y = 0; y < view.height; y += step) {
       for (let x = 0; x < view.width; x += step) {
         const tile = { x, y, w: Math.min(step, view.width - x), h: Math.min(step, view.height - y) }
         const rect = sourceBounds(view, tile, w, h, halo)
-        if (rect.w > maxSize || rect.h > maxSize) throw Error('La región supera el tamaño admitido por tu GPU.')
+        if (rect.w > maxSize || rect.h > maxSize) throw Error('The export tile exceeds your GPU’s maximum size.')
         scratch.width = rect.w
         scratch.height = rect.h
         ctx.imageSmoothingQuality = 'high'

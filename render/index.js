@@ -2,24 +2,26 @@ import { createEngine } from '../engine/index.js'
 import { geometry, sourceSize } from './geometry.js'
 import { createPipeline, createTarget, createTexture, upload } from './pipeline.js'
 import { exportImage } from './export.js'
+import { createWindow } from './window.js'
 
 export async function createRenderer(canvas) {
   const engine = await createEngine()
   const gl = canvas.getContext('webgl2', {
     preserveDrawingBuffer: true, premultipliedAlpha: false, antialias: false, depth: false,
   })
-  if (!gl) throw Error('Necesitás un navegador con WebGL 2 y aceleración gráfica para editar fotos.')
+  if (!gl) throw Error('Enable hardware acceleration in a browser that supports WebGL 2 to edit photos.')
 
   const limit = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE))
   const pipeline = createPipeline(gl, engine)
   const texture = createTexture(gl)
   const preview = createTarget(gl)
-  let input
+  const zoom = createWindow(gl, limit)
+  let input, original, frame
 
-  function setSource(image) {
+  function setSource(image, fullSize) {
     const { width, height } = sourceSize(image)
-    if (!width || !height) throw Error('No se pudo abrir la foto.')
-    if (Math.max(width, height) > limit) throw Error('La vista previa supera el tamaño admitido por tu GPU.')
+    if (!width || !height) throw Error('Unable to open this photo.')
+    if (Math.max(width, height) > limit) throw Error('The preview exceeds the maximum size supported by your GPU.')
     // ImageBitmap ignores WebGL's unpack flags and often arrives premultiplied.
     // Normalize it through Canvas2D once so PNG edges match the exported image.
     if (typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap) {
@@ -31,35 +33,53 @@ export async function createRenderer(canvas) {
       normalized.width = 0
     } else upload(gl, texture, image)
     input = { width, height, x: 0, y: 0, w: width, h: height }
+    original = fullSize
+    frame = null
+    zoom.reset()
   }
 
   function draw(settings = {}, options = {}) {
     if (!input) return
-    if (gl.isContextLost()) throw Error('Se perdió la conexión con la GPU. Recargá la página.')
-    const view = geometry(input.width, input.height, settings, options.uncropped)
-    if (canvas.width !== view.width) canvas.width = view.width
-    if (canvas.height !== view.height) canvas.height = view.height
-    const tile = { x: 0, y: 0, w: view.width, h: view.height }
-    pipeline.draw(texture, settings, view, input, tile, options)
+    if (gl.isContextLost()) throw Error('The graphics context was lost. Reload the page.')
+    const region = original && options.viewport && !options.uncropped
+      ? zoom.prepare(original, settings, options.viewport, input) : null
+    const view = region?.view ?? geometry(input.width, input.height, settings, options.uncropped)
+    const tile = region?.tile ?? { x: 0, y: 0, w: view.width, h: view.height }
+    if (canvas.width !== tile.w) canvas.width = tile.w
+    if (canvas.height !== tile.h) canvas.height = tile.h
+    pipeline.draw(region?.texture ?? texture, settings, view, region?.input ?? input, tile, options)
+    frame = { settings, options, view, tile, region }
+    return region && { x:tile.x / view.width, y:tile.y / view.height, w:tile.w / view.width, h:tile.h / view.height }
+  }
+
+  // Picker coordinates are relative to the entire framed photo, even when
+  // only the visible part is rendered at native resolution.
+  function point(x, y) {
+    if (!frame) return [0, 0]
+    const { view, tile } = frame
+    const column = Math.max(0, Math.min(tile.w - 1, Math.floor(x * view.width) - tile.x))
+    const row = Math.max(0, Math.min(tile.h - 1, Math.floor(y * view.height) - tile.y))
+    return [column, tile.h - 1 - row]
   }
 
   function sample(x, y) {
     const rgba = new Uint8Array(4)
-    const column = Math.max(0, Math.min(canvas.width - 1, Math.floor(x * canvas.width)))
-    const row = Math.max(0, Math.min(canvas.height - 1, Math.floor(y * canvas.height)))
-    gl.readPixels(column, canvas.height - 1 - row, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba)
+    const [column, row] = point(x, y)
+    gl.readPixels(column, row, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba)
     return Array.from(rgba)
   }
 
   function sampleOriginal(settings, x, y) {
     // Reuse the active transform, bypassing all color and local corrections.
-    draw(settings, { split: 1 })
+    const options = frame?.options ?? {}
+    draw(settings, { ...options, split: 1 })
+    const [column, row] = point(x, y)
     const w = Math.min(canvas.width, 5), h = Math.min(canvas.height, 5)
-    const left = Math.min(canvas.width - w, Math.max(0, Math.floor(x * canvas.width - w / 2)))
-    const bottom = Math.min(canvas.height - h, Math.max(0, Math.floor((1 - y) * canvas.height - h / 2)))
+    const left = Math.min(canvas.width - w, Math.max(0, column - Math.floor(w / 2)))
+    const bottom = Math.min(canvas.height - h, Math.max(0, row - Math.floor(h / 2)))
     const pixels = new Uint8Array(4 * w * h)
     gl.readPixels(left, bottom, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
-    draw(settings)
+    draw(settings, options)
     const rgb = [0, 0, 0]
     let count = 0
     for (let i = 0; i < pixels.length; i += 4) {
@@ -71,23 +91,31 @@ export async function createRenderer(canvas) {
   }
 
   function histogram() {
-    const scale = Math.min(1, 512 / Math.max(canvas.width, canvas.height))
-    const width = Math.max(1, Math.round(canvas.width * scale))
-    const height = Math.max(1, Math.round(canvas.height * scale))
+    // A pan or a clipping overlay must not change the scope of the histogram.
+    const clean = frame?.region || frame?.options.clipping
+    const view = clean ? geometry(input.width, input.height, frame.settings, frame.options.uncropped) : canvas
+    const scale = Math.min(1, 512 / Math.max(view.width, view.height))
+    const width = Math.max(1, Math.round(view.width * scale))
+    const height = Math.max(1, Math.round(view.height * scale))
     preview.bind(width, height)
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null)
-    gl.blitFramebuffer(0, 0, canvas.width, canvas.height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.LINEAR)
+    if (clean) {
+      pipeline.draw(texture, frame.settings, { ...view, width, height }, input, { x:0, y:0, w:width, h:height })
+    } else {
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null)
+      gl.blitFramebuffer(0, 0, canvas.width, canvas.height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.LINEAR)
+    }
     return engine.histogram(preview.read())
   }
 
   function dispose() {
     preview.dispose()
+    zoom.dispose()
     pipeline.dispose()
     gl.deleteTexture(texture)
   }
 
   return {
-    engine, setSource, draw, histogram, sample, sampleOriginal, dispose,
+    engine, limit, setSource, draw, histogram, sample, sampleOriginal, dispose,
     exportImage: (original, settings, options) => exportImage(gl, pipeline, original, structuredClone(settings), options),
   }
 }

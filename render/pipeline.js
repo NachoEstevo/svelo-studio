@@ -2,7 +2,7 @@ import { fragment, vertex } from './shaders.js'
 
 const colorKeys = [
   'exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks',
-  'temperature', 'tint', 'vibrance', 'saturation', 'hsl', 'curves', 'grading', 'balance', 'lutId', 'lutAmount',
+  'temperature', 'tint', 'vibrance', 'saturation', 'hsl', 'curves', 'grading', 'balance', 'lutId', 'lutAmount', 'calibration',
 ]
 
 function compile(gl, program, type, source) {
@@ -28,7 +28,7 @@ export function createTexture(gl, target = gl.TEXTURE_2D) {
 export function upload(gl, texture, image) {
   gl.bindTexture(gl.TEXTURE_2D, texture)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
-  if (gl.getError() !== gl.NO_ERROR) throw Error('No se pudo cargar la foto en la GPU.')
+  if (gl.getError() !== gl.NO_ERROR) throw Error('Unable to upload the photo to the GPU.')
 }
 
 // Both downsampled histogram and tiled export use byte RGBA readback targets.
@@ -44,7 +44,7 @@ export function createTarget(gl) {
       gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, width, height)
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, buffer)
       if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
-        throw Error('Memoria gráfica insuficiente para procesar la imagen.')
+        throw Error('There isn’t enough graphics memory to process this image.')
       }
       w = width
       h = height
@@ -55,7 +55,7 @@ export function createTarget(gl) {
       gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       if (gl.getError() !== gl.NO_ERROR || gl.isContextLost()) {
-        throw Error('La GPU no pudo leer la imagen procesada.')
+        throw Error('Unable to read the processed image from the GPU.')
       }
       return pixels
     },
@@ -130,9 +130,10 @@ export function createPipeline(gl, engine) {
     gl.uniform1f(u.aspect, ratio)
     gl.uniform1f(u.clarityRadius, Math.max(5, Math.min(input.width, input.height) * 0.009))
     gl.uniform4f(u.detail, denoise / 100, sharpen / 100, textureAmount / 100, clarity / 100)
+    gl.uniform2f(u.sharpening, settings.radius ?? 1, (settings.masking ?? 0) / 100)
     gl.uniform3f(u.effects, dehaze / 100, vignette / 100, grain / 100)
     gl.uniform1i(u.readback, !!options.readback)
-    gl.uniform1i(u.clipping, !!options.clipping)
+    gl.uniform1i(u.clipping, options.clipping === true ? 3 : options.clipping || 0)
     gl.uniform1f(u.split, options.split || 0)
     gl.uniform1i(u.overlay, options.maskOverlay ?? -1)
     masks(gl, u, settings.masks)

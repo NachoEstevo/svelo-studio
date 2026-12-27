@@ -14,7 +14,9 @@ uniform highp sampler3D colors;
 uniform vec4 sourceRect, tile, crop;
 uniform vec2 sourceSize, outputSize;
 uniform mat2 inverseTransform;
-uniform bool readback, clipping;
+uniform bool readback;
+uniform int clipping;
+uniform vec2 sharpening;     // radius in image pixels, edge masking
 uniform float split, aspect, clarityRadius;
 uniform vec4 detail;          // denoise, sharpen, texture, clarity
 uniform vec3 effects;         // dehaze, vignette, grain
@@ -36,20 +38,35 @@ vec3 detailFilter(vec2 uv, vec3 color) {
         vec3 filtered = color;
         float total = 1.0;
         float sigma = 0.025 + 0.18 * detail.x;
-        float blurred = luminance(color) * 4.0;
+        float originalLuma = luminance(color);
+        float blurred = originalLuma * 4.0;
+        float contrast = 0.0;
         for (int n = 0; n < 9; ++n) {
             if (n == 4) continue;
-            vec2 offset = vec2(n % 3 - 1, n / 3 - 1);
-            vec3 neighbor = texture(photo, uv + stepUV * offset).rgb;
-            vec3 diff = color - neighbor;
-            float weight = exp2(-dot(diff, diff) / (sigma * sigma));
-            filtered += neighbor * weight;
-            total += weight;
-            blurred += luminance(neighbor) * (n % 2 == 1 ? 2.0 : 1.0);
+            vec2 offset = vec2(n % 3 - 1, n / 3 - 1) * stepUV;
+            vec4 neighbor;
+            if (detail.x > 0.0) {
+                neighbor = texture(photo, uv + offset);
+                vec3 diff = color - neighbor.rgb;
+                float weight = neighbor.a * exp2(-dot(diff, diff) / (sigma * sigma));
+                filtered += neighbor.rgb * weight;
+                total += weight;
+            }
+            if (detail.y > 0.0) {
+                if (detail.x <= 0.0 || sharpening.x != 1.0) {
+                    neighbor = texture(photo, uv + offset * sharpening.x);
+                }
+                float light = mix(originalLuma, luminance(neighbor.rgb), neighbor.a);
+                blurred += light * (n % 2 == 1 ? 2.0 : 1.0);
+                contrast = max(contrast, abs(light - originalLuma));
+            }
         }
         color = mix(color, filtered / total, detail.x);
-        float band = luminance(color) - blurred / 16.0;
-        color += detail.y * clamp(band * 2.3, -0.14, 0.14);
+        if (detail.y > 0.0) {
+            float band = luminance(color) - blurred / 16.0;
+            float edge = smoothstep(0.08 * sharpening.y, 0.22 * sharpening.y + 0.0001, contrast);
+            color += edge * detail.y * clamp(band * 2.3, -0.14, 0.14);
+        }
     }
     for (int band = 0; band < 2; ++band) {
         float amount = band == 0 ? detail.z : detail.w;
@@ -60,7 +77,8 @@ vec3 detailFilter(vec2 uv, vec3 color) {
         for (int n = 0; n < 16; ++n) {
             float angle = float(n) * 2.399963;
             vec2 offset = vec2(cos(angle), sin(angle)) * sqrt((float(n) + 0.5) / 16.0);
-            float diff = center - luminance(texture(photo, uv + offset * stepUV * radius).rgb);
+            vec4 sampleColor = texture(photo, uv + offset * stepUV * radius);
+            float diff = (center - luminance(sampleColor.rgb)) * sampleColor.a;
             delta += diff / (1.0 + 8.0 * diff * diff);
         }
         float midtones = 4.0 * center * (1.0 - center);
@@ -140,9 +158,10 @@ void main() {
         float grain = noise(uvec2(point)) + noise(uvec2(point) + 301u);
         color += grain * effects.z * 0.17;
     }
-    if (clipping) {
-        if (max(max(color.r, color.g), color.b) >= 0.998) color = vec3(1.0, 0.08, 0.04);
-        else if (max(max(color.r, color.g), color.b) <= 0.002) color = vec3(0.0, 0.28, 1.0);
+    if (clipping != 0) {
+        float peak = max(max(color.r, color.g), color.b);
+        if ((clipping & 2) != 0 && peak >= 0.998) color = vec3(1.0, 0.08, 0.04);
+        else if ((clipping & 1) != 0 && peak <= 0.002) color = vec3(0.0, 0.28, 1.0);
     }
     color = mix(color, vec3(1.0, 0.0, 0.24), maskAlpha * 0.48);
     pixel = vec4(color, raw.a);
