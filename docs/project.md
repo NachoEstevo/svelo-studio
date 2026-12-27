@@ -10,13 +10,17 @@
 
 Keep any external `.dcp` files with the project or sidecar. Both formats link them by name and SHA-256 hash, including profiles used only in undo or redo steps. Luma stores normalized profile data locally in this browser. On another device, relink each missing file using the same bytes. A renamed file works. A different profile with the same name fails verification. An [embedded DNG profile](camera-profile-input.md) travels with its RAW original.
 
+If an older browser library has only the camera matrices, Luma may request the same DCP again to read its [HueSatMap](huesat.md). A history step that uses a map requires a supported table in that profile. Opening stops if the table is unavailable. Presets and copied settings leave each destination photo’s camera profile and map switch in place.
+
 Keep the downloaded file as a backup. Browser edits after a download stay in the local library. Save a new project to update the backup. Opening a project never writes to the original on disk.
 
 ### Recovery and compatibility
 
 Before trying an alternate grade, open **Projects → Local recovery point → Create point**. This keeps one checkpoint for the current photo, including LUTs and full history. **Recover copy** opens the checkpoint as a separate photo even if later edits replaced the redo branch. **Replace point** atomically updates it. Removing the photo or clearing browser data deletes its checkpoint. Download a project for an independent backup.
 
-Renderer version 3 records camera profile selections and Kelvin white balance. The reader still opens version 2 scene-linear and tagged P3 projects and version 1 projects with the earlier process. Older projects retain their existing input transform, even when the original contains a dual-illuminant profile. Changing the preview gamut leaves history intact. **Make linear copy** preserves the earlier RAW as a separate photo.
+Renderer version 4 stores the **HueSatMap** switch per history step. External DCP tables stay out of project files. Versions 1–3 open with the switch off, even when the original or linked profile contains compatible maps. **Before** and **Reset all edits** use the profile and switch recorded in the original step.
+
+Version 3 introduced camera profile selections and Kelvin white balance. The reader also opens version 2 scene-linear and tagged P3 projects and version 1 projects with the earlier process. Changing the preview gamut leaves history intact. **Make linear copy** preserves the earlier RAW as a separate photo.
 
 A project stores a format identifier, a renderer version, a length-prefixed JSON manifest, binary RGB tables and an optional original. Repeated mask bitmaps are stored once. The manifest is limited to 64 MiB. The original and table blocks sit outside that limit. SHA-256 checks on the manifest, tables and original detect truncated or altered transfers. These checks do not identify the file’s author.
 
@@ -38,6 +42,6 @@ Encoded images remain as browser-managed blobs until the export dialog closes. U
 
 ## Verification
 
-Run `node --test tests/project.test.js` to exercise handoff, corrupt-file rejection, older snapshots, masks, LUT collisions, file names and archive checksums. For a browser check, save a project with a masked Skin sample and a custom LUT, then open it in a fresh profile, reload, compare the rendered pixels and step through history. Export a sidecar and try a different original before selecting the matching file.
+Run `node --test tests/project.test.js tests/profile-map.test.js` to exercise handoff, corrupt-file rejection, older snapshots, DCP relinking, masks, LUT collisions, file names and archive checksums. For a browser check, save a project with a masked Skin sample and a custom LUT, then open it in a fresh profile, reload, compare the rendered pixels and step through history. Export a sidecar and try a different original before selecting the matching file.
 
 The reference Chrome and WebKit checks compared every preview pixel across a fresh origin and profile after restoration. The fixture included a history state predating the new color controls. Both matched within the same browser. A forced source-read failure left the other exports ready and retry restored the missing output. Independent ZIP checks verified file names, CRCs, image dimensions, 8-bit PNG at 300 ppi and 16-bit PNG at 360 ppi.
