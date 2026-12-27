@@ -1,19 +1,36 @@
-# Subject and sky masks
+# Select a subject, people or sky
 
-In **Masks**, choose **Subject** and click inside a person, animal or object. On the Torres del Paine sample, try the orange jacket. For a landscape, choose **Sky** to find the bright region above a skyline. Both actions add an editable brush mask.
+Start in **Masks**. Every automatic selection becomes a normal, editable brush mask.
 
-Inspect the overlay. Paint to add missing detail, erase stray areas or intersect the mask with a smaller selection. Limit by light and color to isolate a particular tone. A foreground object against a similarly colored background may need a second pass. A sky behind trees, a reflection on the water or a very dark scene may require manual painting.
+- **Subject** selects a person, animal or object from one click. Pick a solid area inside it, away from outlines. Try the orange jacket in Torres del Paine. Use **Invert** for everything outside it.
+- **People → Pick one face** starts on a cheek or forehead. **All faces**, **All people**, **Hair**, **All skin**, **Body skin**, **Clothes** and **Accessories** work across the image. A face selection can include eyes, lips or a beard. For a skin adjustment, sample a color in **Point Color → Skin** and use **Limit to face**. Only pixels that pass both tests receive the adjustment.
+- **Sky** estimates the sky across the frame. If the estimate covers less than 3% of the image, the studio asks you to try skyline detection or paint. Skyline detection grows a region from the top edge using color, texture and continuity. It works best on a single open horizon.
 
-## How selection works
+Inspect the overlay at 100%. Paint to add missing detail, erase spills or intersect with a smaller area. Refine with the hue and lightness range. Use **Cancel** or **Esc** while selecting. Check especially fine foliage, reflections and touching faces. Blank sky, very small faces, moving subjects and strong backlighting can all need a touch-up.
 
-- **Subject** uses Google's [MediaPipe MagicTouch model](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20MagicTouch.pdf) in a disposable Web Worker. The worker loads a local 6.2 MB model and 3.7 MB WebAssembly SIMD runtime on demand. It feeds a 512 × 512 image and a small location marker into the model. The selected subject depends on where the user clicks. Adjacent people may merge, and thin features may disappear.
-- **Sky** uses local image analysis. A candidate region grows from the upper edge, penalizing sharp transitions, texture and unlikely colors. A continuous horizon estimate reduces spill into foreground reflections. Sky selection needs no model.
-- A joint bilateral upsample uses the higher-resolution photo to refine edges. The result is a grayscale PNG with a maximum long edge of 1,536 pixels. Each selection releases its worker, weights and scratch memory. Reopening an edit loads the mask without running inference again.
+## Processing
 
-The [runtime and model notice](../assets/subject/NOTICE) records exact versions, hashes and sources. Both are distributed under [Apache 2.0](../assets/subject/LICENSE). The TensorFlow Lite runtime executes only the bundled model. No photo or selection coordinates are sent to an external service.
+[MagicTouch](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20MagicTouch.pdf) uses a 512 × 512 image and a 3 × 3 click marker. [MediaPipe Selfie Multiclass](https://developers.google.com/edge/mediapipe/solutions/vision/image_segmenter) estimates six classes at 256 × 256. Svelo normalizes the logits and combines probabilities before refining the edge. A click isolates the connected face region nearest that point with a narrow soft fringe. There is no face identity matching.
 
-## Verification
+[SkySeg small](https://github.com/xiongzhu666/Sky-Segmentation-and-Post-processing/tree/1f7811b32b64ddc957269defff84bc87a3f0b74f) runs at 256 × 256. The Blood engine fits a local color model to the matte to improve the transition along the skyline. Joint bilateral upsampling uses the higher-resolution image. All selections respect transparency.
 
-Run `node --test tests/subject.test.js` for the synthetic skyline, empty selection and transparency checks. With the studio running, open the [browser fixture](http://127.0.0.1:4173/tests/subject.html) for two landscapes and a hiker. It checks the masks on the sample photos and displays them beside their sources.
+A short-lived worker loads only the requested model from the local server. No photo or click is sent to a remote service. Each selection is saved as a grayscale PNG up to 1,536 pixels on the long edge. Reopening the photo does not require running the network again. See [model and runtime licenses](../assets/subject/NOTICE) and [reproduction instructions](masks/README.md).
 
-On the reference Mac, Chrome and WebKit passed all ten fixture checks with no external requests. A sample run took 232–233 ms for the hiker and 124–147 ms per sky. These timings start with decoded images and include creation of the worker and output PNG. They exclude opening a photo, preparing the upright preview and applying the mask. Separate interaction tests in both browsers covered duplicate, visibility, paint, erase, intersect, undo, local exposure, reload and a 90° rotation.
+## Validation
+
+On an M4 Pro, macOS, 240 evaluation photos from [COCO panoptic 2017](https://cocodataset.org/#panoptic-2017) yielded 280 selections per browser. Scores are the mean of per-photo intersection over union against human annotations. Each click was placed at the deepest interior point of the largest labeled instance. This measures segmentation given a good click. It does not measure automatic object detection or the first click a photographer would make.
+
+| Selection | Photos | Chrome 159 | WebKit 26 | Median time in Chrome / WebKit |
+| --- | ---: | ---: | ---: | ---: |
+| Sky | 100 | 81.12% | 82.25% | 514 / 541 ms |
+| All people | 40 | 76.83% | 78.62% | 228 / 236 ms |
+| One person, click | 40 | 82.06% | 82.10% | 163 / 172 ms |
+| Animal, click | 20 | 87.52% | 87.63% | 163 / 170 ms |
+| Vehicle, click | 20 | 68.67% | 68.74% | 169 / 171 ms |
+| Other object, click | 20 | 68.01% | 68.03% | 165 / 171 ms |
+
+Both browsers produced false sky coverage above 1% of labeled pixels on 2 of 40 scenes without labeled sky. On Chrome, 7 of 100 positive skies returned no selection and scored zero. Accuracy near the annotated sky boundary was 70.88% in Chrome and 71.50% in WebKit. Inspect before making large color changes. The timing includes worker startup, inference, refinement, encoding, mask decoding and readback. It excludes decoding the original. These are local observations with a warm asset cache.
+
+On [six high-ISO RAW portraits](portrait-raw.md), a cheek click gave 98–100% coverage at the cheek probes. On the stage scene it reduced coverage of the other musician's probe from 72% to zero. One beard probe still measured 78%. These are small spot checks, separate from the segmentation scores above.
+
+Run `node --test tests/subject.test.js`, then open the [local browser fixture](http://127.0.0.1:4173/tests/subject.html) to inspect two landscapes, a hiker, a face, hair and a full portrait.

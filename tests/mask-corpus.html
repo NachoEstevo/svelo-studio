@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Svelo · Selection benchmark</title>
+<link rel="icon" href="../assets/svelo.svg">
+<style>
+body{font:15px/1.6 system-ui;max-width:760px;margin:5vh auto;padding:0 12px;background:#16191c;color:#dee5e6}
+progress{width:100%;accent-color:#52dfc4}pre{white-space:pre-wrap}label{display:block;margin:1em 0}
+button,select,::file-selector-button{font:inherit;color:inherit;background:#2f3537;padding:4px 10px;border:none;border-radius:6px}
+a{color:#63e0cf}button:disabled{opacity:.5}
+</style>
+<h1>Selection benchmark</h1>
+<p>Choose the folder prepared with <code>docs/masks/coco.py</code>. All images and annotations stay in this tab. No changes are made to your library.</p>
+<label>Reference folder <input type="file" id="folder" webkitdirectory multiple></label>
+<label>Subset <select id="split"><option value="test">Evaluation</option><option value="tune">Tuning</option><option value="all">Both</option></select></label>
+<button id="start" disabled>Run</button> <button id="stop" disabled>Stop after this photo</button>
+<p role="status"></p>
+<progress value="0"></progress>
+<p>Group · count · mean IoU · boundary accuracy · median time. For scenes without sky, the third column reports how often the mask covered more than 1% of labeled pixels.</p>
+<pre></pre>
+<a hidden download="svelo-mask-results.json">Save results</a>
+<script type="module">
+import {scorePhoto,summarize} from './mask-quality.js'
+const $=s=>document.querySelector(s)
+const folder=$('#folder'),start=$('#start'),stop=$('#stop'),split=$('#split')
+const status=$('[role=status]'),progress=$('progress'),link=$('a')
+let cancel=false
+folder.onchange=()=>{start.disabled=!folder.files.length}
+stop.onclick=()=>{cancel=stop.disabled=true}
+start.onclick=async()=>{
+  const items=new Map(Array.from(folder.files,f=>[f.webkitRelativePath.split('/').slice(1).join('/'),f]))
+  const rows=[]
+  start.disabled=folder.disabled=split.disabled=link.hidden=true
+  stop.disabled=cancel=false
+  progress.value=0
+  $('pre').textContent=''
+  if(link.href)URL.revokeObjectURL(link.href)
+  try{
+    const manifest=items.get('suite.json')
+    if(!manifest)throw Error('Choose the folder that contains suite.json.')
+    const entries=JSON.parse(await manifest.text()).filter(r=>split.value==='all'||split.value===r.split)
+    if(!entries.length)throw Error('No images in this subset.')
+    progress.max=entries.length
+    for(const item of entries){
+      if(cancel)break
+      const file=items.get('data/'+item.id+'.jpg'),ref=items.get('reference/'+item.id+'.bin')
+      if(!file||!ref)throw Error('Missing photo or label for '+item.id)
+      status.textContent='Testing '+item.group+' · '+(progress.value+1)+' of '+entries.length
+      rows.push(...await scorePhoto(item,file,new Uint8Array(await ref.arrayBuffer())))
+      progress.value++
+      $('pre').textContent=summarize(rows)
+    }
+    status.textContent=(cancel?'Stopped':'Finished')+' · '+progress.value+' photos · '+rows.length+' selections'
+  }catch(e){
+    status.textContent=e.message
+  }finally{
+    stop.disabled=true
+    start.disabled=folder.disabled=split.disabled=false
+    if(rows.length){
+      link.href=URL.createObjectURL(new Blob([JSON.stringify(rows)],{type:'application/json'}))
+      link.hidden=false
+    }
+  }
+}
+</script>
+</html>

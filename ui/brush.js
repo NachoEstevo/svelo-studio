@@ -3,11 +3,11 @@ import {slider,tabs} from './controls.js'
 import {newMask} from '../lib/geo.js'
 import {prepareMasks} from '../render/brush.js'
 
-export async function addBitmapMask(ctx,bitmap,label,point){
+export async function addBitmapMask(ctx,bitmap,label,point,signal){
   const {s}=ctx
   const mask={...newMask('brush',s.crop),label,bitmap}
   await prepareMasks({masks:[mask]})
-  if(ctx.s!==s||s.masks.length>=6||ctx.mode!==(point?'point':'masks'))return
+  if(signal?.aborted||ctx.s!==s||s.masks.length>=6||ctx.mode!==(point?'point':'masks'))return
   if(point&&point!==s.points[ctx.pointIndex])return
   ctx.maskIndex=s.masks.push(mask)-1
   if(point){
@@ -15,7 +15,7 @@ export async function addBitmapMask(ctx,bitmap,label,point){
     ctx.sampling=null
     ctx.showRange=true
   }else ctx.showMask=true
-  ctx.commit(point?'Limit color to subject':'Select '+label.toLowerCase())
+  ctx.commit((point?'Limit color to ':'Select ')+label.toLowerCase())
   ctx.refresh()
 }
 

@@ -1,4 +1,4 @@
-import {setupSubject} from './subject.js'
+import {maskTitle,setupSubject} from './subject.js'
 import {brushPanel,brushOverlay,interceptSubject,rangePanel} from './brush.js'
 import {dropMask} from '../lib/points.js'
 import {dragCrop, fitCrop, newMask, orientedRatio, transform} from '../lib/geo.js'
@@ -106,7 +106,7 @@ function masksPanel(panel,ctx) {
   masks.forEach((m,i)=>{
     const row = document.createElement('div')
     row.className = 'row mask-row'+(i===ctx.maskIndex?' chosen':'')
-    row.innerHTML = `<button>${icon(m.type,17)} ${['Subject','Sky'].includes(m.label)?m.label:names[m.type]} ${i+1}</button>
+    row.innerHTML = `<button>${icon(m.type,17)} ${maskTitle(m,names[m.type])} ${i+1}</button>
       ${button('eye-'+i,(m.enabled?'Hide':'Show')+' mask '+(i+1),m.enabled?'eye':'hide','', '',16)}
       ${button('dup-'+i,'Duplicate mask '+(i+1),'copy','','',15)}
       ${button('del-'+i,'Delete mask '+(i+1),'trash','','',16)}`

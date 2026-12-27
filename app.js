@@ -67,6 +67,7 @@ function jump(index) {
 }
 
 function refresh(reset=false) {
+  ctx.cancelSelection?.()
   buildPanel(ctx,reset)
   ctx.view.rebuild()
   ctx.draw()
@@ -235,7 +236,7 @@ function keyDown(e) {
   else if(key==='escape') {
     if(!$('menu').hidden) showMenu(false)
     else if(ctx.opticTool){ctx.opticTool=null;ctx.refresh()}
-    else if(ctx.subjectPick){ctx.subjectPick=null;ctx.refresh()}
+    else if(ctx.cancelSelection)ctx.cancelSelection()
     else if(ctx.sampling&&$('cancel-point')) $('cancel-point').click()
     else if(ctx.inspecting) $('inspect').click()
     else if(ctx.picking) ctx.pick(false)
@@ -262,7 +263,7 @@ async function boot() {
   ctx.exportImage=renderer.exportImage
   ctx.bakeColor=renderer.bakeColor
   ctx.sampleBase=renderer.sampleBase
-  ctx.addBitmapMask=(bitmap,label,point)=>addBitmapMask(ctx,bitmap,label,point)
+  ctx.addBitmapMask=(...args)=>addBitmapMask(ctx,...args)
   ctx.library=library
   ctx.gallery=gallery
   ctx.applySettings=photos=>applySettings(ctx,renderer,photos)

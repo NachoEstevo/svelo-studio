@@ -58,7 +58,7 @@ Earlier RAW edits retain their original rendering. Choose **Make linear copy** o
 | [Isolate the sky](docs/images/sky.jpg) | [Shape a radial mask](docs/images/masks.jpg) |
 | ![Sky selection on a landscape](docs/images/sky.jpg) | ![Radial mask on dunes](docs/images/masks.jpg) |
 
-**Masks** supports up to six gradients or brush masks. [Subject and Sky](docs/subject.md) create editable brush masks. Paint, erase or intersect with pen pressure. Restrict the result by hue and lightness. Review edges at 100%, especially around hair and foliage.
+**Masks** supports up to six gradients or brush masks. [Subject, People and Sky](docs/subject.md) create editable brush masks. Click an object or a single face, or select hair, skin, clothing and other portrait regions. Paint, erase or intersect with pen pressure. Restrict the result by hue and lightness. Review edges at 100%, especially around hair and foliage.
 
 ## Deliver a photo
 
@@ -139,7 +139,7 @@ node tests/color-accuracy.mjs
 
 The [Blood engine](engine/src/) meters RAW previews, estimates noise from native camera samples, computes camera and white-balance transforms, blends HueSatMaps, builds a 4,096-sample tone response and a separate creative LUT, and computes the RGB histogram. The [GPU renderer](render/) applies spatial filtering, color, masks and effects. A bounded window draws high-resolution zooms. The [test report](docs/validation.md) includes browser checks, measurements and reproduction steps.
 
-The bundled [LibRaw decoder](assets/raw/README.md) with [parallel X-Trans support](assets/raw/xtrans/README.md), [Little CMS proof engine](assets/proof/LICENSE) and [MagicTouch model and runtime](assets/subject/NOTICE) handle camera files, ICC conversions and interactive subject selection. They load from the local server. Svelo requires no cloud inference, account or external CDN.
+The bundled [LibRaw decoder](assets/raw/README.md) with [parallel X-Trans support](assets/raw/xtrans/README.md), [Little CMS proof engine](assets/proof/LICENSE) and [selection models and runtime](assets/subject/NOTICE) handle camera files, ICC conversions and interactive masks. They load from the local server. Svelo requires no cloud inference, account or external CDN.
 
 ### Research notebook
 

@@ -31,10 +31,17 @@ async function run(n,kind,point){
   const ctx=c.getContext('2d')
   ctx.drawImage(mask,0,0)
   const read=(x,y)=>ctx.getImageData(x*c.width,y*c.height,1,1).data[0]
-  check(mask.width===1536&&data.startsWith('data:image/png;base64,'),kind+' · bounded PNG · '+ms+' ms')
-  check(read(.22,.8)<10,kind+' · ground excluded')
+  check(Math.max(mask.width,mask.height)===1536&&data.startsWith('data:image/png;base64,'),kind+' · bounded PNG · '+ms+' ms')
+  if(n==='portrait'){
+    check(read(.04,.04)<16,kind+' · background excluded')
+    check((read(.494,.517)>225)===(kind!=='hair'),kind+' · cheek')
+    check((read(.5,.18)>130)===(kind==='hair'||kind==='people'),kind+' · hair')
+    check((read(.5,.84)>225)===(kind==='people'),kind+' · body')
+  }else{
+      check(read(.22,.8)<10,kind+' · ground excluded')
   check(read(.2,.06)===(kind==='sky'?255:0),kind+' · sky coverage')
-  if(point) check(read(point.x,point.y)>235,'Hiker included')
+    if(point) check(read(point.x,point.y)>235,'Hiker included')
+  }
   const figure=document.createElement('figure')
   figure.append(img,mask)
   document.body.append(figure)
@@ -43,6 +50,9 @@ try {
   await run(1,'sky')
   await run(6,'sky')
   await run(8,'subject',{x:.44,y:.5})
+  await run('portrait','face',{x:.494,y:.517})
+  await run('portrait','hair')
+  await run('portrait','people')
   document.body.dataset.result='pass'
 } catch(e){
   document.body.dataset.result='fail'

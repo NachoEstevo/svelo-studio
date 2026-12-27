@@ -1,71 +1,106 @@
 import {autoMask} from '../lib/subject.js'
+import {button} from './icons.js'
+
+const names={
+  subject:'Subject',sky:'Sky',fastSky:'Sky',background:'Background',people:'People',
+  face:'Face',hair:'Hair',skin:'Skin',body:'Body skin',clothes:'Clothes',accessories:'Accessories',
+}
+const portraits=[
+  ['pick','Pick one face'],['face','All faces'],['people','All people'],['hair','Hair'],
+  ['skin','All skin'],['body','Body skin'],['clothes','Clothes'],['accessories','Accessories'],
+]
+
+export function maskTitle(mask,otherwise='Mask'){
+  return Object.values(names).includes(mask.label)?mask.label:otherwise
+}
 
 export function setupSubject(container,ctx) {
-  const row=document.createElement('div')
-  row.className='row geo-tools create-mask'
-  row.innerHTML=`<button id="new-subject" class="outline" title="Click a person or object">
-    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.7">
-      <path d="M2 8V3h5m10 0h5v5M2 16v5h5m10 0h5v-5M6 19c0-7 12-7 12 0"/>
-      <circle cx="12" cy="8.5" r="3.2"/>
-    </svg>Subject</button>
-    <button id="new-sky" class="outline" title="Select sky from the upper edge">
-      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.7">
-        <path d="M7 18a4.6 4.6 0 1 1 0-9.2A6.3 6.3 0 0 1 19 11a3.6 3.6 0 0 1-.7 7H7Z"/>
-      </svg>Sky</button>`
-  container.append(row)
-  const [subject,sky]=row.children
-  const {photo}=ctx
-  const limit=()=>ctx.s.masks.length>=6
-  subject.disabled=sky.disabled=limit()
-  let job
+  container.innerHTML=`<div class="row geo-tools create-mask">
+    ${button('new-subject','Select a subject or object with a click','subject','Subject','outline')}
+    ${button('new-portrait','Select people or portrait regions','people','People','outline')}
+    ${button('new-sky','Select sky','sky','Sky','outline')}
+    </div><div id="portrait-regions" hidden>
+      ${portraits.map(([id,label])=>`<button data-select="${id}">${label}</button>`).join('')}
+    </div>
+    <div class="selection-status" hidden>
+      <span role="status"></span><button class="outline">Cancel</button>
+    </div>`
+  const [subject,people,sky]=container.firstElementChild.children
+  const parts=container.querySelector('#portrait-regions')
+  const status=container.lastElementChild
+  const controls=container.querySelectorAll('button:not(.selection-status button)')
+  const {photo,s}=ctx
+  const limit=()=>s.masks.length>=6
+  let job,pick
   function end(){
     job?.abort()
     job=null
-    if(ctx.subjectPick===pick) ctx.subjectPick=null
-    subject.classList.remove('active')
-    subject.setAttribute('aria-pressed',false)
-    subject.disabled=sky.disabled=limit()
-    subject.lastChild.textContent='Subject'
-    sky.lastChild.textContent='Sky'
+    if(ctx.cancelSelection===end)ctx.cancelSelection=null
+    if(ctx.subjectPick===pick)ctx.subjectPick=null
+    for(const b of controls){
+      b.disabled=limit()
+      b.classList.remove('active')
+    }
+    status.hidden=parts.hidden=true
+    people.setAttribute('aria-expanded',false)
   }
-  async function run(kind,point) {
+  function begin(target,text){
     end()
-    const button=point?subject:sky
-    const task=new AbortController()
-    job=task
-    ctx.notify(point?'Selecting subject…':'Selecting sky…',650)
-    button.lastChild.textContent='Cancel'
-    if(point) sky.disabled=true
-    else subject.disabled=true
-    const valid=()=>!task.signal.aborted&&row.isConnected&&ctx.photo===photo&&ctx.mode==='masks'
+    ctx.cancelSelection=end
+    target.classList.add('active')
+    status.hidden=false
+    status.firstElementChild.textContent=text
+    for(const b of controls)b.disabled=true
+  }
+  async function run(kind,target,point) {
+    if(limit())return
+    begin(target,'Selecting '+names[kind].toLowerCase()+'…')
+    const task=job=new AbortController()
+    const valid=()=>!task.signal.aborted&&container.isConnected&&ctx.s===s&&ctx.photo===photo&&ctx.mode==='masks'
     let source
     try {
       source=await ctx.maskSource()
-      let bitmap
-      try {
-        if(!valid())return
-        bitmap=await autoMask(source,kind,point,task.signal)
-      }finally {source.close?.()}
-      if(valid()&&!limit()) {
-        if(ctx.brush) ctx.brush.mode='add'
-        await ctx.addBitmapMask(bitmap,point?'Subject':'Sky')
+      if(!valid())return
+      const bitmap=await autoMask(source,kind,point,task.signal)
+      if(valid()&&!limit()){
+        if(ctx.brush)ctx.brush.mode='add'
+        await ctx.addBitmapMask(bitmap,names[kind],null,task.signal)
       }
     } catch(e) {
-      if(valid()) ctx.notify(e.message)
+      if(valid()){
+        ctx.notify(e.message)
+        if(kind==='sky'){
+          const quick=document.createElement('button')
+          quick.className='outline retry-sky'
+          quick.textContent='Try skyline detection'
+          quick.onclick=()=>{quick.remove();run('fastSky',sky)}
+          container.querySelector('.retry-sky')?.remove()
+          container.append(quick)
+        }
+      }
     } finally {
       source?.close?.()
-      if(job===task) end()
+      if(job===task)end()
     }
   }
-  const pick=point=>run('subject',point)
-  ctx.subjectPick=null
-  subject.onclick=()=>{
-    if(job||ctx.subjectPick===pick) return end()
+  function choose(kind,target,text){
+    begin(target,text)
+    pick=point=>run(kind,target,point)
     ctx.subjectPick=pick
-    subject.classList.add('active')
-    subject.setAttribute('aria-pressed',true)
-    subject.lastChild.textContent='Pick subject'
-    ctx.notify('Click inside a person or object to select it.')
   }
-  sky.onclick=()=>job?end():run('sky')
+  status.lastElementChild.onclick=end
+  subject.onclick=()=>choose('subject',subject,'Click inside a person, animal or object.')
+  sky.onclick=()=>run('sky',sky)
+  people.setAttribute('aria-controls',parts.id)
+  people.onclick=()=>{
+    parts.hidden=!parts.hidden
+    people.classList.toggle('active',!parts.hidden)
+    people.setAttribute('aria-expanded',String(!parts.hidden))
+  }
+  for(const b of parts.children)b.onclick=()=>{
+    const part=b.dataset.select
+    if(part==='pick')choose('face',people,'Click the cheek or forehead of one person.')
+    else run(part,people)
+  }
+  end()
 }

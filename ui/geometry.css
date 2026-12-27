@@ -16,7 +16,7 @@
 #crop-reset {width:100%;margin-top:18px;min-height:37px}
 #mask-list {margin:0 0 14px}
 .mask-row {gap:0;margin-bottom:4px;border-radius:7px;overflow:hidden}
-.mask-row.chosen {background:#b8ff7213}
+.mask-row.chosen {background:color-mix(in srgb,var(--accent) 9%,transparent)}
 .mask-row button:first-child {flex:1;justify-content:flex-start;gap:10px;color:var(--text);padding:0 10px;min-height:36px}
 .mask-row.chosen button:first-child {color:var(--accent)}
 .mask-row button:last-child:hover {color:#ff958a}
@@ -69,10 +69,17 @@
 .mask-pin[data-drag=top],.mask-pin[data-drag=bottom] {cursor:ns-resize}
 .create-mask button{font-size:12px;gap:4px;padding:0 5px}
 #auto-masks .row{margin-top:-11px}
-#studio:has(#new-subject.active) .geo-area{cursor:crosshair}
+#studio:has(#auto-masks .active) .geo-area{cursor:crosshair}
 .mask-range{margin:13px 0 4px}
 .mask-range summary{font-weight:600;cursor:pointer;font-size:12.5px;padding:8px 0}
 .mask-range button{width:100%;font-size:12px;margin-bottom:8px}
 .brush-area{cursor:crosshair}
 #brush-tip{pointer-events:none;position:absolute;aspect-ratio:1;border-radius:100%;border:1.5px solid white;box-shadow:0 0 0 1px #000b,inset 0 0 0 1px #000b;transform:translate(-50%,-50%)}
 @media(max-width:980px){.create-mask button{font-size:11px}.create-mask button svg{width:16px}.mask-row button{padding:0 5px}}
+#portrait-regions,.selection-status{margin:-8px 0 14px;border-radius:9px;background:var(--bg);padding:6px}
+#portrait-regions{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+#portrait-regions button{justify-content:flex-start;font-size:12px}
+#portrait-regions button:first-child{color:var(--accent)}
+.selection-status{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-left:12px;font-size:12px}
+.selection-status button{font-size:12px}
+.retry-sky{width:100%;margin-bottom:12px;font-size:12px}
