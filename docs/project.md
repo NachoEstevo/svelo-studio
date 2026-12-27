@@ -1,0 +1,37 @@
+# Projects and batch export
+
+## Move a photo between devices
+
+1. Click the filename beneath the image, then **Projects**. The dialog shows the current photo and the browser’s storage estimate when available.
+2. Choose **Save project** for a self-contained `.luma` file. It includes the original file with its source metadata, rating, current edit, undo and redo history and all LUTs referenced by any step. A project containing a RAW file requires a compatible RAW decoder when reopened.
+3. Choose **Save sidecar** for a smaller `.luma-sidecar` without the original image. Keep the exact original beside it. The sidecar still carries referenced LUTs and masks. Recompressing or changing metadata on the original changes its bytes.
+4. Drop a single project file onto the studio, use **Import**, or choose **Projects → Open project or sidecar**. For a sidecar, select the original when prompted. Renaming the original is fine.
+5. Review the filename and number of history steps, optionally add used presets to your preset list, then choose **Open copy**. Opening always adds a separate photo. A matching LUT can be reused. Other tables receive independent identifiers and unique names. Presets are reconstructed from the named steps on this photo only.
+
+Keep the downloaded file as a backup. Browser edits after a download stay in the local library. Save a new project to update the backup. Opening a project never writes to the original on disk.
+
+### Recovery and compatibility
+
+A project stores a format identifier, a renderer version, a length-prefixed JSON manifest, binary RGB tables and an optional original. Repeated mask bitmaps are stored once. The manifest is limited to 64 MiB. The original and table blocks sit outside that limit. SHA-256 checks on the manifest, tables and original detect truncated or altered transfers. These checks do not identify the file’s author.
+
+The reader checks history structure, source dimensions, curve and color settings, mask links and table dimensions. Missing optional controls in earlier snapshots receive their default settings. An incompatible renderer version stops the import. Keep the application release alongside projects when long-term reproducibility matters.
+
+Originals, history, ratings, thumbnails and LUTs are imported in a single IndexedDB transaction. If it fails, clear space elsewhere and retry from the downloaded file. Editing in memory is temporary when browser storage is unavailable. A thumbnail interrupted by a reload is rebuilt when the photo is opened. Optional preset copies live in separate browser preferences and can be recreated from the retained history.
+
+## Export a shoot
+
+Press **B** and select photos using the checkboxes. **Select all** toggles the current filtered set. Changing a filter keeps existing selections, with a hidden count in the footer. Choose **Export** and review every output name. Visible photos follow the current sort order. Hidden selections follow in selection order.
+
+- **File names** accepts `{name}` for the original stem, `{n}` for a three-digit sequence and `{stars}` for the rating. For example, `Shoot-{n}-{name}` produces `Shoot-001-Dunes.jpg`. Duplicate names receive numeric suffixes.
+- Select full resolution or a long edge. A smaller original keeps its native size. JPEG and PNG offer print density. WebP and 16-bit PNG appear on supported systems.
+- **Start export** processes each original with its own settings. Only one source is decoded for the queue at a time. The current editor preview remains available behind the dialog.
+- **Cancel** stops scheduling work. A running decode or browser encoder can take time to return. **Resume** continues unfinished files. **Retry failed** leaves successful outputs intact.
+- Choose **Download ZIP** for all ready images or **Save** on a row for one file. A partial ZIP includes the completed files only. Keep this dialog open until you download the results. Closing it releases the temporary output list.
+
+Encoded images remain as browser-managed blobs until the export dialog closes. Use smaller groups if storage or memory is limited. The ZIP stores already-compressed images directly and is limited to under 4 GiB and 65,534 entries. Individual downloads remain available when a selection exceeds those limits.
+
+## Verification
+
+Run `node --test tests/project.test.js` to exercise handoff, corrupt-file rejection, older snapshots, masks, LUT collisions, file names and archive checksums. For a browser check, save a project with a masked Skin sample and a custom LUT, then open it in a fresh profile, reload, compare the rendered pixels and step through history. Export a sidecar and try a different original before selecting the matching file.
+
+The reference Chrome and WebKit checks compared every preview pixel across a fresh origin and profile after restoration. The fixture included a history state predating the new color controls. Both matched within the same browser. A forced source-read failure left the other exports ready and retry restored the missing output. Independent ZIP checks verified file names, CRCs, image dimensions, 8-bit PNG at 300 ppi and 16-bit PNG at 360 ppi.

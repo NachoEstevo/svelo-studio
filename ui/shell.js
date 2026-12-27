@@ -51,6 +51,7 @@ export function mount() {
         <div class="filename">
           <button id="file-menu" aria-label="Photo options" aria-expanded="false"><span id="filename"></span>${icon('down',14)}</button>
           <div id="menu" hidden class="popover">
+            ${button('project','Open or save a project','folder','Projects')}
             ${button('proof','Soft proofing','print','Soft proofing')}
             ${button('info','Photo information','info','Photo information')}
             ${button('copy','Copy settings','copy','Copy settings')}

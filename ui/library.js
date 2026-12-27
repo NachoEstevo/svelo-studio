@@ -1,5 +1,6 @@
 import { $, escape, modal } from './shell.js'
 import { icon, button } from './icons.js'
+import { openBatch } from './batch.js'
 import { defaults, styleFrom } from '../lib/settings.js'
 
 const initial = defaults()
@@ -41,6 +42,7 @@ function controls() {
     <label><input id="library-all" type="checkbox">Select all</label>
     <span id="library-status" role="status"></span>
     <button id="library-clear" hidden>Clear</button>
+    ${button('library-export','Export selected photos','export','Export','outline',16)}
     ${button('library-apply','Apply settings from the current photo','paste','Apply settings','primary',16)}
   </div>
   <dialog id="library-confirm" aria-labelledby="sync-heading"></dialog>`
@@ -54,8 +56,8 @@ function tile(p, index, current, checked, changed) {
       <strong>${name}</strong>
       <small>${changed ? 'Edited' : 'Original'}${p.demo ? ' · Sample' : ''}</small>
     </button>
-    ${current ? '<span class="library-current">Editing</span>' :
-      `<label class="library-check"><input type="checkbox" aria-label="Select ${name}" ${checked ? 'checked' : ''}></label>`}
+    ${current ? '<span class="library-current">Editing</span>' : ''}
+    <label class="library-check"><input type="checkbox" aria-label="Select ${name}" ${checked ? 'checked' : ''}></label>
     <label class="library-stars ${p.rating ? 'rated' : ''}">
       ${icon('star',15)}<span>${p.rating || '–'}</span>
       <select aria-label="Rate ${name}" title="Rate ${name}">
@@ -114,21 +116,28 @@ export function openLibraryGrid(ctx) {
   const selectAll = $('library-all')
   const apply = $('library-apply')
   const clear = $('library-clear')
+  const batch = $('library-export')
+  batch.onclick = () => {
+    const targets = visible.filter(p=>selected.has(p))
+    for (const p of selected) if (!visible.includes(p)) targets.push(p)
+    openBatch(ctx,targets)
+  }
 
   function updateSelection(message) {
     let total = 0, shown = 0
     for (const p of visible) {
-      if (p !== ctx.photo) total++
+      total++
       if (selected.has(p)) shown++
     }
     selectAll.disabled = !total
     selectAll.checked = total > 0 && total === shown
     selectAll.indeterminate = shown > 0 && shown < total
     const hidden = selected.size - shown
-    clear.hidden = apply.disabled = !selected.size
+    clear.hidden = batch.disabled = !selected.size
+    apply.disabled = selected.size === Number(selected.has(ctx.photo))
     $('library-status').textContent = message || (selected.size
       ? selected.size+' selected'+(hidden ? ' · '+hidden+' hidden' : '')
-      : 'Select photos to copy settings from '+ctx.photo.name)
+      : 'Select photos to export or copy settings from '+ctx.photo.name)
   }
 
   function refresh(scrollTop = 0) {
@@ -201,7 +210,6 @@ export function openLibraryGrid(ctx) {
   }
   selectAll.onchange = () => {
     for (const p of visible) {
-      if (p === ctx.photo) continue
       if (selectAll.checked) selected.add(p)
       else selected.delete(p)
     }
@@ -213,7 +221,7 @@ export function openLibraryGrid(ctx) {
     for (const box of grid.querySelectorAll('input')) box.checked = false
     updateSelection()
   }
-  apply.onclick = () => confirmSettings(ctx, [...selected], changed => {
+  apply.onclick = () => confirmSettings(ctx, [...selected].filter(p=>p!==ctx.photo), changed => {
     selected.clear()
     refresh(grid.scrollTop)
     updateSelection(changed ? 'Updated '+count(changed) : 'The selected photos already match.')

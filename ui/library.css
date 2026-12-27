@@ -131,3 +131,52 @@
   .library-dialog[open]{display:block;height:auto;overflow:auto}
   .library-bottom{position:sticky;bottom:0;background:var(--panel)}
 }
+.library-current{left:auto;right:12px}
+#library-export{margin-left:auto;padding-inline:16px;border-radius:22px;min-height:37px;flex:none}
+#library-apply{margin-left:0}
+.batch-dialog,.project-dialog{width:min(430px,95vw)}
+.project-preview{display:flex;align-items:center;gap:14px;background:#141518;border-radius:9px;padding:12px}
+.project-preview strong{overflow-wrap:anywhere}
+.project-preview img{width:72px;height:54px;margin:0;object-fit:cover;border-radius:5px}
+.project-actions{display:flex;align-items:center;gap:10px;margin:16px 0 9px}
+.project-actions button{border-radius:21px;height:39px;flex:1;min-width:0;padding:0 10px;margin:0}
+.project-actions .primary{flex:1.15}
+#project-pair{margin:18px 0}
+#project-pair input{padding:8px}
+.project-looks{display:flex;align-items:center;gap:8px;margin:15px 0}
+.project-looks input[type=checkbox]{width:16px;height:16px}
+#project-error{margin:12px 0}
+#project-restore{margin-top:18px}
+.batch-dialog #batch-form{gap:10px}
+.batch-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.batch-options label{min-width:0}
+.batch-list{
+  list-style:none;display:grid;gap:9px;margin:8px 0;max-height:22dvh;padding:10px 0;scrollbar-width:thin;
+  overflow:auto;border-block:1px solid var(--edge)
+}
+.batch-list li{display:flex;gap:10px;align-items:center;min-width:0}
+.batch-list li div{min-width:0;flex:1}
+.batch-list li img{width:48px;height:32px;flex:none;object-fit:contain;margin:0;background:#111;border-radius:4px}
+.batch-list li span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}
+.batch-list small{display:block;font-size:11px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
+.batch-list button{color:var(--lime);font-size:12px}
+.batch-results{max-height:44dvh}
+#batch-progress{width:100%;height:8px;margin:12px 0}
+#batch-summary{color:var(--muted)}
+@media(max-width:600px){
+  .library-bottom{grid-template-columns:auto minmax(0,1fr) auto auto;gap:6px}
+  #library-export{grid-column:3}
+  #library-apply{grid-column:4}
+  #library-status{width:100%}
+  .library-bottom label,#library-clear{font-size:12px;gap:5px;padding:0}
+  #library-apply,#library-export{font-size:12px;padding-inline:11px;gap:5px}
+  .batch-dialog,.project-dialog{padding:18px 16px}
+}
+@media(max-width:420px){
+  #library-apply .i,#library-export .i,.project-actions .i{display:none}
+  #library-apply,#library-export{padding-inline:9px}
+}
+/* Short viewports have less room above the filmstrip than the file menu needs. */
+@media(max-width:760px), (max-height:540px){
+  #menu{position:fixed;top:calc(var(--head) + 8px);bottom:auto;left:12px;max-height:calc(100dvh - var(--head) - 16px);overflow:auto;z-index:10}
+}

@@ -124,6 +124,9 @@ async function select(photo) {
 
 async function add(files) {
   if(!files.length||importing) return
+  if(files.length===1&&/\.luma(?:-sidecar)?$/i.test(files[0].name)) {
+    return (await import('./ui/project.js')).openProject(ctx,files[0])
+  }
   importing=true
   let first,failed=0,failure=''
   for(const file of files) {
@@ -150,7 +153,8 @@ function showMenu(visible) {
 function wire() {
   dialogs(ctx,library,select)
   setupProof(ctx)
-  $('files').accept+=','+rawAccept
+  $('files').accept+=','+rawAccept+',.luma,.luma-sidecar'
+  $('project').onclick=async()=> (await import('./ui/project.js')).openProject(ctx)
   $('library').onclick=async()=>{
     const {openLibraryGrid}=await import('./ui/library.js')
     openLibraryGrid(ctx)
