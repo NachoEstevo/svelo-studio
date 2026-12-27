@@ -1,0 +1,9 @@
+svelo-install{display:block;margin:20px 0}
+svelo-install h3{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap}
+svelo-install [role=status]{font-size:12px;font-weight:550;color:var(--accent);font-variant-numeric:tabular-nums}
+svelo-install[data-phase=error] [role=status]{color:#ff958a}
+#prefs svelo-install .hint{margin:6px 0 0}
+svelo-install .offline-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+svelo-install button.outline{min-height:36px;flex:1 1 auto;font-size:12.5px}
+.offline-page{min-height:100dvh;display:grid;place-items:center;align-content:center;gap:20px;text-align:center;padding:24px}
+.offline-page a{font-size:16px;color:var(--accent);text-underline-offset:4px}

@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "Svelo Photo Studio",
+  "short_name": "Svelo",
+  "lang": "en",
+  "description": "Edit RAW photos, shape color, apply masks and export images locally in your browser.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#191a1d",
+  "background_color": "#101113",
+  "categories": ["photography", "productivity"],
+  "icons": [
+    {"src": "/assets/pwa/svelo-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/assets/pwa/svelo-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "/assets/pwa/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

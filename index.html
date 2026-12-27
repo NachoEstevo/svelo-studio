@@ -6,7 +6,8 @@
   <title>Svelo · Photo Studio</title>
   <meta name="theme-color" content="#191a1d">
   <link rel="icon" href="./assets/svelo.svg">
-  <link rel="apple-touch-icon" href="./assets/seta.png">
+  <link rel="apple-touch-icon" href="./assets/pwa/apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.webmanifest">
   <link rel="preload" href="./assets/fonts/dmsans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./ui/studio.css">
   <link rel="stylesheet" href="./ui/panel.css">
@@ -18,6 +19,7 @@
   <link rel="stylesheet" href="./ui/library.css">
   <link rel="stylesheet" href="./ui/folders.css">
   <link rel="stylesheet" href="./ui/storage.css">
+  <link rel="stylesheet" href="./ui/offline.css">
   <link rel="stylesheet" href="./ui/points.css">
   <link rel="stylesheet" href="./ui/proof.css">
   <link rel="stylesheet" href="./ui/optics.css">
@@ -29,5 +31,6 @@
   <div id="toast" role="status" hidden></div>
   <div id="drop" hidden>Drop photos to import</div>
   <script type="module" src="./app.js"></script>
+  <script type="module" src="./lib/offline.js"></script>
 </body>
 </html>
