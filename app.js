@@ -6,9 +6,9 @@ import {setupDisplay} from './ui/display.js'
 import {setupProof} from './ui/proof.js'
 import {applySettings} from './lib/batch.js'
 import {createRenderer} from './render/index.js'
-import {openLibrary} from './lib/library.js'
+import {openLibrary,loadPhoto} from './lib/library.js'
 import {defaults,newEdits,record,styleFrom,applyStyle} from './lib/settings.js'
-import {connectPreview,decode} from './lib/preview.js'
+import {connectPreview} from './lib/preview.js'
 import {$,activate,escape,mount,modes,tools,notify} from './ui/shell.js'
 import {buildPanel} from './ui/panel.js'
 import {viewport} from './ui/view.js'
@@ -114,10 +114,9 @@ async function select(photo) {
   const token=++loadId
   $('busy').hidden=false
   try {
-    const original=library.takePreview(photo.id)??await decode(await library.original(photo.id),photo.data?.process,{preview:true,signal})
+    const original=await loadPhoto(library,photo,{preview:true,signal})
     await prepareMasks(photo.data?.history[photo.data.cursor].settings||{})
     if(token!==loadId) return
-    if(original.scene)original.scene.beforeProfile=photo.data?.history[0].settings.cameraProfile||''
     ctx.setImage(original)
     ctx.photo=photo
     const first=!photo.data

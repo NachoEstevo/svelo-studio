@@ -21,3 +21,28 @@ test('a stale RAW cannot replace a newly selected image even if its decoder fini
   job.cancel()
   await assert.rejects(job.full(),{name:'AbortError'})
 })
+
+test('stopping a batch does not cancel the active RAF development',async()=>{
+  const {runBatch,batchJobs}=await import('../lib/project-batch.js')
+  const photo={name:'Luma.RAF',id:'one'}
+  const master={scene:{}}
+  const {promise,resolve}=Promise.withResolvers()
+  const job=refinement(async()=>promise,()=>{},()=>{})
+  const queue=batchJobs([photo],'{name}','png16')
+  let renders=0
+  const ctx={photo,scene:{},fullSource:job.full,exportImage:async source=>{
+    assert.equal(source,master)
+    renders++
+    return new Blob(['png16'])
+  }}
+  const controller=new AbortController()
+  const batch=runBatch(ctx,queue,{},controller.signal,()=>{})
+  controller.abort()
+  await batch
+  assert.equal(queue[0].status,'Stopped')
+  assert.equal(renders,0)
+  resolve(master)
+  await runBatch(ctx,queue,{},new AbortController().signal,()=>{})
+  assert.equal(queue[0].status,'Ready')
+  assert.equal(renders,1)
+})
