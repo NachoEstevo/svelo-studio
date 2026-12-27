@@ -1,0 +1,33 @@
+namespace color
+
+// A portable .cube always uses uniform coordinates. The image renderer can
+// spend more of the same 33 samples near the sRGB toe and hit exposure
+// clipping exactly, retaining the final interval for highlight recovery.
+// Grid stores three input knots, the white knot's grid index, and the four
+// input-to-index slopes used directly by the WebGL sampler.
+priv fn prepare_grid(ev: f32, mut grid: [f32]) -> bool {
+    if grid.len() == 0 { return false }
+    for i in 0..8 { grid[i] = 0.0 }
+    if ev <= 0.0 { return false }
+    let strength = clip(2.0 * ev)
+    let a = mix(4.0 / 32.0, 4.0 / 255.0, strength)
+    let b = mix(7.0 / 32.0, 10.0 / 255.0, strength)
+    let white = encode_srgb((-ev).exp2()).min(0.99999)
+    let k = (7.0 + (white - b) * 25.0 / (1.0 - b)).round().clamp(16.0, 31.0)
+    grid[0] = a
+    grid[1] = b
+    grid[2] = white
+    grid[3] = k
+    grid[4] = 4.0 / a
+    grid[5] = 3.0 / (b - a)
+    grid[6] = (k - 7.0) / (white - b)
+    grid[7] = (32.0 - k) / (1.0 - white)
+    true
+}
+
+priv fn grid_input(i: f32, grid: [f32]) -> f32 {
+    if i <= 4.0 { return i / grid[4] }
+    if i <= 7.0 { return grid[0] + (i - 4.0) / grid[5] }
+    if i <= grid[3] { return grid[1] + (i - 7.0) / grid[6] }
+    grid[2] + (i - grid[3]) / grid[7]
+}

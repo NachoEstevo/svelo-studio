@@ -11,6 +11,8 @@ precision highp float;
 precision highp int;
 uniform highp sampler2D photo;
 uniform highp sampler3D colors;
+uniform vec3 gridBreaks;
+uniform vec4 gridScale;
 uniform vec4 sourceRect, tile, crop;
 uniform vec2 sourceSize, outputSize;
 uniform mat2 inverseTransform;
@@ -29,6 +31,16 @@ out vec4 pixel;
 
 float luminance(vec3 color) {
     return dot(color, vec3(0.2126, 0.7152, 0.0722));
+}
+
+// The Blood renderer places extra samples near black and at exposure
+// clipping. Integrate its four slopes to get the 3D texture coordinates.
+vec3 gridIndex(vec3 c) {
+    if (gridBreaks.x == 0.0) return c * 32.0;
+    vec3 index = min(c, gridBreaks.x) * gridScale.x;
+    index += clamp(c - gridBreaks.x, 0.0, gridBreaks.y - gridBreaks.x) * gridScale.y;
+    index += clamp(c - gridBreaks.y, 0.0, gridBreaks.z - gridBreaks.y) * gridScale.z;
+    return index + max(c - gridBreaks.z, 0.0) * gridScale.w;
 }
 
 // Sample ungraded pixels so strong tonal adjustments don't create false edges.
@@ -134,7 +146,7 @@ void main() {
 
     vec3 color = detailFilter(uv, raw.rgb);
     // A 33³ lattice places both ends of the domain at texel centers.
-    color = texture(colors, (color * 32.0 + 0.5) / 33.0).rgb;
+    color = texture(colors, (gridIndex(color) + 0.5) / 33.0).rgb;
     if (effects.x != 0.0) {
         float density = 0.28 * effects.x;
         float darkness = 1.0 - min(color.r, min(color.g, color.b));

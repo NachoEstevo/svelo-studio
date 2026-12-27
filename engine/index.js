@@ -64,6 +64,7 @@ export async function createEngine(bytes) {
 
   // Reuse the larger workspace across images. Refresh views after any growth.
   const out = allocate(LUT_FLOATS * 4)
+  const grid = allocate(8 * 4)
   let capacity = 4096
   let input = allocate(capacity)
   function reserve(size) {
@@ -85,6 +86,19 @@ export async function createEngine(bytes) {
     wasm.apply_cube(input, length, cube.size, amount, out, LUT_FLOATS)
   }
 
+  function buildLut(settings, adaptive) {
+    const values = parameters(settings)
+    reserve(values.length * 4)
+    new Float32Array(wasm.memory.buffer, input, values.length).set(values)
+    wasm.color_lut(input, values.length, out, LUT_FLOATS, adaptive ? grid : 0, adaptive ? 8 : 0)
+    if (typeof settings.lutId === 'string') {
+      const cube = cubes.get(settings.lutId)
+      const amount = clamp(settings.lutAmount ?? 100, 0, 100)
+      if (cube && amount > 0) applyCube(cube, amount / 100)
+    }
+    return new Float32Array(wasm.memory.buffer, out, LUT_FLOATS).slice()
+  }
+
   return {
     neutralBalance(sample) {
       if (!Array.isArray(sample) && !ArrayBuffer.isView(sample)) return null
@@ -96,17 +110,11 @@ export async function createEngine(bytes) {
       const [temperature, tint] = new Int32Array(wasm.memory.buffer, out, 2)
       return {temperature, tint}
     },
-    lut(settings = {}) {
-      const values = parameters(settings)
-      reserve(values.length * 4)
-      new Float32Array(wasm.memory.buffer, input, values.length).set(values)
-      wasm.color_lut(input, values.length, out, LUT_FLOATS)
-      if (typeof settings.lutId === 'string') {
-        const cube = cubes.get(settings.lutId)
-        const amount = clamp(settings.lutAmount ?? 100, 0, 100)
-        if (cube && amount > 0) applyCube(cube, amount / 100)
-      }
-      return new Float32Array(wasm.memory.buffer, out, LUT_FLOATS).slice()
+    // Portable .cube tables always use the standard uniform lattice.
+    lut(settings = {}) { return buildLut(settings, false) },
+    renderLut(settings = {}) {
+      const data = buildLut(settings, true)
+      return {data, grid: new Float32Array(wasm.memory.buffer, grid, 8).slice()}
     },
     curve(points) {
       const values = sortedPoints(points).flat()

@@ -64,7 +64,7 @@ priv fn calibrate(c: RGB, m: Calibration, weight: f32) -> RGB {
 // just its two gray corners can tint interpolated grays after gamut mapping.
 // Blend to full strength over the next two steps of the 33-point lattice.
 @inline
-priv fn primary_weight(r: u64, g: u64, b: u64) -> f32 {
+priv fn neutral_weight(r: u64, g: u64, b: u64) -> f32 {
     let hi = std.num.max(r, std.num.max(g, b))
     let lo = std.num.min(r, std.num.min(g, b))
     let distance = hi - lo

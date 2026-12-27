@@ -138,6 +138,24 @@ for (let mask = 0; mask < 64; mask++) {
 }
 const baked = lut(calibrated)
 assert.deepEqual(parseCube(encodeCube(baked)).data, baked)
+const rendered = engine.renderLut(calibrated)
+assert.equal(rendered.grid.length, 8)
+assert.ok(rendered.grid.every(x => x > 0))
+assert.ok(rendered.data.every(x => x >= 0 && x <= 1))
+assert.ok(rendered.data.some((x, i) => Math.abs(x - baked[i]) > 1 / 255))
+assert.deepEqual(lut(calibrated), baked)
+assert.deepEqual(engine.renderLut().data, identity)
+assert.ok(engine.renderLut().grid.every(x => x === 0))
+const mixer = {hsl: [[90, 80, 70], [-30, -40, 15], [], [], [], [40, 55, -15]]}
+const mixed = lut(mixer)
+for (let i = 0; i < 32; i++) {
+  for (let corner = 0; corner < 8; corner++) {
+    const point = [i + (corner & 1), i + ((corner >> 1) & 1), i + (corner >> 2)]
+    assert.deepEqual(rgb(mixed, ...point), rgb(identity, ...point))
+  }
+}
+const coloredGray = {curves: [[], [[0, 0], [0.5, 0.8], [1, 1]]]}
+assert.notDeepEqual(rgb(lut({...coloredGray, ...mixer}), 16), rgb(lut(coloredGray), 16))
 
 const exported = parseCube(encodeCube(previous))
 assert.deepEqual(exported.data, previous)
@@ -202,4 +220,5 @@ benchmark('Exposure LUT', () => lut({ exposure: 0.4 }))
 benchmark('Full LUT', () => lut(full))
 benchmark('Full LUT + calibration', () => lut(calibrated))
 benchmark('Full LUT + calibration + imported .cube', () => lut({...calibrated, lutId}))
+benchmark('Image LUT + calibration + imported .cube', () => engine.renderLut({...calibrated, lutId}))
 benchmark('512 × 512 histogram', () => histogram(pixels))

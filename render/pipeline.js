@@ -111,9 +111,11 @@ export function createPipeline(gl, engine) {
   function draw(texture, settings, view, input, tile, options = {}) {
     const key = JSON.stringify(colorKeys.map(name => settings[name]))
     if (key !== lastColors) {
-      const lut = engine.lut(settings)
+      const {data, grid} = engine.renderLut(settings)
+      gl.uniform3fv(u.gridBreaks, grid.subarray(0, 3))
+      gl.uniform4fv(u.gridScale, grid.subarray(4))
       gl.activeTexture(gl.TEXTURE1)
-      gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, 33, 33, 33, gl.RGB, gl.FLOAT, lut)
+      gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, 33, 33, 33, gl.RGB, gl.FLOAT, data)
       gl.activeTexture(gl.TEXTURE0)
       lastColors = key
     }

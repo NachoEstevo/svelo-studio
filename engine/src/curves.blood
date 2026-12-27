@@ -74,3 +74,10 @@ priv fn curve(tables: [f32], channel: u64, x: f32) -> f32 {
     let i = channel * 1025 + j
     tables[i] + (pos - j.to_f32()) * (tables[i + 1] - tables[i])
 }
+
+priv fn same_channels(tables: [f32]) -> bool {
+    for i in 0..1025 {
+        if tables[1025 + i] != tables[2050 + i] || tables[2050 + i] != tables[3075 + i] { return false }
+    }
+    true
+}

@@ -101,7 +101,7 @@ priv fn any_nonzero(values: [f32]) -> bool {
 // Packed parameters are described in index.js. The output is interleaved
 // RGB in sRGB space with red varying fastest, ready for a 3D texture.
 @export("color_lut")
-pub fn color_lut(s: [f32], mut out: [f32]) {
+pub fn color_lut(s: [f32], mut out: [f32], mut grid: [f32]) {
     let red_gain = (s[0] + TEMP_R * s[6] + TINT_RB * s[7]).exp2()
     let green_gain = (s[0] + TINT_G * s[7]).exp2()
     let blue_gain = (s[0] + TEMP_B * s[6] + TINT_RB * s[7]).exp2()
@@ -111,8 +111,9 @@ pub fn color_lut(s: [f32], mut out: [f32]) {
     if calibrated { prepare_encoding(mut encoding) }
     let axis: [RGB; 33] = [RGB { r: 0.0, g: 0.0, b: 0.0 }; 33]
     let linear: [RGB; 33] = axis
+    let shaped = prepare_grid(s[0], mut grid)
     for i in 0..33 {
-        let x = i.to_f32() / 32.0
+        let x = if shaped { grid_input(i.to_f32(), grid) } else { i.to_f32() / 32.0 }
         axis[i] = RGB { r: expose(x, red_gain), g: expose(x, green_gain), b: expose(x, blue_gain) }
         if calibrated {
             let y = linear_srgb(x)
@@ -122,6 +123,9 @@ pub fn color_lut(s: [f32], mut out: [f32]) {
     let tables: [f32; 4100] = [0.0; 4100]
     let curves_on = prepare_curves(s[50..s.len()], mut tables)
     let hsl_on = any_nonzero(s[11..35])
+    // A channel curve or white balance can intentionally color the gray
+    // ramp. Only protect it when all preceding steps keep it neutral.
+    let protect_gray = hsl_on && s[6] == 0.0 && s[7] == 0.0 && (!curves_on || same_channels(tables))
     let grading_on = any_nonzero(s[35..44])
     let shadows = grade_vector(s[35..38])
     let midtones = grade_vector(s[38..41])
@@ -132,7 +136,7 @@ pub fn color_lut(s: [f32], mut out: [f32]) {
             for r in 0..33 {
                 let c = RGB { r: axis[r].r, g: axis[g].g, b: axis[b].b }
                 if calibrated {
-                    let weight = primary_weight(r, g, b)
+                    let weight = neutral_weight(r, g, b)
                     if weight > 0.0 {
                         let source = RGB { r: linear[r].r, g: linear[g].g, b: linear[b].b }
                         let v = calibrate(source, matrix, weight)
@@ -147,7 +151,10 @@ pub fn color_lut(s: [f32], mut out: [f32]) {
                         b: curve(tables, 3, curve(tables, 0, c.b)),
                     }
                 }
-                if hsl_on { c = mix_bands(c, s[11..35]) }
+                if hsl_on {
+                    let amount = if protect_gray { neutral_weight(r, g, b) } else { 1.0 }
+                    if amount > 0.0 { c = mix_bands(c, s[11..35], amount) }
+                }
                 c = saturation(c, s[8], s[9])
                 if grading_on { c = grade(c, shadows, midtones, highlights, s[10]) }
                 out[idx] = clip(c.r)

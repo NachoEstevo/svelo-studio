@@ -26,7 +26,7 @@ priv fn mix(a: f32, b: f32, t: f32) -> f32 {
 
 // Hue bands crossfade using smooth weights summing to one, including the
 // wrap from magenta back to red. Gray pixels are invariant to band edits.
-priv fn mix_bands(c: RGB, bands: [f32]) -> RGB {
+priv fn mix_bands(c: RGB, bands: [f32], amount: f32) -> RGB {
     let hi = c.r.max(c.g).max(c.b)
     let lo = c.r.min(c.g).min(c.b)
     let chroma = hi - lo
@@ -38,9 +38,9 @@ priv fn mix_bands(c: RGB, bands: [f32]) -> RGB {
     let t = ease((h - centers[i]) / (centers[i + 1] - centers[i]))
     let a = i * 3
     let b = if i == 7 { 0 } else { a + 3 }
-    let shift = mix(bands[a], bands[b], t)
-    let saturation = mix(bands[a + 1], bands[b + 1], t)
-    let lightness = mix(bands[a + 2], bands[b + 2], t)
+    let shift = amount * mix(bands[a], bands[b], t)
+    let saturation = amount * mix(bands[a + 1], bands[b + 1], t)
+    let lightness = amount * mix(bands[a + 2], bands[b + 2], t)
     let base = 0.5 * (hi + lo)
     let y = clip(base + 0.36 * chroma * lightness)
     let span = 1.0 - (2.0 * base - 1.0).abs()
