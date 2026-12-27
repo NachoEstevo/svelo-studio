@@ -147,7 +147,7 @@ function masksPanel(panel,ctx) {
   show.onchange = ()=>{ctx.showMask=show.checked;ctx.draw()}
   if(current.type==='brush'){
     skyPanel(controls,ctx,current)
-    if(!movingSky(ctx))brushPanel(controls,ctx,current)
+    if(!movingSky(ctx))brushPanel(controls,ctx)
   }
   else slider(controls,ctx,current,'feather',{reset:current.type==='radial'?60:100})
   combinePanel(controls,ctx,names)

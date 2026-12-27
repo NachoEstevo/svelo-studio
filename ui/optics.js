@@ -44,7 +44,7 @@ export function opticsPanel(body,ctx) {
     <div class="repair-title row">
       <strong>${patch?'Patch':spot?'Spot repair':'Retouch'}</strong><span class="flex"></span>
       ${button('repair-tool','Toggle spot repair',spot?'check':'target',spot?'Done':'Spot',spot?'primary':'outline',15)}
-      ${button('patch-tool','Toggle patch tool',patch?'check':'brush',patch?'Done':'Patch',patch?'primary':'outline',15)}
+      ${button('patch-tool','Toggle patch tool (Q)',patch?'check':'brush',patch?'Done':'Patch',patch?'primary':'outline',15)}
     </div>
     <p class="hint">${patch?patchHint(ctx,current):spot?'Click a blemish, or drag from it to choose the source. Move either pin to refine.':'Use Spot for dust or Patch to paint over wires and small distractions.'}</p>
     <div class="repair-controls"></div>

@@ -20,6 +20,10 @@ Keep the downloaded file as a backup. Browser edits after a download stay in the
 
 Before trying an alternate grade, open **Projects → Local recovery point → Create point**. This keeps one checkpoint for the current photo, including LUTs and full history. **Recover copy** opens the checkpoint as a separate photo even if later edits replaced the redo branch. **Replace point** atomically updates it. Removing the photo or clearing browser data deletes its checkpoint. Download a project for an independent backup.
 
+Renderer 17 supports brush widths below 1% of the short side. Version 16 introduced [linked masks](masks/combine.md), local highlights, tint and density. Version 15 added [signal-aware noise reduction](iso-check/README.md) and version 14 added explicit LUT color spaces. Earlier LUTs keep their original interpretation.
+
+Version 13 preserves the original recovery method for older RAW edits. Version 12 introduced [sky replacement](sky.md), version 11 added [patch paths](optics.md), version 10 added [16-bit raster sources](raster.md) and shared brush histories, and version 9 added [DCP rendering options](profile-look.md). The [shoot tests](../tests/shoot.test.js) reopen a mixture of versions and check for undeclared features.
+
 Renderer version 8 adds opt-in **Recover texture** for Skin points. An absent flag keeps earlier edits unchanged. On a synthetic X-Trans chart, all four combinations of the v6 and v7 protection flags produced identical PNG16 bytes before and after this change within Chrome and within WebKit.
 
 Renderer version 7 refines **Protect skin**. Reopening an older project keeps the filter originally used for each history step. To try the new filter with the same settings, turn **Protect skin** off and back on. **Auto** in Detail also uses the new filter when protection is active. A version 6 X-T10 project at ISO 4000 produced byte-identical Display P3 PNG16 exports at a 2048 px long edge before and after the upgrade in Chrome and WebKit, checked separately.

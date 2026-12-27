@@ -25,18 +25,20 @@ export function slider(parent,ctx,target,key,opts={}) {
   const [field,range]=row.querySelectorAll('input')
   if(opts.track) row.style.setProperty('--track',opts.track)
   const format=value=>(value>0&&min<0?'+':'')+value.toFixed(digits)+(key==='straighten'?'°':'')
-  // A logarithmic track gives low color temperatures room for precise edits.
+  // Leave more room for small widths and low color temperatures.
+  const log=(opts.log||opts.brushWidth)&&max>min
+  const position=value=>log?Math.log(value/min)/Math.log(max/min):(value-min)/(max-min||1)
   function fromTrack(){
     const v=range.valueAsNumber
-    return opts.log?min*(max/min)**((v-min)/(max-min)):v
+    return log?min*(max/min)**((v-min)/(max-min)):v
   }
   function sync() {
     const value=target[key]
     field.value=format(value)
-    range.value=opts.log?min+(max-min)*Math.log(value/min)/Math.log(max/min):value
-    if(opts.log)range.setAttribute('aria-valuetext',value+' K')
-    const pos=100*(value-min)/(max-min)
-    const start=100*(reset-min)/(max-min)
+    range.value=log?min+(max-min)*position(value):value
+    if(log)range.setAttribute('aria-valuetext',value+(key==='kelvin'?' K':key==='size'?'%':' px'))
+    const pos=100*position(value)
+    const start=100*position(reset)
     row.style.setProperty('--lo',Math.min(start,pos)+'%')
     row.style.setProperty('--hi',Math.max(start,pos)+'%')
     row.classList.toggle('touched',value!==reset)
@@ -49,11 +51,22 @@ export function slider(parent,ctx,target,key,opts={}) {
     ctx.draw()
     if(done) ctx.commit(opts.label||name)
   }
-  if(opts.log)range.onkeydown=e=>{
+  if(opts.brushWidth){
+    range.setAttribute('aria-keyshortcuts','[ ]')
+    range.dataset.brushWidth=''
+    range.addEventListener('resize-brush',e=>{
+      const value=target[key]
+      // Roughly five steps per doubling, with single steps near minimum.
+      const delta=Math.max(step,Math.round(value*.15/step)*step)
+      update(value+e.detail*delta,true)
+    })
+  }
+  if(log)range.onkeydown=e=>{
     if(!['ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.key))return
     e.preventDefault()
     const direction=e.key==='ArrowUp'||e.key==='ArrowRight'?1:-1
-    update(target[key]+direction*(e.shiftKey?100:10),true)
+    const amount=key==='kelvin'?10:step
+    update(target[key]+direction*amount*(e.shiftKey?10:1),true)
   }
   range.oninput=()=>update(fromTrack(),false)
   range.onchange=()=>update(fromTrack(),true)

@@ -4,8 +4,8 @@ Open **Edit → Optics & repair**. All changes are reversible. A photo keeps the
 
 ## Remove a wire or a small distraction
 
-1. Select **Patch** and leave **Auto** on. Zoom to 100% to check the edges. Hold Space and drag to pan while zoomed in.
-2. Set **Width (px)** a little wider than the mark. Width uses the original photo's pixels. Trace the wire with **Freehand**, drag between its ends with **Line**, or tap a blemish. Release to apply the correction.
+1. Press **Q** to open **Patch** and leave **Auto** on. Zoom to 100% to check the edges. Hold Space and drag to pan while zoomed in.
+2. Set **Width (px)** a little wider than the mark. Width uses the original photo's pixels. Press **[** to shrink it or **]** to enlarge it. Trace the wire with **Freehand**, drag between its ends with **Line**, or tap a blemish. Release to apply the correction.
 3. Drag the white pin to reposition the patch. Adjust **Feather** to soften the edge and **Opacity** to bring back some of the original. Clear **Pins** to inspect the image or place a second stroke close to the first.
 4. Draw again to add another repair with the same settings. To change the brush without modifying the selected patch, choose **New patch** in the repair menu. Each stroke is one undo step. Use the eye to bypass a repair or the trash button to delete it. **Done** or Escape hides the controls.
 

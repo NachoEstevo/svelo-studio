@@ -47,7 +47,7 @@ export function patchPanel(area,ctx,current,update) {
   const pixels=r=>Math.max(1,Math.round(px*r))
   const width={width:pixels(target.radius)}
   const controls=current?ctx:{draw(){},commit(){}}
-  slider(choose,controls,width,'width',{name:'Width (px)',range:[1,Math.max(1,Math.floor(100*px))],
+  slider(choose,controls,width,'width',{name:'Width (px)',brushWidth:active,range:[1,Math.max(1,Math.floor(100*px))],
     label:'Patch · Width',reset:pixels(defaults.radius),onInput:value=>{
       target.radius=preset(ctx).radius=Math.min(100,value/px)
       update()
@@ -95,12 +95,22 @@ export function patchOutline(ctx,view,path,radius,dx=0,dy=0) {
 export function patchCursor(node,ctx,view,current) {
   node.classList.add('painting')
   const cursor=node.querySelector('.patch-cursor')
-  node.onpointermove=e=>{
-    if(e.buttons||e.pointerType==='touch'||e.shiftKey) {cursor.removeAttribute('d');return}
+  function clear(){
+    ctx.patchHover=null
+    cursor.removeAttribute('d')
+  }
+  function position(e){
+    ctx.patchHover={clientX:e.clientX,clientY:e.clientY}
     const point=sensor(view,e,node.getBoundingClientRect())
     cursor.setAttribute('d',patchOutline(ctx,view,[point],(current||preset(ctx)).radius*scale(ctx)))
   }
-  node.onpointerleave=()=>cursor.removeAttribute('d')
+  node.onpointermove=e=>{
+    if(e.buttons||e.pointerType==='touch'||e.shiftKey)return clear()
+    position(e)
+  }
+  node.onpointerleave=clear
+  const last=ctx.patchHover
+  if(last&&node.contains(document.elementFromPoint(last.clientX,last.clientY)))position(last)
 }
 
 export function paintPatch(ctx,view,e,rect,current) {

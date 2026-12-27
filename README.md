@@ -22,7 +22,7 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173/). No package installation or Blood 
 1. Start with **Fitz Roy** or drop photos onto the studio. The first sample has a reversible edit called *Andean light*. Imported photos start untouched. The filename menu includes photo information, copy and paste, sample visibility and removal.
 2. Choose **Edit**. Click **Auto** for a starting exposure, then drag sliders or type exact values. Double-click a label to reset its control. Hold the backslash key to see the original with the current framing.
 3. Press **I** and click a point. The inspector compares RGB, Lab and ΔE₀₀ before and after editing. Shift-click to move the sample. Use the eyedropper beside **Color** to neutralize a gray area.
-4. Choose **Crop** to reframe, rotate, flip or straighten. Use [Optics & repair](docs/optics.md) to fix distortion, guide verticals, align color fringes and repair spots. Choose **Patch → Line** for a cable, or trace a curved distraction with **Freehand**. Try **Heal** or **Clone** with an Alt-clicked source for precise details.
+4. Choose **Crop** to reframe, rotate, flip or straighten. Use [Optics & repair](docs/optics.md) to fix distortion, guide verticals, align color fringes and repair spots. Press **Q** to open **Patch**. Choose **Line** for a cable, or trace a curved distraction with **Freehand**. Try **Heal** or **Clone** with an Alt-clicked source for precise details.
 5. Press **B** to search, filter by stars, sync a look or [export a selection](docs/project.md#export-a-shoot). Choose a naming pattern, check output sizes and [download a ZIP](docs/batch-zip.md). Large shoots stream to temporary browser storage when available. To move the edits, select at least two photos and click [Save shoot](docs/shoot.md). Keep the originals and any external DCPs with the file. Each photo keeps its crop, masks, repairs, history and rating.
 6. Press **⌘ S** to open [Projects](docs/project.md). Save one photo with its original, history and LUTs, save a sidecar for the exact original, or set a local recovery point. Reopening creates a separate copy.
 
@@ -110,6 +110,7 @@ You can rename LUTs. Removing a referenced LUT archives it so existing edits and
 | Keys | Action |
 | --- | --- |
 | E · D · R · M · P · L · H | Edit · Point Color · Crop · Masks · Presets · LUTs · History |
+| Q · [ / ] | Open or close Patch · Resize a patch or [brush](docs/masks/painting.md) |
 | O in Point Color or Masks | Toggle the selected range or mask overlay |
 | I or Shift-click in Edit | Pin a color sample |
 | C · hold `\` · J | Split comparison · Original · Clipping warnings |

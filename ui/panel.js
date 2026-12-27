@@ -28,6 +28,12 @@ const sections=[
 ]
 const open=new Set(['sun','color'])
 
+export function togglePatch(ctx) {
+  if(ctx.mode!=='edit')ctx.switchMode('edit')
+  if(!open.has('optics'))$('fold-optics').click()
+  $('patch-tool').click()
+}
+
 function monochrome(body,ctx) {
   const mono=ctx.s.mono
   body.innerHTML='<label class="row">Black & white<input id="mono-enabled" type="checkbox"></label><div class="mono-controls"></div>'

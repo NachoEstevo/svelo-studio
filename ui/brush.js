@@ -20,14 +20,35 @@ export async function addBitmapMask(ctx,bitmap,label,point,signal){
   ctx.refresh()
 }
 
-export function brushPanel(parent,ctx,m){
+// Some layouts need Alt or AltGr to type the brackets.
+export function resizeBrush(ctx,event) {
+  if((event.ctrlKey||event.metaKey)&&!event.getModifierState('AltGraph'))return
+  const width=document.querySelector('[data-brush-width]')
+  if(!width||ctx.subjectPick||ctx.compare)return
+  event.preventDefault()
+  width.dispatchEvent(new CustomEvent('resize-brush',{detail:event.key===']'?1:-1}))
+}
+
+function sizeTip(tip,ctx,rect) {
+  const {crop}=ctx.s
+  const w=rect.width/crop.w,h=rect.height/crop.h
+  // The rasterizer keeps at least a one-pixel radius on its 1536 grid.
+  tip.style.width=Math.max(Math.max(w,h)/768,Math.min(w,h)*ctx.brush.size/100)+'px'
+}
+
+export function brushPanel(parent,ctx){
   const brush=ctx.brush??={size:12,feather:60,flow:100,mode:'add'}
   const ops=['add','erase','intersect']
   tabs(parent,['Paint','Erase','Intersect'],ops.indexOf(brush.mode),i=>{brush.mode=ops[i]})
-  for(const [key,label,min,reset] of [['size','Size',1,12],['feather','Feather',0,60],['flow','Flow',1,100]]){
-    slider(parent,ctx,brush,key,{name:label,range:[min,100],reset})
-  }
-  parent.insertAdjacentHTML('beforeend','<p class="hint">Pen pressure controls width and flow. Hold Alt to erase.</p>')
+  const controls={draw(){},commit(){}}
+  slider(parent,controls,brush,'size',{name:'Size (%)',range:[.2,100,.1],brushWidth:true,reset:12,
+    onInput(){
+      const tip=$('brush-tip')
+      if(tip&&!tip.hidden)sizeTip(tip,ctx,tip.parentElement.getBoundingClientRect())
+    }})
+  slider(parent,controls,brush,'feather',{range:[0,100],reset:60})
+  slider(parent,controls,brush,'flow',{name:'Flow',range:[1,100],reset:100})
+  parent.insertAdjacentHTML('beforeend','<p class="hint">Use [ and ] to resize. Hold Alt to erase. Pen pressure changes width and flow.</p>')
 }
 
 export function rangePanel(parent,ctx,m) {
@@ -113,7 +134,9 @@ export function brushOverlay(area,ctx,m){
     tip.hidden=false
     tip.style.left=(e.clientX-rect.left)+'px'
     tip.style.top=(e.clientY-rect.top)+'px'
-    tip.style.width=Math.min(rect.width/crop.w,rect.height/crop.h)*brush.size/100+'px'
+    sizeTip(tip,ctx,rect)
+  }
+  function sample(e,rect){
     return [crop.x+crop.w*clamp((e.clientX-rect.left)/rect.width,0,1),
             crop.y+crop.h*clamp((e.clientY-rect.top)/rect.height,0,1),
             e.pointerType==='pen'?clamp(e.pressure,.08,1):1]
@@ -124,7 +147,12 @@ export function brushOverlay(area,ctx,m){
     if(!m.enabled){ctx.notify('Show the mask before painting.');return}
     const mode=e.altKey?'erase':brush.mode
     if(mode!=='add'&&!m.strokes.length&&!m.bitmap){ctx.notify('Paint a selection first.');return}
-    const stroke={...brush,mode,points:[position(e)]}
+    position(e)
+    const stroke={...brush,mode,points:[sample(e,area.getBoundingClientRect())]}
+    const settings=ctx.s,overlay=ctx.showMask
+    let canceled=false
+    function cancel(){canceled=true}
+    area.addEventListener('pointercancel',cancel,{once:true})
     m.strokes.push(stroke)
     ctx.showMask=true
     const show=$('show-mask')
@@ -132,13 +160,28 @@ export function brushOverlay(area,ctx,m){
     ctx.draw()
     return {
       move(ev){
-        const pt=position(ev)
-        const prev=stroke.points.at(-1)
-        if(Math.hypot(prev[0]-pt[0],prev[1]-pt[1])<.0006)return
-        stroke.points.push(pt)
-        ctx.draw()
+        const samples=ev.getCoalescedEvents?.()
+        const count=stroke.points.length
+        const rect=area.getBoundingClientRect()
+        for(const event of samples?.length?samples:[ev]){
+          const pt=sample(event,rect)
+          const prev=stroke.points.at(-1)
+          if(Math.hypot(prev[0]-pt[0],prev[1]-pt[1])<Math.min(.0006,stroke.size*.001))continue
+          stroke.points.push(pt)
+        }
+        if(count!==stroke.points.length)ctx.draw()
       },
-      end(){ctx.commit(mode==='erase'?'Erase stroke':mode==='intersect'?'Intersect stroke':'Paint stroke')},
+      end(){
+        area.removeEventListener('pointercancel',cancel)
+        if(ctx.s!==settings||stroke!==m.strokes.at(-1))return
+        if(canceled){
+          m.strokes.pop()
+          ctx.showMask=overlay
+          if(show)show.checked=overlay
+          tip.hidden=true
+          ctx.draw()
+        }else ctx.commit(mode==='erase'?'Erase stroke':mode==='intersect'?'Intersect stroke':'Paint stroke')
+      },
     }
   })
   return ()=>{}

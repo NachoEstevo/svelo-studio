@@ -1,5 +1,5 @@
 import {copySettings} from './lib/edit-media.js'
-import {addBitmapMask} from './ui/brush.js'
+import {addBitmapMask,resizeBrush} from './ui/brush.js'
 import {prepareMasks} from './render/brush.js'
 import {addPhotos} from './ui/import.js'
 import {setupStorage} from './ui/library-status.js'
@@ -12,7 +12,7 @@ import {openLibrary,loadPhoto} from './lib/library.js'
 import {defaults,newEdits,record,styleFrom,applyStyle} from './lib/settings.js'
 import {connectPreview} from './lib/preview.js'
 import {$,activate,escape,mount,modes,tools,notify} from './ui/shell.js'
-import {buildPanel} from './ui/panel.js'
+import {buildPanel,togglePatch} from './ui/panel.js'
 import {viewport} from './ui/view.js'
 import {dialogs,shortcuts as showShortcuts} from './ui/dialogs.js'
 
@@ -235,7 +235,9 @@ function keyDown(e) {
     if(key==='?') showShortcuts()
     else $(shortcuts[key]).click()
   }else if(mod&&key==='s'){e.preventDefault();$('project').click()}
+  else if(key==='['||key===']')resizeBrush(ctx,e)
   else if(mod||e.altKey) return
+  else if(key==='q'&&!e.repeat)togglePatch(ctx)
   else if(/^[0-5]$/.test(key)) rating(+key)
   else if(key==='o'&&ctx.mode==='masks') $('show-mask')?.click()
   else if(key==='o'&&ctx.mode==='point') $('show-range')?.click()

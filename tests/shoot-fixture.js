@@ -14,10 +14,11 @@ export function shootSettings(renderer) {
   if(renderer===11) settings.heals=[{enabled:true,x:.3,y:.1,sx:.4,sy:.2,radius:2,
     feather:35,opacity:100,match:90,mode:'auto',path:[[.1,.1],[.5,.25]]}]
   if(renderer===15) Object.assign(settings,{rawDetail:true,signalDetail:true})
-  if(renderer===12||renderer===16) {
+  if(renderer===12||renderer===16||renderer===17) {
     const crop={x:0,y:0,w:1,h:1}
     const brush=newMask('brush',crop)
     brush.strokes=[{mode:'add',size:32,flow:60,feather:72,points:[[.5,.5,1],[.6,.5,.9]]}]
+    if(renderer===17)brush.strokes[0].size=.2
     settings.sky=newSky(0,'rose')
     settings.masks=[brush]
     if(renderer===16) {
