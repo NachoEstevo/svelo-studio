@@ -11,6 +11,9 @@ Keep first edits simple. A photographer should be able to sample a cheek, see wh
 | [Optics and repair](optics.md) | Trace a perspective guide, adjust radial distortion and color fringes, or move a repair source. | Preview, native zoom and tiled export agree on tested fixtures. |
 | Looks and black & white | Mix monochrome channels, tune grain size and roughness, import or save LUTs and use global presets. | Local corrections stay with the image. A grade that exceeds the six-sample limit stops before replacing edits. |
 | [Camera files](raw.md) | Develop supported RAWs to linear camera data. Meter and adjust signed, extended-range values before rendering. Reopen older edits or develop a copy. | Real CR2, ARW, NEF and RAF smoke tests. Generated DNG ramps and a color outside sRGB survive the relevant high-precision path. |
+| [Camera color](white-balance.md) | Select a matching dual-illuminant profile, set Kelvin and tint, sample a neutral or restore recorded gains. | Reversed illuminants, analog gain, body calibration, spectral reference and DCP relinking. |
+| [Channel reconstruction](reconstruction.md) | Estimate missing color in partially saturated camera channels. | One and two lost channels, conflicting edges, complete clipping, zoom and tile seams. |
+| [Fujifilm X-Trans](fuji.md) | Edit the linear preview during full-quality development. | On one 26 MP X-T4 RAF the editor was usable in 1.80–2.30 seconds. Early and late exports matched byte for byte. |
 | [Display and delivery](display.md) | Check native P3 presentation, switch between sRGB and P3, inspect in Lab D65 and deliver tagged 16-bit PNG. | Browser compositor patch, out-of-sRGB color, P3 import and re-export. |
 | [Soft proofing](proof.md) | Load a printer ICC profile and optionally a monitor profile. Set intent, black point compensation, paper simulation and gamut warnings. Create a separate print copy. | [Five profiles](paper-comparison.md), six intent/profile combinations. Proofing leaves the delivery file untouched. |
 | [Project exchange](project.md) | Save a photo with its history and LUTs, pair a sidecar with its original, or create a local recovery point. | Restore into a clean browser, validate older states, reject corrupt data and verify image identity. |
@@ -22,12 +25,12 @@ Keep first edits simple. A photographer should be able to sample a cheek, see wh
 ### 1. Check results on more portraits and cameras
 
 - Test different complexions under mixed light, makeup, backlighting, similar backgrounds and multiple subjects. Include a reference selection per scene. Compare spill, retained lightness detail and edge artifacts at 100% before changing defaults.
-- Measure peak memory, main-thread stalls and time to a usable preview for multiple camera modes. Start with the X-T4 RAF that took about 13 seconds. Evaluate a temporary embedded preview while developing the full image. Clearly identify when the final image is ready.
+- Measure peak memory, main-thread stalls and time to a usable preview for multiple camera modes. Test the two-pass X-Trans path on larger sensors and investigate shared unpacking to reduce total CPU time.
 - Exercise large shoots, 80-step mask histories, storage exhaustion and interrupted saves on low-memory devices. Test current Safari, Firefox, iOS and Android on hardware. Record input latency separately from GPU throughput.
 
 ### 2. Characterize cameras and physical displays
 
-- Evaluate camera-specific dual-illuminant profiles, calibrated Kelvin controls and independent channel reconstruction. Compare against the [current scene-linear baseline](scene-input.md).
+- Evaluate DCP hue/saturation maps separately from creative look tables, profile curves and exposure offsets. Compare [channel reconstruction](reconstruction.md) with bracketed exposures on hair, clouds and colored LEDs.
 - Validate P3 panels with independent measurements. Assess high-precision raster reimport, a P3-input proof and explicit LUT primaries. Keep HDR delivery behind a verified display and file path.
 - Compare RAW development against a separate decoder and measured charts under known illuminants. Report per-camera errors and clipping. Maintain a small redistributable camera corpus with reference outputs.
 

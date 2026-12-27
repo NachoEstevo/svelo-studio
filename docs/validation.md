@@ -6,24 +6,25 @@ Results from a local Apple M4 Pro on December 26, 2026. The reference run used N
 
 | Command or page | What it verifies |
 | --- | --- |
-| `(cd engine && blood check && blood test --release && blood lint)` | Type check, 12 native tests and lint. The reference build passed with zero findings. |
-| `npm run build` | Rebuilds the 46,111-byte WebAssembly binary with Blood and wasm-ld. The reference rebuild matched the committed file. |
-| `npm test` | 84 Node tests, followed by the compiled engine checks. Includes crop and mask transforms, history, Lab, CIEDE2000, export metadata, 56 global color controls and 96 tone ramps. |
+| `(cd engine && blood check && blood test --release && blood lint)` | Type check, 14 native tests and lint. The reference build passed with zero findings. |
+| `npm run build` | Rebuilds the 58,319-byte WebAssembly binary with Blood and wasm-ld. The reference rebuild matched the committed file. |
+| `npm test` | 109 Node tests, followed by the compiled engine checks. Includes crop and mask transforms, history, Lab, CIEDE2000, export metadata, 56 global color controls and 96 tone ramps. |
 | `node tests/color-accuracy.mjs` | Compares an RGB16F interpolation model to an independent exposure reference. [Results and assumptions](color-accuracy.md). |
 | [Renderer and 24 MP benchmark](http://127.0.0.1:4173/tests/renderer.html?stress) | Geometry, alpha, split view, sample readings, overlays, masks, detail, supported encoders, seams, zoom versus export, and timings. |
-| [Library checks](http://127.0.0.1:4173/tests/library.html) | 22 checks including file retention, LUT naming and archival, thumbnail recovery, undo, history branching and storage fallback. Uses a temporary database. |
+| [Library checks](http://127.0.0.1:4173/tests/library.html) | Checks include DCP relinking, file retention, LUT naming and archival, thumbnail recovery, undo, history branching and storage fallback. Uses a temporary database. |
 | [Point Color](http://127.0.0.1:4173/tests/points.html) | Skin uniformity, lightness, hue wrap, independent samples, mask scope, monochrome and LUTs. |
 | [RAW and PNG](http://127.0.0.1:4173/tests/raw.html) | Generated DNG, library reload, malformed inputs, precision through the GPU, P3 gamut and PNG metadata. |
 | [Scene rendering](http://127.0.0.1:4173/tests/scene.html) | Extended input, local light, highlight handling, Blood reference, wide samples, tagged reimport and export. |
+| [Reconstruction](http://127.0.0.1:4173/tests/reconstruct.html) | Saturated channel estimation, edge rejection, confidence, processing order and tile margins. |
 | [P3 display](http://127.0.0.1:4173/tests/display.html) | WebGL presentation, forced gamut switching, screen reporting and fallback. |
 | [Selection](http://127.0.0.1:4173/tests/subject.html) | Skyline coverage, ground exclusion, an interactive subject mask and its saved image. |
 | [Optics and repair](http://127.0.0.1:4173/tests/optics.html) | Source pins across tiles, channel shifts, zoom, tile edges and export. |
 
-Run `npm start` before opening the eight browser pages. All completed on Chrome and WebKit. The renderer page also simulates context loss when the browser exposes the test extension. For a lighter check, omit `?stress` from the renderer URL.
+Run `npm start` before opening the nine browser pages. All completed on Chrome and WebKit. The renderer page also simulates context loss when the browser exposes the test extension. For a lighter check, omit `?stress` from the renderer URL.
 
 ## RAW performance
 
-The [local benchmark](http://127.0.0.1:4173/tests/raw-performance.html) accepts one camera file and leaves the library untouched. Repeat both modes with the same file. The legacy option exercises the earlier input process in the current build. For the recorded comparison we used the previous renderer at `d3a2e5d` and the linear renderer at `e3ca719` on the same Mac.
+The [local benchmark](http://127.0.0.1:4173/tests/raw-performance.html) accepts one camera file and leaves the library untouched. Repeat the relevant modes with the same file. The legacy option exercises the earlier input process in the current build. For the recorded comparison we used the previous renderer at `d3a2e5d` and the linear renderer at `e3ca719` on the same Mac.
 
 The Canon 5D Mark III [test CR2](scene-input.md#reproduction-and-observations) is 5796 × 3870. The preview was 2560 × 1709 with a 1280 × 800 native viewport. Each browser ran three alternating pairs of legacy and scene-linear measurements. The table shows the median across runs of the individual p50 and p95 measurements in milliseconds. Decode and first render are single timings per run. First render includes decode, creating the reduced source, uploading to WebGL and reading a histogram. Renderer setup and UI loading are excluded.
 
@@ -35,11 +36,14 @@ The Canon 5D Mark III [test CR2](scene-input.md#reproduction-and-observations) i
 | Exposure with edits | 4.6 / 5.5 | 3.4 / 4.1 | 5 / 6 | 4 / 4 |
 | Native zoom with edits | 3.4 / 3.6 | 2.3 / 2.7 | 3 / 4 | 2 / 3 |
 
-Each edit loop uses 10 warm-ups and 60 synchronous renders including histogram readback. Additional edits are temperature, contrast, highlights, shadows, saturation, texture, clarity and sharpening. The loop excludes browser layout, presentation, pointer events and the separately throttled RAW meter. The reference run used sRGB presentation for both processes. Decoder differences of a few milliseconds can reflect normal variability. The X-T4 [RAF took about 13 seconds](scene-input.md#reproduction-and-observations).
+Each edit loop uses 10 warm-ups and 60 synchronous renders including histogram readback. Additional edits are temperature, contrast, highlights, shadows, saturation, texture, clarity and sharpening. The loop excludes browser layout, presentation, pointer events and the separately throttled RAW meter. The reference run used sRGB presentation for both processes. Decoder differences of a few milliseconds can reflect normal variability. The full X-T4 [RAF decode took about 13 seconds](scene-input.md#reproduction-and-observations). The [interactive editor measurements](fuji.md) include the faster first pass and subsequent refinement.
 
 The Node benchmark measured 1,000 exposure plans at 0.36 ms, a five-control gain table at 0.11 ms and one 65,536-sample light reading at 1.40 ms, all medians. Exposure drags reuse the tone table. In the editor a changed meter reading is calculated on the throttled histogram update. Auto uses the same meter.
 
 ### Color and project checks
+
+- [White balance](white-balance.md) passed a 1,001-point spectral comparison. On a separate read-only sweep of 4,296 local RGB camera profiles, 50 combinations of temperature and tint per profile produced finite transforms. The physical white limit was active for 21,480 of 214,800 combinations. Reproduce the [sweep](../tests/profile-sweep.mjs) with `node tests/profile-sweep.mjs /path/to/camera-profiles`. Eight four-channel profiles were excluded. These are numerical checks, independent of physical camera accuracy.
+- Canon and Fuji tests used matching external DCP files. Chrome and WebKit rejected an incorrect camera profile, restored a matching project with its Kelvin, tint and reconstruction values and successfully relinked a missing DCP. On the X-T4, two P3 PNG16 exports requested during and after development matched within each browser.
 
 - A signed camera matrix and a synthetic DNG covered both negative and above-white color. The green reference returned P3 16-bit codes 22886, 59396 and 22882 on both browsers with roll-off at zero. The rendered P3 patch and its edited export matched within one display level. Reopening the P3 PNG preserved the out-of-sRGB green within one 8-bit level.
 - Importing a Canon CR2 and exporting a 2048-pixel P3 PNG started one RAW worker. Both browsers retained the tone controls and process on reopening a project. Opening a version 1 project from the previous checkout and developing a separate linear copy preserved the original sampled area in the older edit.

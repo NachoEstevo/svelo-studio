@@ -29,16 +29,17 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173/). No package installation or Blood 
 
 ## Develop a RAW
 
-![Luma using the camera meter and highlight controls on a Nikon D750 frame, with a P3 preview](docs/images/scene-linear.jpg)
+![Luma with dual-illuminant weights, channel reconstruction and a 4900 K P3 edit from a Nikon D750](docs/images/scene-linear.jpg)
 
-1. Drop in a supported camera file. **Auto** meters the linear camera preview. Adjust **Exposure** and check the highlights. The original sensor file stays in the library.
-2. Open **RAW → Scene linear**. Turn on **Highlight guide**. Amber means the exposure has pushed a channel above reference white. Red indicates probable camera clipping. Reduce exposure to check which details can return.
-3. Increase **Highlight roll-off** to ease bright tones into white. Use **Highlight color blend** to tame colored reflections near saturation. Reset white balance to return to the recorded gains when available.
-4. Click **P3** or **sRGB** under the image. **Auto** checks both the screen and the browser. Switch to sRGB to check an sRGB delivery. The inspector and histogram follow the preview. The export setting is independent.
+1. Drop in a supported camera file. **Auto** meters the scene and sets exposure. On a Fujifilm X-Trans RAF you can start editing while **Refining…** is visible. For the tested X-T4 file, the editor was ready in 2.30 seconds in Chrome and 1.80 seconds in WebKit. Export waits for the full-quality result.
+2. Expand **RAW**. Choose **Camera default**, a compatible profile embedded in a DNG or **DCP** to load a dual-illuminant profile for this camera model. The scale shows the contribution from each light. Luma reads calibration matrices and leaves creative looks separate.
+3. Under **Color**, choose **As shot**, select a lighting preset, set **Temperature** from 2,000 to 25,000 K or use the eyedropper on neutral gray. Fine-tune **Tint**. Available controls depend on the camera metadata.
+4. Turn on **Highlight guide**. Amber indicates values above reference white. Red indicates likely camera clipping. Reduce exposure and inspect at 100%. Try **Reconstruct channels** on partially clipped areas, then adjust **Highlight roll-off** and **Highlight color blend**. Fully clipped areas have no surviving channel to guide recovery.
+5. Click **P3** or **sRGB** under the image. **Auto** checks both the screen and the browser. The inspector and histogram follow the preview. The export setting is independent.
 
-Earlier RAW edits retain their original rendering. Choose **Make linear copy** to try the new process on an independent copy with the existing history.
+Earlier RAW edits retain their original rendering. Choose **Make linear copy** on a legacy RAW to try the new process with the existing history. Keep external DCP files with your projects so another browser can relink them.
 
-[Camera pipeline](docs/raw.md) · [P3 display check](docs/display.md) · [Performance results](docs/validation.md#raw-performance) · [Nikon sample and credit](docs/scene-input.md#reproduction-and-observations)
+[Camera color and Kelvin](docs/white-balance.md) · [Highlight reconstruction](docs/reconstruction.md) · [Fuji timings](docs/fuji.md) · [RAW pipeline](docs/raw.md) · [P3 display check](docs/display.md) · [Nikon sample and credit](docs/scene-input.md#reproduction-and-observations)
 
 ## Point Color and Skin
 
@@ -118,7 +119,7 @@ Use Ctrl in place of ⌘ on Windows and Linux.
 | Color | New RAWs use a floating-point linear P3 transform. Native P3 preview depends on browser and display support. Tagged P3 JPEG, PNG and WebP can retain their gamut through browser decoding. Proofing uses sRGB. Output is SDR. |
 | Library | Original plus up to 80 history steps per photo. Editing from an earlier step replaces later steps. The studio can continue in memory when browser storage fails. |
 
-**Keep your original files and download finished work.** IndexedDB holds the library and LUTs. Local storage holds presets and interface preferences. Reopen the same browser profile, host and port. Changing origins opens a different library. Clearing site data removes local work.
+**Keep your original files and download finished work.** IndexedDB holds the library, imported camera calibrations and LUTs. Local storage holds presets and interface preferences. Reopen the same browser profile, host and port. Changing origins opens a different library. Clearing site data removes local work.
 
 If the preview fails, check WebGL 2 and hardware acceleration. If an export runs out of memory, reduce the long edge. Tiled rendering still needs a decoded original. The 16-bit encoder streams rows, while the browser encoders need an output canvas. See [verification and troubleshooting](docs/validation.md).
 

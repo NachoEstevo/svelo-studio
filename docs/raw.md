@@ -6,22 +6,27 @@ Luma develops supported camera files locally in a dedicated Web Worker. The [ven
 
 New RAW imports use a linear camera buffer. The [camera input notes](scene-input.md) cover white balance, decoder options, channel limits, signed matrix output and the measured camera files. Earlier projects retain their original process. **Make linear copy** imports the same original and edit history as a new photo. The new process can change its appearance.
 
+On supported [Fujifilm X-Trans RAFs](fuji.md) the editor opens an interactive linear pass, then replaces it with the final demosaic under the same edits. The **Refining…** indicator clears when the full-quality image is ready.
+
 ### What the controls do
+
+- **Camera profile** offers the default transform, a compatible DNG profile and matching local DCPs. The two-light indicator tracks the relative matrix weights. See [Camera color and white balance](white-balance.md) for the calculation and supported controls.
 
 - **Auto** uses a [Blood light meter](../engine/src/meter.blood) on at most 65,536 samples of the whole preview. It combines the median log luminance with a log mean after trimming 10% at either end. It aims for 18% gray and limits the result using the 99.5th percentile of the brightest RGB component, the five global light controls and the available roll-off. A second click gives the same EV at unchanged settings.
 - **Highlight guide** compares the camera channels with estimated clipping limits in red. Amber marks pixels above reference white after global exposure, white balance and calibration. The count uses the full preview before tone mapping, masks, cropping and creative edits. Zoom into small reflections to inspect them. Demosaicing and averaging can hide a saturated photosite. The meter cannot diagnose a sensor pixel with certainty.
 - **Highlight roll-off** controls the onset of the shoulder. At zero the display reaches hard white. At 50 the shoulder starts at a linear peak of 0.6. At 100 it starts at 0.2. The renderer applies one factor across the channels to preserve their ratios.
+- **Reconstruct channels** estimates missing color in one or two saturated planes using nearby samples and surviving channel detail. It starts at zero. The [reconstruction notes](reconstruction.md) cover confidence limits and zoom.
 - **Highlight color blend** moves a likely clipped reflection towards an equal-luminance gray. The default is 75%. The effect is weaker when only one channel is bright. Set it to zero for unmodified highlight color. Fully clipped channels cannot yield their original detail.
-- **Camera WB** shows normalized red, green and blue gains if available. Temperature and Tint apply relative adjustments. The neutral picker samples the original rendering. Resetting white balance returns both adjustments to zero.
+- **Camera WB** shows normalized red, green and blue gains if available. With a usable camera calibration, Temperature and Tint specify an illuminant and the picker samples the linear camera planes. Creative shifts are relative. Resetting white balance restores the recorded gains.
 
 ### Signal path
 
-1. The worker develops the full 16-bit camera mosaic into white-balanced camera channels and a separate 16-bit linear preview. Geometry, lens corrections, detail and repair read this data. Native zoom reads a window from the original.
+1. The worker develops the full 16-bit camera mosaic into white-balanced camera channels and a separate 16-bit linear preview. Geometry, lens corrections, detail and repair read this data. Native zoom reads a window from the original. Optional reconstruction runs on camera channels before the color transform.
 2. [Blood](../engine/src/scene.blood) combines the camera matrix, white balance, primary calibration, exposure and D65 P3 primaries. WebGL evaluates the transform per pixel in floating point. Values below zero and above one survive into exposure and local light adjustments.
 3. Masks apply exposure, shadow lift, contrast, temperature and saturation before display mapping. The renderer then applies saturation and vibrance. A 4,096-entry gain table from Blood handles the global light controls. Its input is the positive peak x mapped to sqrt(x / (x + 1)). EV and white balance updates reuse the table.
 4. The [shoulder and gamut mapping](../render/scene.js) bound the display signal. Above knee k, the input peak x becomes 1 − (1 − k)² / ((1 − k) + (x − k)). At gamut boundaries the shader reduces chroma towards a neutral with the same luminance. A signed, unbounded transform can still produce a bounded SDR image.
 5. Curves, HSL, split grading and imported LUTs use the existing sRGB creative table. For colors beyond sRGB, the renderer applies the table to a bounded sRGB equivalent and adds the resulting linear difference to the P3 original. This is a policy for preserving wide color outside a table's specified domain. Test strong stylized cubes before delivery. Point Color, Skin, monochrome, dehaze, vignette and grain finish the grade.
-6. The same scene buffer feeds [P3 or sRGB presentation](display.md), preview sampling and tiled export. The 16-bit PNG path uses floating-point readback, streamed row compression and an embedded color tag. Selecting Display P3 for a new RAW has no second camera decode. JPEG, ordinary PNG, batch exports and the [ICC proof](proof.md) use sRGB.
+6. The same scene buffer feeds [P3 or sRGB presentation](display.md), preview sampling and tiled export. The 16-bit PNG path uses floating-point readback, streamed row compression and an embedded color tag. Changing output primaries requires no additional camera decode. JPEG, ordinary PNG, batch exports and the [ICC proof](proof.md) use sRGB.
 
 For a practical check, open the [scene tests](http://127.0.0.1:4173/tests/scene.html). The fixture places two patches at 1.25 and 2.50 times white. A hard output clip turns both into white. Moving exposure to −2 EV resolves them at 0.3125 and 0.625. A radial mask can recover one patch independently. The [performance notes](validation.md#raw-performance) include an interactive test for local files.
 

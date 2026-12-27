@@ -8,7 +8,7 @@ The [RAF reader](../lib/raf.js) checks the camera file signature and the 6 × 6 
 
 For a recognized scene-linear RAF, the [first pass](../lib/raw-decode.js) uses bilinear interpolation. It keeps linear 16-bit camera RGB, recorded white balance, the camera transform, orientation, native zoom and an area-filtered 2560-pixel editing proxy. The embedded camera JPEG is never the editing source.
 
-The [second pass](../lib/refine.js) uses the original three-pass X-Trans algorithm in a new worker. The editor replaces the source under the current edits. Changing the selected photo cancels obsolete work. Batch photo exports request full quality directly. Neither the temporary interpolation mode nor a second copy of the RAW is saved in the project.
+The [second pass](../lib/refine.js) uses the original three-pass X-Trans algorithm in a new worker. The editor replaces the source under the current edits. Changing the selected photo cancels obsolete work. Batch export reuses the open photo’s full-quality development and requests full quality directly for other photos. Neither the temporary interpolation mode nor a second copy of the RAW is saved in the project.
 
 This shortens the wait to start editing. Both passes unpack the file. Total CPU time and peak memory can increase. On this sample each native RGBA16 buffer takes about 199 MiB and each Fit buffer about 33 MiB, before decoder memory, canvases and GPU textures.
 
@@ -21,7 +21,7 @@ The test used the [Fujifilm X-T4 lossless 14-bit RAF, sample 3914](https://raw.p
 | Chrome 159 | 1.887 s | 12.757 s | 85% |
 | WebKit 26 | 1.433 s | 10.475 s | 86% |
 
-In a separate editor check, the **Refining…** control appeared 2.30 s after file selection in Chrome and 1.80 s in WebKit. We changed exposure, requested a Display P3 PNG during refinement and repeated the export after refinement. Both requests used the same full-quality pass. Within each browser, the two 1080 × 721 files matched byte for byte. The [PNG reader](../tests/read-png.js) verified the embedded profile and 16-bit row data. Reloading and switching photos during the next development also succeeded.
+In a separate editor check, the **Refining…** control appeared 2.30 s after file selection in Chrome and 1.80 s in WebKit. We changed exposure, loaded the matching DCP, set 5500 K and 63% reconstruction, then requested a Display P3 PNG during refinement and repeated the export after refinement. Both requests used the same full-quality pass. Within each browser, the two 1080 × 721 files matched byte for byte. The [PNG reader](../tests/read-png.js) verified the embedded profile and 16-bit row data. Reloading and switching photos during the next development also succeeded. Cancelling and resuming a batch while refining produced a valid ZIP in each browser, with two decoder workers total.
 
 For a local comparison, run `npm start` and open the [RAW performance page](http://127.0.0.1:4173/tests/raw-performance.html). Measure **Scene linear · interactive** and **Scene linear · full** on the same file. This page isolates each pass and reports the first GPU render separately. Check for **X-Trans preview** in the first result to confirm that the shortcut applied.
 
