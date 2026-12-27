@@ -15,6 +15,8 @@ export function createScene(gl,u,engine){
   gl.texStorage2D(sampler,1,gl.R32F,2048,2)
   gl.uniform1i(u.peakTable,4)
   gl.activeTexture(gl.TEXTURE0)
+  // Raster P3 can be on screen before any scene-linear camera source.
+  gl.uniformMatrix3fv(u.toSRGB,false,engine.scenePlan().output)
   let curveKey,source,base
   function bind(scene,s,options,hasGrade){
     gl.uniform1i(u.sceneLinear,!!scene)

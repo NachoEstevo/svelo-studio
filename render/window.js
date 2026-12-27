@@ -1,3 +1,4 @@
+import {p3Context} from './p3.js'
 import {uploadRaw} from '../lib/raw-upload.js'
 import { geometry, sourceBounds, sourceSize } from './geometry.js'
 import { createTexture, upload } from './pipeline.js'
@@ -58,7 +59,8 @@ export function createWindow(gl, limit) {
       const scratch = document.createElement('canvas')
       scratch.width = rect.w
       scratch.height = rect.h
-      const ctx = scratch.getContext('2d')
+      scratch.p3=source.p3
+      const ctx = source.p3?p3Context(scratch):scratch.getContext('2d')
       ctx.imageSmoothingQuality = 'high'
       if (rect.width === sourceSize(source).width) {
         ctx.drawImage(source, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h)

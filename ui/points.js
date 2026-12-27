@@ -34,7 +34,7 @@ async function limitSubject(ctx,{x,y}) {
 export function addSample(ctx,x,y) {
   if(ctx.sampling==='subject')return limitSubject(ctx,{x,y})
   const rgb=ctx.sampleBase(x,y)
-  const space=ctx.scene?'display-p3':undefined
+  const space=ctx.workingP3?'display-p3':undefined
   if(!rgb||oklch(rgb,space)[1]<.004) {
     ctx.notify('Choose a colored area away from white, gray or transparent pixels.')
     return

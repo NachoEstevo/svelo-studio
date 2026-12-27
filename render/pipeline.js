@@ -1,3 +1,4 @@
+import {uploadP3} from './p3.js'
 import {createScene,creativeGrade} from './scene.js'
 import {bindOptics} from './optics.js'
 import {createBrushes} from './brush.js'
@@ -33,6 +34,7 @@ export function createTexture(gl, target = gl.TEXTURE_2D) {
 
 export function upload(gl, texture, image) {
   if(image.raw16)return uploadRaw(gl,texture,image)
+  if(image.p3)return uploadP3(gl,texture,image)
   gl.bindTexture(gl.TEXTURE_2D, texture)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
   if (gl.getError() !== gl.NO_ERROR) throw Error('Unable to upload the photo to the GPU.')
@@ -158,7 +160,7 @@ export function createPipeline(gl, engine) {
     gl.uniform1i(u.overlay, options.maskOverlay ?? -1)
     masks(gl, u, settings.masks)
     brushes.bind(settings.masks||[],ratio)
-    bindPoints(gl,u,settings,input.scene?{...options,wide:true}:options)
+    bindPoints(gl,u,settings,input.scene||input.p3?{...options,wide:true}:options)
     proof.bind(options.proof)
     gl.uniform2f(u.grainShape,settings.grainSize??1,(settings.roughness??50)/100)
     gl.viewport(0, 0, tile.w, tile.h)

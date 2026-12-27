@@ -6,6 +6,7 @@
 <canvas></canvas>
 <pre></pre>
 <script type="module">
+import {openLibrary,decodePhoto} from '../lib/library.js'
 import {decodeRaw} from '../lib/raw.js'
 import {dngFixture} from './raw-fixture.js'
 import {createRenderer} from '../render/index.js'
@@ -78,7 +79,8 @@ try{
   } else log('Display P3 unavailable. Preview remains in sRGB.')
   if(r.highPrecision){
     const options={type:'image/png',bitDepth:16,colorSpace:'display-p3'}
-    const row=await readRow(await r.exportImage(wide,{rolloff:0},options),1024,100,true)
+    const png=await r.exportImage(wide,{rolloff:0},options)
+    const row=await readRow(png,1024,100,true)
     const patch=row.slice(2000,2003)
     check('Export from the same linear buffer reaches the reference P3 patch · '+patch,near(patch,[22880,59391,22880],90))
     r.draw(settings)
@@ -90,6 +92,32 @@ try{
   r.display.set('srgb')
   r.draw({rolloff:0})
   check('Switching back restores sRGB values',near(green(),narrow))
+  if(r.highPrecision&&r.display.supported){
+    const db='luma-p3-test-'+Date.now()
+    const library=await openLibrary(undefined,db)
+    try{
+      const png=await r.exportImage(wide,{rolloff:0},{type:'image/png',bitDepth:16,colorSpace:'display-p3'})
+      const file=new File([png],'wide.png',{type:'image/png'})
+      const item=await library.add(file,true)
+      const raster=library.takePreview(item.id)
+      check('Tagged P3 export reimports in P3',raster.p3&&item.data.process==='p3')
+      r.setSource(raster)
+      r.display.set('display-p3')
+      r.draw()
+      check('Reopened image retains out-of-sRGB green · '+green(),near(green(),[89,231,89],2))
+      r.display.set('srgb')
+      r.draw()
+      check('Reopened image converts to the narrow display',near(green(),narrow,3))
+      const reopened=await decodePhoto(await library.original(item.id),item.data.process)
+      const out=await r.exportImage(reopened,{},{type:'image/png',bitDepth:16,colorSpace:'display-p3'})
+      const row=await readRow(out,1024,100,true)
+      const patch=row.slice(2000,2003).map(v=>Math.round(v/257))
+      check('Re-export keeps the embedded P3 primaries',near(patch,[89,231,89],2))
+    }finally{
+      library.dispose()
+      indexedDB.deleteDatabase(db)
+    }
+  }
   document.body.dataset.result='pass'
 }catch(e){
   document.body.dataset.result='fail'

@@ -40,9 +40,10 @@ export async function exportImage(gl, pipeline, source, settings, options = {}) 
   // The input can exceed MAX_TEXTURE_SIZE. Upload overlapping tiles and render
   // into a separate target to leave the live preview and its histogram untouched.
   const scratch = document.createElement('canvas')
-  const ctx = scratch.getContext('2d',wide?{colorSpace:'display-p3',willReadFrequently:true}:{})
-  if(wide&&!source.raw16&&ctx.getContextAttributes?.().colorSpace!=='display-p3') {
-    png.abort()
+  scratch.p3=!!(wide||source.p3)&&!source.raw16
+  const ctx = scratch.getContext('2d',scratch.p3?{colorSpace:'display-p3',willReadFrequently:true}:{})
+  if(scratch.p3&&ctx?.getContextAttributes?.().colorSpace!=='display-p3') {
+    png?.abort()
     throw Error('Display P3 is unavailable in this browser.')
   }
   const texture = createTexture(gl)
@@ -66,16 +67,10 @@ export async function exportImage(gl, pipeline, source, settings, options = {}) 
           scratch.height = rect.h
           ctx.imageSmoothingQuality = 'high'
           ctx.drawImage(source, -rect.x, -rect.y, w, h)
-          if(wide) {
-            // Read P3 bytes explicitly. Browser WebGL uploads from a canvas may convert to sRGB.
-            const sourcePixels=ctx.getImageData(0,0,rect.w,rect.h,{colorSpace:'display-p3'})
-            if(sourcePixels.colorSpace!=='display-p3')throw Error('Display P3 readback unavailable.')
-            gl.bindTexture(gl.TEXTURE_2D,texture)
-            gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,rect.w,rect.h,0,gl.RGBA,gl.UNSIGNED_BYTE,sourcePixels.data)
-          } else upload(gl, texture, scratch)
+          upload(gl, texture, scratch)
         }
         target.bind(tile.w, tile.h)
-        pipeline.draw(texture, settings, view, { ...rect, width: w, height: h,scene:source.scene }, tile, { readback: true,wide,toP3:wide })
+        pipeline.draw(texture, settings, view, { ...rect, width: w, height: h,scene:source.scene,p3:source.p3 }, tile, { readback: true,wide,toP3:wide })
         const bytes = target.read()
         if(deep)await png.write(tile,bytes)
         else data.putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer), tile.w, tile.h), x, y)

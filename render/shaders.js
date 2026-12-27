@@ -134,7 +134,7 @@ ${sceneShader}
 vec3 outputColor(vec3 c) {
     bool inP3=wide;
     if(proofMode!=0) {
-        c=proofColor(sceneLinear?srgbOutput(c):c);
+        c=proofColor(wide?srgbOutput(c):c);
         inP3=false;
     }
     if(toP3==inP3)return c;
@@ -168,7 +168,7 @@ void main() {
     if(sceneLinear&&(frame.x<split||maskCount>0))
         reference=encodeRGB(renderTone(asShot*raw.rgb,defaultTone));
     if (frame.x < split || raw.a == 0.0) {
-        if(sceneLinear&&!toP3)reference=srgbOutput(reference);
+        if(wide&&!toP3)reference=srgbOutput(reference);
         if(!wide&&toP3)reference=p3Output(reference);
         pixel = deliver(reference,raw.a);
         return;
