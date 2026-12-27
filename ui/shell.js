@@ -41,6 +41,7 @@ export function mount() {
     <section id="stage" aria-label="Photo preview">
       <div id="surface"><canvas id="preview" role="img"></canvas><div id="overlay"></div><i id="probe-pin" hidden></i><i id="point-pin" hidden></i></div>
       <div id="busy" hidden></div>
+      <div id="import-status" role="status" hidden><span></span><button id="stop-import" title="Stop after current photo">Stop</button></div>
       <div id="problem" hidden></div>
       <div id="before" hidden>Original</div>
     </section>

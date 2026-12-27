@@ -52,6 +52,21 @@ async function verify(renderer) {
   const sample = (x=.25,y=.25)=>renderer.sample(x,y)
   renderer.draw()
   check('Neutral color',same(sample(),swatches[0]))
+  const loss = canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
+  if(loss) {
+    await new Promise(resolve=>{
+      canvas.addEventListener('webglcontextlost',event=>{
+        event.preventDefault()
+        setTimeout(()=>loss.restoreContext(),120)
+      },{once:true})
+      canvas.addEventListener('webglcontextrestored',resolve,{once:true})
+      loss.loseContext()
+    })
+    renderer.restore()
+    renderer.setSource(source)
+    renderer.draw()
+    check('Context recovery restores the same pixels',same(sample(),swatches[0]))
+  }
   check('Alpha',same(sample(.51,.51),[255,0,0,102]))
   check('Color sample skips translucent pixels', renderer.inspect(.515,.52)===null)
   const bins = renderer.histogram()

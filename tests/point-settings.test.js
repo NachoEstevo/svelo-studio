@@ -27,3 +27,17 @@ test('CSS OKLCH reference and neutral axis',()=>{
   assert(Math.abs(l-.62796)<.00001&&Math.abs(c-.25768)<.00001&&Math.abs(h*180/Math.PI-29.2339)<.001)
   assert(oklch([243,243,243])[1]<1e-6)
 })
+
+test('An overfull grade cannot silently truncate its only active sample or change the target',()=>{
+  const p=newPoint([150,80,70],true)
+  const target={...defaults(),points:[{...p,mask:0}],masks:[{}]}
+  const before=structuredClone(target)
+  const style={exposure:2,points:Array.from({length:6},(_,i)=>({...p,enabled:i===5}))}
+  assert.throws(()=>applyStyle(target,style),/Too many Point Color/)
+  assert.deepEqual(target,before)
+  style.points.shift()
+  applyStyle(target,style)
+  assert.equal(target.points.length,6)
+  assert.equal(target.points[4].enabled,true)
+  assert.equal(target.points[5].mask,0)
+})

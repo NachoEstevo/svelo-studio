@@ -58,7 +58,8 @@ export function stylesPanel(panel,ctx) {
     row.firstChild.classList.toggle('chosen',historyLabel(current.label,saved)==='Preset · '+name)
     canvases.push(row.querySelector('canvas'))
     row.firstChild.onclick=()=>{
-      applyStyle(ctx.s,styleFrom({...defaults(),...settings}))
+      try {applyStyle(ctx.s,styleFrom({...defaults(),...settings}))}
+      catch(error){return ctx.notify(error.message,5500)}
       ctx.commit('Preset · '+name)
       list.querySelectorAll('button.style').forEach(b=>b.classList.toggle('chosen',b===row.firstChild))
     }

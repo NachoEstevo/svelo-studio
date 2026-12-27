@@ -14,12 +14,17 @@ export async function createRenderer(canvas) {
 
   const limit = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE))
   const highPrecision=!!gl.getExtension('EXT_color_buffer_float')&&typeof CompressionStream!=='undefined'
-  const pipeline = createPipeline(gl, engine)
-  const texture = createTexture(gl)
-  const preview = createTarget(gl)
-  const patch = createTarget(gl)
-  const zoom = createWindow(gl, limit)
-  let input, original, frame
+  let pipeline,texture,preview,patch,zoom,input,original,frame
+  function restore(){
+    if(highPrecision)gl.getExtension('EXT_color_buffer_float')
+    pipeline=createPipeline(gl,engine)
+    texture=createTexture(gl)
+    preview=createTarget(gl)
+    patch=createTarget(gl)
+    zoom=createWindow(gl,limit)
+    input=original=frame=null
+  }
+  restore()
 
   function setSource(image, fullSize) {
     const { width, height } = sourceSize(image)
@@ -134,7 +139,7 @@ export async function createRenderer(canvas) {
   }
 
   return {
-    engine, highPrecision, limit, setSource, draw, histogram, sample, sampleOriginal, inspect, dispose,
+    engine, highPrecision, limit, restore, setSource, draw, histogram, sample, sampleOriginal, inspect, dispose,
     bakeColor: settings=>bakeColor(gl,pipeline,engine,settings,highPrecision),
     sampleBase: (x,y)=>samplePatch(x,y,false,true),
     exportImage: (original, settings, options) => exportImage(gl, pipeline, original, structuredClone(settings), options),

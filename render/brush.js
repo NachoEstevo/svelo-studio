@@ -1,5 +1,9 @@
 // Strokes use normalized upright coordinates so they can be replayed at any zoom.
 const bitmaps=new Map()
+export function masksReady(settings) {
+  return !settings.masks?.some(m=>m.type==='brush'&&m.bitmap&&!bitmaps.has(m.bitmap))
+}
+
 export async function prepareMasks(settings) {
   for(const mask of settings.masks||[]) {
     const url=mask.bitmap

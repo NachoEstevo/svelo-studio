@@ -1,6 +1,7 @@
 import {addBitmapMask} from './ui/brush.js'
 import {prepareMasks} from './render/brush.js'
-import {isRaw,rawAccept} from './lib/raw.js'
+import {addPhotos} from './ui/import.js'
+import {rawAccept} from './lib/raw.js'
 import {setupProof} from './ui/proof.js'
 import {applySettings} from './lib/batch.js'
 import {createRenderer} from './render/index.js'
@@ -14,7 +15,7 @@ import {dialogs,shortcuts as showShortcuts} from './ui/dialogs.js'
 
 mount()
 const ctx={mode:'edit',maskIndex:0,ratio:0,split:.5,notify,commit,refresh,jump,switchMode,toggleClip}
-let library,loadId=0,clipboard,importing=false
+let library,loadId=0,clipboard
 
 let hideSamples=false
 try{hideSamples=localStorage.getItem('luma-hide-demos')==='yes'}catch{}
@@ -128,29 +129,6 @@ async function select(photo) {
   }finally{if(token===loadId) $('busy').hidden=true}
 }
 
-async function add(files) {
-  if(!files.length||importing) return
-  if(files.length===1&&/\.luma(?:-sidecar)?$/i.test(files[0].name)) {
-    return (await import('./ui/project.js')).openProject(ctx,files[0])
-  }
-  importing=true
-  let first,failed=0,failure=''
-  for(const file of files) {
-    try {
-      if(!isRaw(file)&&!/^(image\/(jpeg|png|avif|webp|heic|heif))$/i.test(file.type)&&!/[.](jpe?g|png|webp|avif|heic|heif)$/i.test(file.name)) throw Error()
-      if(isRaw(file))notify('Developing '+file.name+'…',3000)
-      const photo=await library.add(file,!first)
-      if(!first) {first=photo;await select(first)}
-      else if(files.length>20) notify('Importing '+file.name,1500)
-    }catch(error){failed++;failure=error.message}
-  }
-  importing=false
-  if(first&&files.length>1) gallery()
-  if(failed===1&&failure)notify(failure,5500)
-  else if(failed) notify('Unable to open '+failed+' file(s). Try JPEG, PNG or WebP.',5000)
-  else if(files.length>1) notify(files.length+' photos imported')
-}
-
 function showMenu(visible) {
   $('menu').hidden=!visible
   $('file-menu').setAttribute('aria-expanded',visible)
@@ -169,7 +147,7 @@ function wire() {
   $('file-menu').onclick=()=>showMenu($('menu').hidden)
   document.addEventListener('click',e=>{if(!e.target.closest('#file-menu')) showMenu(false)})
   $('import').onclick=$('add').onclick=()=>$('files').click()
-  $('files').onchange=e=>{add([...e.target.files]);e.target.value=''}
+  $('files').onchange=e=>{addPhotos([...e.target.files],ctx);e.target.value=''}
   window.ondragover=e=>{
     if(!e.dataTransfer.types.includes('Files')||$('dialog').open) return
     e.preventDefault()
@@ -179,7 +157,7 @@ function wire() {
   window.ondrop=e=>{
     e.preventDefault()
     $('drop').hidden=true
-    if(!$('dialog').open) add([...e.dataTransfer.files])
+    if(!$('dialog').open) addPhotos([...e.dataTransfer.files],ctx)
   }
   $('examples').onclick=()=>{
     hideSamples=!hideSamples
@@ -207,7 +185,8 @@ function wire() {
   }
   $('paste').disabled=true
   $('paste').onclick=()=>{
-    applyStyle(ctx.s,clipboard)
+    try {applyStyle(ctx.s,clipboard)}
+    catch(error){return notify(error.message,5500)}
     commit('Paste settings');refresh()
   }
   window.onkeydown=keyDown

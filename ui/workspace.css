@@ -114,3 +114,6 @@ dialog h3{font-size:13px;margin:20px 0 8px}
 #inspection .hint{font-size:11px;margin-top:6px}
 @media(max-width:980px){#sample-values{font-size:10.5px}.sample-row{grid-template-columns:13px 35px auto 1fr}}
 @media(max-height:720px){#inspection{margin-bottom:5px}#inspection .hint{display:none}}
+#import-status{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;max-width:90%;border:1px solid #ffffff25;border-radius:9px;padding:9px 13px;background:#18191bf5;box-shadow:0 3px 12px #0004}
+#import-status span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stop-import{min-height:22px;color:var(--lime);font-size:12px}
