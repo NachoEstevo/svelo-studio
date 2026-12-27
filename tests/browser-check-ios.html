@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Svelo · Safari diagnostic</title>
+<link rel="icon" href="../assets/svelo.svg">
+<style>
+body{margin:0;background:#16181a;color:#f2f5f4;font:15px/1.5 system-ui}
+iframe{display:block;width:100vw;height:100dvh;border:0}
+details{position:fixed;bottom:0;left:0;right:0;background:#16181af7;max-height:90dvh;overflow:auto;padding:15px}
+summary{font-weight:600;cursor:pointer}
+button{font:inherit;padding:9px 16px;background:#89dfd4;color:#141718;border:0;border-radius:8px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+</style>
+<iframe title="Isolated test studio"></iframe>
+<details open><summary>Check mobile editing</summary>
+<p>Run on a fresh local port or disposable simulator. This check uses bundled photographs and writes a test library to this origin. It uses synthetic touch events, reads the exported files before saving and stops if the origin already has data.</p>
+<button>Run check</button>
+<pre role="status"></pre>
+</details>
+<script type="module">
+import {decodePng16} from '../lib/png-input.js'
+const frame=document.querySelector('iframe')
+const log=text=>document.querySelector('pre').textContent+=text+'\n'
+const check=(value,message)=>{if(!value)throw Error(message)}
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+const q=selector=>frame.contentDocument.querySelector(selector)
+async function until(condition,name) {
+  for(let stop=Date.now()+30000;Date.now()<stop;){
+    if(condition())return
+    await pause(75)
+  }
+  throw Error('Timed out waiting for '+name)
+}
+async function click(selector) {
+  await until(()=>q(selector)&&!q(selector).disabled,selector)
+  q(selector).click()
+  await pause(100)
+}
+function input(selector,value) {
+  const el=q(selector)
+  el.value=value
+  for(const type of ['input','change'])el.dispatchEvent(new Event(type,{bubbles:true}))
+}
+function pointer(target,type,x,y) {
+  const box=q('#surface').getBoundingClientRect()
+  target.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerType:'touch',
+    pointerId:37,button:0,buttons:1,isPrimary:true,clientX:box.left+x*box.width,clientY:box.top+y*box.height}))
+}
+async function trace() {
+  const surface=q('#surface')
+  // A dispatched pointer has no native capture. Scope the stand-in to
+  // the synthetic stroke and let the real application handle its events.
+  surface.setPointerCapture=()=>{}
+  try {
+    pointer(surface,'pointerdown',.3,.27)
+    for(let i=1;i<=18;i++)pointer(surface,'pointermove',.3+.019*i,.27-.002*i)
+    pointer(surface,'pointerup',.65,.23)
+    pointer(surface,'lostpointercapture',.65,.23)
+  } finally {delete surface.setPointerCapture}
+  await until(()=>q('#repair-select')?.selectedOptions[0]?.textContent==='Patch 1 of 1','Patch')
+  await click('#undo')
+  check(!q('#repair-select'),'Patch undo failed')
+  await click('#redo')
+  check(q('#repair-select'),'Patch redo failed')
+}
+
+async function exports() {
+  const files=[]
+  frame.contentDocument.addEventListener('click',event=>{
+    const a=event.target.closest('a[download]')
+    if(!a)return
+    event.preventDefault()
+    files.push(fetch(a.href).then(r=>r.blob()))
+  },true)
+  for(const format of ['png','png16']){
+    await click('#export')
+    check(q('#format option[value='+format+']'),format+' unavailable')
+    input('#format',format)
+    input('#edge','-1')
+    input('#custom',700)
+    const wide=format==='png16'&&!q('#space-box').hidden
+    if(wide)input('#output-space','display-p3')
+    await click('#download')
+    await until(()=>files.length,format)
+    const blob=await files.shift()
+    const image=await createImageBitmap(blob)
+    try {
+      check(image.width===700&&image.height===467,'Unexpected export size')
+      const ctx=document.createElement('canvas').getContext('2d')
+      ctx.drawImage(image,0,0)
+      const [r,g,b]=ctx.getImageData(10,10,1,1).data
+      check(b>g&&g>r&&b-r>32,'The exported sky is missing')
+    } finally {image.close()}
+    const bytes=new Uint8Array(await blob.arrayBuffer())
+    check(bytes[24]===(format==='png'?8:16),'Unexpected PNG depth')
+    if(format==='png16'){
+      const output=await decodePng16(bytes)
+      check(output.colorSpace===(wide?'display-p3':'srgb'),'Unexpected PNG profile')
+    }
+    log('PNG '+bytes[24]+' · 700 × 467 · '+blob.size+' bytes')
+  }
+}
+
+async function openStudio() {
+  frame.src='../?test='+Date.now()
+  await new Promise(resolve=>{frame.onload=resolve})
+  await until(()=>q('#fold-optics')&&q('#busy').hidden,'studio')
+  const gl=q('#preview').getContext('webgl2')
+  check(gl,'WebGL 2 is unavailable')
+  log('WebGL 2 · '+gl.getParameter(gl.MAX_TEXTURE_SIZE)+' px · '+(gl.drawingBufferColorSpace||'srgb'))
+  return gl
+}
+async function run() {
+  check(indexedDB.databases,'This browser cannot check for existing libraries.')
+  check(!localStorage.length&&!(await indexedDB.databases()).length,'Use an empty browser profile or a fresh local port.')
+  log(navigator.userAgent)
+  const gl=await openStudio()
+  input('[aria-label=Exposure][type=range]',.53)
+  check(q('[aria-label="Exposure value"]').value==='+0.53','Exposure failed')
+  await click('#masks')
+  await click('#new-sky')
+  await click('#replace-sky')
+  await click('button[data-sky=blue]')
+  await click('#sky-flip')
+  await click('#new-radial')
+  await click('#edit')
+  if(!q('#patch-tool'))await click('#fold-optics')
+  await click('#patch-tool')
+  await trace()
+  input('#zoom',100)
+  log('Exposure · Sky · Flip · Radial · Patch · undo · redo · 100%')
+  await exports()
+  check(!gl.isContextLost()&&!gl.getError(),'Graphics error during export')
+  const next=await openStudio()
+  await click('#masks')
+  check(q('#mask-list').innerText.includes('Radial 2'),'Masks failed to reopen')
+  await click('#edit')
+  await click('#thumb-demo-2')
+  await until(()=>q('#filename').innerText==='Manatí.jpg'&&q('#busy').hidden,'shoreline')
+  await click('#masks')
+  await click('#more-scenery')
+  await click('[data-select=water]')
+  await until(()=>q('#mask-list').innerText.includes('Water 1'),'Water')
+  log('Reopened masks · Water')
+  await click('#edit')
+  const dt=new DataTransfer()
+  const photo=await (await fetch('../assets/photos/portrait.jpg')).blob()
+  dt.items.add(new File([photo],'Test portrait.jpg',{type:'image/jpeg'}))
+  q('#files').files=dt.files
+  q('#files').dispatchEvent(new Event('change'))
+  await until(()=>q('#filename').innerText==='Test portrait.jpg'&&q('#busy').hidden,'import')
+  await click('#masks')
+  for(const [i,name] of ['People','Face','Hair','Skin','Clothes','Subject'].entries()){
+    if(name==='Subject'){
+      await click('#new-subject')
+      pointer(q('.masks-area'),'pointerdown',.5,.56)
+    }else{
+      await click('#new-portrait')
+      await click('[data-select='+name.toLowerCase()+']')
+    }
+    await until(()=>q('#mask-list').innerText.includes(name+' '+(i+1)),name)
+    log(name+' '+(i+1))
+  }
+  check(!next.isContextLost()&&!next.getError(),'Graphics error during portrait masks')
+}
+document.querySelector('button').onclick=async event=>{
+  event.target.disabled=true
+  document.querySelector('p').hidden=true
+  document.querySelector('details').open=false
+  try {
+    await run()
+    document.body.dataset.result='pass'
+    document.querySelector('summary').textContent='Checks passed'
+  } catch(error) {
+    document.body.dataset.result='fail'
+    document.querySelector('summary').textContent='Check stopped'
+    log(error.message)
+  } finally {document.querySelector('details').open=true}
+}
+</script>
+</html>

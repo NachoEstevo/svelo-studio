@@ -128,7 +128,7 @@ Use Ctrl in place of ⌘ on Windows and Linux.
 
 | Area | Current support |
 | --- | --- |
-| Browser | WebAssembly, WebGL 2 with hardware acceleration, IndexedDB and local storage. Tested on macOS with Chrome 159 and WebKit 26. Mobile layouts have been checked in emulation. |
+| Browser | WebAssembly, WebGL 2 with hardware acceleration, IndexedDB and local storage. [Tested on macOS](docs/browser-check/README.md) with Chrome, Brave, Firefox and WebKit. Mobile checks include iOS Simulator and emulated touch layouts. |
 | Import | JPEG, PNG, WebP and AVIF through browser decoders. The [16-bit reader](docs/raster.md) supports PNG and classic RGB TIFF in sRGB or Display P3. HEIC and HEIF depend on browser and OS. LibRaw handles supported camera formats, including tested CR2, ARW, NEF, RAF and generated DNG fixtures. Model, shooting mode and compression matter. |
 | Export | Tagged sRGB JPEG and PNG. WebP and 16-bit exports depend on browser and GPU capabilities. Tagged 16-bit PNG and TIFF support sRGB and Display P3 for individual photos and batches. Source EXIF is omitted from rendered photos. |
 | Color | New RAWs use a floating-point linear P3 transform. Native P3 preview depends on browser and display support. Tagged P3 JPEG, PNG and WebP can retain their gamut through browser decoding. [Printer proofing](docs/proof.md) accepts sRGB and Display P3. Output is SDR. |
