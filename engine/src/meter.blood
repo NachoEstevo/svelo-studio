@@ -78,7 +78,7 @@ pub fn scene_meter(s: [f32], rgba: [u16], mut out: [f32]) {
     scene_map_meter(s, rgba, s[0..0], mut empty, false, mut out)
 }
 
-// A separate zero-EV transform makes Auto deterministic if pressed twice.
+// Auto measures from zero user EV, retaining the optional profile baseline.
 // The live over-white count follows the same exposed matrix as the shader.
 @export("scene_map_meter")
 pub fn scene_map_meter(s: [f32], rgba: [u16], map: [f32], mut cache: [f32], reuse: bool, mut out: [f32]) {
@@ -87,7 +87,7 @@ pub fn scene_map_meter(s: [f32], rgba: [u16], map: [f32], mut cache: [f32], reus
     let base: [f32; 58] = [0.0; 58]
     let neutral: [f32; 24] = [0.0; 24]
     for i in 0..24 { neutral[i] = s[i] }
-    neutral[6] = 0.0
+    neutral[6] = if s.len() > 27 { s[27] } else { 0.0 }
     scene_plan(s, mut current)
     scene_plan(neutral, mut base)
     let luma_count: [u32; 2048] = [0; 2048]
@@ -126,5 +126,5 @@ pub fn scene_map_meter(s: [f32], rgba: [u16], map: [f32], mut cache: [f32], reus
     out[0] = (100.0 * auto_ev(s, gray, peak)).round()
     out[1] = over.to_f32() / n.to_f32()
     out[2] = if s[24] > 0.0 { clipped.to_f32() / n.to_f32() } else { -1.0 }
-    out[3] = peak * s[6].exp2()
+    out[3] = peak * (s[6] - neutral[6]).exp2()
 }

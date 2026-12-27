@@ -56,22 +56,24 @@ The 2,927 declared tone curves contained **7 to 256 input/output pairs**, with a
 
 Only 49 profiles carried a hue/saturation map, a look table and a tone curve together. A further 1,065 declared a map and a look table without a curve. A reader should treat each stage as optional. In particular, an absent profile curve leaves the application's own rendering behavior undetermined.
 
-One profile declared a `ProfileGainTableMap2`. The 2,252 baseline exposure offsets used TIFF type 10 (signed rational). Adobe lists RATIONAL for that tag while describing a signed EV adjustment. A future reader should handle both representations and reject zero denominators. The survey measured only the stored type. [DNG baseline exposure offset][encoding]
+One profile declared a `ProfileGainTableMap2`. The 2,252 baseline exposure offsets used TIFF type 10 (signed rational). Adobe lists RATIONAL for that tag while describing a signed EV adjustment. Svelo handles both representations and rejects zero denominators. The survey measured only the stored type. [DNG baseline exposure offset][encoding]
 
 ## Implications for Svelo
 
 1. **Keep input color spaces explicit.** A DNG color matrix maps XYZ to a camera basis. For the reverse path, follow the forward-matrix or adaptation branch specified for that camera. The [camera path](white-balance.md) now reads dual-illuminant matrices for supported RAWs. The [primary controls](../engine/src/calibration.blood) remain a separate creative adjustment in linear sRGB. [DNG camera conversion][conversion]
 2. **Separate interpolation between lights from interpolation within a table.** Svelo’s [HueSatMap path](huesat.md) uses the calibration weights to blend two tables or applies a single table across both lights. It samples HSV corrections in ProPhoto coordinates before exposure. Hue wraps. Saturation is the fastest-varying index. The correction adds a hue offset and multiplies saturation and value. Svelo's [.cube path](../engine/src/cube.blood) samples output RGB with red varying fastest. [DNG mapping procedure][application]
-3. **Keep processing order testable.** The profile look belongs after exposure compensation and before the profile curve. For SDR, profile tone pairs use linear coordinates and the specification recommends cubic splines. Svelo's [editable curves](../engine/src/curves.blood) use shape-preserving Hermite interpolation in its sRGB editing pipeline. Retain that behavior for existing projects and test a future RAW path independently. [DNG look table][look] and [tone curve][curve]
-4. **Preserve earlier edits.** Newly selected profiles enable a supported SDR map automatically. [Earlier projects](project.md) keep their original input transform with the map off. Separate profile look tables, tone curves, exposure offsets and HDR map processing remain outside the [supported camera input](camera-profile-input.md).
+3. **Keep processing order testable.** The profile look belongs after exposure compensation and before the profile curve. For SDR, profile tone pairs use linear coordinates and the specification recommends cubic splines. The [profile curve](../engine/src/look.blood) uses a natural spline. Svelo's [editable curves](../engine/src/curves.blood) keep their separate shape-preserving Hermite interpolation in the sRGB editing pipeline. [DNG look table][look] and [tone curve][curve]
+4. **Preserve earlier edits.** Newly selected profiles enable a supported SDR calibration map automatically. [Earlier projects](project.md) keep their original input transform. [Profile rendering](profile-look.md) starts with the separate look table, tone curve and exposure offset off. HDR tables and curves remain outside the [supported camera input](camera-profile-input.md).
 
 ## Test the production reader
 
-Run `node tests/profile-sweep.mjs "/Library/Application Support/Adobe/CameraRaw/CameraProfiles"` or supply another local folder. This second check reads the actual matrices and supported map payloads through Svelo’s parser. It prints aggregate counts only.
+Run `node tests/profile-sweep.mjs "/Library/Application Support/Adobe/CameraRaw/CameraProfiles"` or supply another local folder. This second check reads the actual matrices, tables, curves and exposure offsets through Svelo’s parser. It prints aggregate statistics only.
 
 In the installation surveyed above, the reader accepted 4,296 three-channel profiles and skipped eight four-channel profiles. All 1,119 mapped profiles parsed successfully. The sweep counted four with one table (`oneMap`), 1,115 with two (`twoMaps`) and zero warnings (`mapWarnings`). Only profiles with map tags enter the table checks. A warning means the reader kept the matrices and skipped an unsupported or malformed map.
 
 The sweep also computed camera matrices at ten temperatures and five tints using synthetic camera gains. All 214,800 combinations produced finite matrices. The solver limited the requested white in 21,480 cases. These counts check parsing and matrix stability. [Generated color patches](huesat.md#verification) test the map calculations separately. Measuring camera accuracy still requires a known target under controlled illumination.
+
+The [profile rendering tests](profile-look.md#verification) covered 4,266 supported looks, 2,902 curves and 2,252 offsets. The 25 profiles with HDR data retained their matrices and exposure offsets. Their HDR tables and curves were skipped.
 
 ## Reproduce the survey
 

@@ -1,4 +1,5 @@
 import {createHueSatMaps,hueSatShader} from './huesat.js'
+import {createProfileLook,profileLookShader} from './profile-look.js'
 import {rawDefaults} from '../lib/settings.js'
 
 // Blood builds the camera and exposure transforms and the luminance response.
@@ -21,6 +22,7 @@ export function createScene(gl,u,engine){
   // Raster P3 can be on screen before any scene-linear camera source.
   gl.uniformMatrix3fv(u.toSRGB,false,engine.scenePlan().output)
   const maps=createHueSatMaps(gl,u)
+  const profile=createProfileLook(gl,u)
   let curveKey,source,base
   function bind(scene,s,options,hasGrade){
     gl.uniform1i(u.sceneLinear,!!scene)
@@ -39,6 +41,7 @@ export function createScene(gl,u,engine){
       source=scene
     }
     maps.bind(plan.map,base.map)
+    profile.bind(plan.profile)
     gl.uniformMatrix3fv(u.develop,false,plan.balanced)
     gl.uniform4fv(u.tone,plan.tone)
     gl.uniform4f(u.rawAdjust,(s.saturation||0)/100,(s.vibrance||0)/100,(s.recovery??rawDefaults.recovery)/100,rawDefaults.recovery/100)
@@ -54,7 +57,7 @@ export function createScene(gl,u,engine){
     gl.activeTexture(gl.TEXTURE0)
     curveKey=key
   }
-  return {bind,dispose(){maps.dispose();gl.deleteTexture(texture)}}
+  return {bind,dispose(){maps.dispose();profile.dispose();gl.deleteTexture(texture)}}
 }
 
 export const sceneUniforms=`
@@ -72,6 +75,7 @@ float peak(vec3 v) {return max(v.x,max(v.y,v.z));}
 float p3Y(vec3 c) {return dot(c,vec3(.22897456,.69173852,.07928691));}
 
 ${hueSatShader}
+${profileLookShader}
 
 // The first gamut limit in the RAW path. Reduce chroma towards an equal-Y
 // neutral instead of cutting individual channels. Inputs are still linear.
@@ -165,6 +169,6 @@ vec3 sceneColor(vec3 camera,vec3 raw,vec2 coord,vec3 original,out float maskAlph
         float muted=1.-clamp((peak(c)-min(c.x,min(c.y,c.z)))/max(.02,peak(c)),0.,1.);
         c=mix(vec3(p3Y(c)),c,(1.+rawAdjust.x)*(1.+rawAdjust.y*muted*muted));
     }
-    return creative(renderTone(c,tone));
+    return creative(renderTone(applyProfile(c),tone));
 }
 `

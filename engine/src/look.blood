@@ -1,0 +1,105 @@
+namespace color
+
+// DNG ProfileToneCurve uses a natural cubic spline in linear light. Solve
+// for one sixth of each second derivative. Work holds the reduced upper
+// diagonal and right-hand side in pairs, with zero curvature at both ends.
+// Use f64 even though the source knots are floats. Some are close together
+// in the shadows, where subtracting two steep slopes loses precision.
+@export("profile_tone")
+pub fn profile_tone(p: [f32], mut work: [f64], mut table: [f32]) {
+    let end = p.len() - 2
+    work[0] = 0.0
+    work[1] = 0.0
+    work[end+1] = 0.0
+    let i: u64 = 2
+    while i < end {
+        let a = p[i].to_f64() - p[i-2].to_f64()
+        let b = p[i+2].to_f64() - p[i].to_f64()
+        let left = (p[i+1].to_f64() - p[i-1].to_f64()) / a
+        let right = (p[i+3].to_f64() - p[i+1].to_f64()) / b
+        let pivot = 2.0*(a+b) - a*work[i-2]
+        work[i] = b / pivot
+        work[i+1] = (right - left - a*work[i-1]) / pivot
+        i += 2
+    }
+    while i > 2 {
+        i -= 2
+        work[i+1] -= work[i]*work[i+3]
+    }
+
+    // A square-root index gives deep shadows more texture samples. Clamp
+    // at the last knot for profiles which reach full white just before 1.
+    i = 0
+    for j in 0..table.len() {
+        let u = j.to_f64() / (table.len()-1).to_f64()
+        let x = u*u
+        if x >= p[end].to_f64() {
+            table[j] = p[end+1]
+            continue
+        }
+        while x > p[i+2].to_f64() { i += 2 }
+        let h = p[i+2].to_f64() - p[i].to_f64()
+        let t = (x - p[i].to_f64()) / h
+        let s = 1.0 - t
+        let bend = (s*s*s-s)*work[i+1] + (t*t*t-t)*work[i+3]
+        let y = s*p[i+1].to_f64() + t*p[i+3].to_f64() + h*h*bend
+        table[j] = y.clamp(0.0, 1.0).to_f32()
+    }
+}
+
+// The look operates after exposure in linear ProPhoto D50. Compute the
+// two P3 transforms once using the same adaptation as the camera map.
+@export("profile_basis")
+pub fn profile_basis(mut out: [f32]) {
+    let m: [f32; 9] = [0.0; 9]
+    p3_to_srgb(mut m)
+    for i in 0..3 {
+        let p = RGB {
+            r: if i == 0 { 1.0 } else { 0.0 },
+            g: if i == 1 { 1.0 } else { 0.0 },
+            b: if i == 2 { 1.0 } else { 0.0 },
+        }
+        store_column(mut out, 3*i, to_prophoto(transform_rgb(m, 0, p)))
+        store_column(mut out, 9+3*i, srgb_to_p3(from_prophoto(p)))
+    }
+}
+
+priv fn profile_value(table: [f32], x: f32) -> f32 {
+    let pos = x.sqrt() * (table.len()-1).to_f32()
+    let i = std.num.min(pos.to_u64(), table.len()-2)
+    mix(table[i], table[i+1], pos-i.to_f32())
+}
+
+// Map the extremes, then interpolate the middle channel at its original
+// relative position to preserve hue. Apply only the change in SDR space,
+// retaining negative channels and over-white energy for the final shoulder.
+priv fn profile_curve_delta(input: RGB, table: [f32]) -> RGB {
+    let scale = input.r.max(input.g).max(input.b).max(1.0)
+    let c = RGB { r: input.r.max(0.0)/scale, g: input.g.max(0.0)/scale, b: input.b.max(0.0)/scale }
+    let lo = c.r.min(c.g).min(c.b)
+    let hi = c.r.max(c.g).max(c.b)
+    let a = profile_value(table, lo) - lo
+    let b = profile_value(table, hi) - hi
+    let slope = if hi > lo { (b-a)/(hi-lo) } else { 0.0 }
+    RGB {
+        r: scale*(a + slope*(c.r-lo)),
+        g: scale*(a + slope*(c.g-lo)),
+        b: scale*(a + slope*(c.b-lo)),
+    }
+}
+
+// CPU reference for the optional post-exposure, pre-shoulder WebGL stage.
+@export("profile_sample")
+pub fn profile_sample(basis: [f32], look: [f32], curve_lut: [f32], r: f32, g: f32, b: f32, mut out: [f32]) {
+    let c = RGB { r: r, g: g, b: b }
+    let p = transform_rgb(basis, 0, c)
+    let d = RGB { r: 0.0, g: 0.0, b: 0.0 }
+    if look.len() > 0 { d = map_delta(p, look) }
+    if curve_lut.len() > 0 {
+        let mapped = RGB { r: p.r+d.r, g: p.g+d.g, b: p.b+d.b }
+        let t = profile_curve_delta(mapped, curve_lut)
+        d = RGB { r: d.r+t.r, g: d.g+t.g, b: d.b+t.b }
+    }
+    let change = transform_rgb(basis, 9, d)
+    store_column(mut out, 0, RGB { r: c.r+change.r, g: c.g+change.g, b: c.b+change.b })
+}

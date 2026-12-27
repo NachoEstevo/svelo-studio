@@ -4,7 +4,7 @@ A HueSatMap lets a camera profile correct a particular color without shifting th
 
 Open a color RAW and select a matching DCP or the embedded DNG profile. When the profile has a supported map, toggle it to compare the table correction with the same camera matrices. Use **Before** to see the original calibration. For older edits that started with matrices alone, Before keeps that rendering. A project that needs a map may require relinking the original DCP if the browser cached only its matrices.
 
-See [camera profile input](camera-profile-input.md) for supported SDR tables and file limits. DCP look tables, tone curves and baseline exposure offsets remain outside this transform. A creative `.cube` acts later and stays independent of camera calibration. A camera profile alone cannot reproduce every step of another RAW processor.
+See [camera profile input](camera-profile-input.md) for supported SDR tables and file limits. [Profile rendering](profile-look.md) handles the optional DCP look, tone curve and baseline exposure offset independently. A creative `.cube` acts later and stays independent of camera calibration. A camera profile alone cannot reproduce every step of another RAW processor.
 
 ## Processing order
 

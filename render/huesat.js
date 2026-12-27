@@ -1,7 +1,7 @@
 // Each layer stores one profile illuminant. Flattening S → H → V lets a
 // long hue axis fit the minimum WebGL 2 limits. Exact texel fetches preserve
 // float32 profile coefficients even on devices without float filtering.
-function mapTexture(gl,unit) {
+export function mapTexture(gl,unit) {
   const target=gl.TEXTURE_2D_ARRAY
   const texture=gl.createTexture()
   gl.activeTexture(gl.TEXTURE0+unit)

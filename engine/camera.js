@@ -46,6 +46,9 @@ export function cameraSolver(wasm,allocate) {
     const limited=!!k&&(Math.abs(kelvin-k)>.001||Math.abs(wbTint-tint)>.0001)
     const plan={kelvin,wbTint,weight,limited,matrix,neutral:Array.from(result.subarray(12))}
     if(profile?.hueSatMap)plan.map={...profile.hueSatMap,weight}
+    if(profile?.lookTable)plan.lookTable=profile.lookTable
+    if(profile?.toneCurve)plan.toneCurve=profile.toneCurve
+    if(profile?.exposureOffset!=null)plan.exposureOffset=profile.exposureOffset
     if(!sample)cache.set(scene,{id:key,k,tint,plan,source})
     return plan
   }

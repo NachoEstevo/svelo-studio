@@ -125,7 +125,7 @@ async function rewriteManifest(blob,edit) {
   const view = new DataView(bytes.buffer)
   const end = 44+view.getUint32(8,true)
   const data = JSON.parse(await blob.slice(44,end).text())
-  assert.equal(data.renderer,8)
+  assert.equal(data.renderer,9)
   edit(data)
   const manifest = new TextEncoder().encode(JSON.stringify(data))
   view.setUint32(8,manifest.length,true)
@@ -289,5 +289,20 @@ test('Texture recovery is explicit, versioned and confined to a Skin point',asyn
   for(const step of [{skin:false},{recoverTexture:'yes'}]){
     const bad=await rewriteManifest(blob,m=>Object.assign(m.data.history[1].settings.points[0],step))
     await assert.rejects(readProject(bad),/Invalid editing/)
+  }
+})
+
+test('Renderer 9 requires a camera profile for its optional rendering stages',async()=>{
+  const item=photo()
+  item.data.process='scene'
+  const blob=await packProject(item,file)
+  for(const field of ['profileLook','profileTone','profileExposure']){
+    const invalid=await rewriteManifest(blob,m=>{m.data.history[0].settings[field]=true})
+    await assert.rejects(readProject(invalid),/Invalid editing/)
+    const old=await rewriteManifest(blob,m=>{
+      m.renderer=8
+      Object.assign(m.data.history[0].settings,{cameraProfile:'embedded',[field]:true})
+    })
+    await assert.rejects(readProject(old),/damaged/)
   }
 })

@@ -1,6 +1,7 @@
 // Browser bridge for the Blood color engine in src/.
 import { noiseSamples } from './noise.js'
 import { mapWorkspace } from './hue-sat.js'
+import { profileWorkspace } from './look.js'
 import { cameraSolver } from './camera.js'
 import { cubes } from './cube.js'
 
@@ -72,6 +73,7 @@ export async function createEngine(bytes) {
   const grid = allocate(8 * 4)
   const camera = cameraSolver(wasm,allocate)
   const prepareMap = mapWorkspace(wasm,allocate)
+  const profile = profileWorkspace(wasm,allocate,out)
   let capacity = 4096
   let input = allocate(capacity)
   function reserve(size) {
@@ -109,7 +111,7 @@ export async function createEngine(bytes) {
   // Keep exposure updates independent of curve sorting or 3D LUT generation.
   // The first five slots are also the entire input to the 1D tone table.
   function sceneControls(settings) {
-    const s = new Float32Array(wasm.memory.buffer, input, 27)
+    const s = new Float32Array(wasm.memory.buffer, input, 28)
     for (let i = 0; i < 5; i++) s[i] = clamp(settings[SLIDERS[i]]) / 100
     s[5] = clamp(settings.rolloff ?? 50, 0, 100) / 100
     return s
@@ -117,11 +119,12 @@ export async function createEngine(bytes) {
 
   function sceneParameters(settings,scene) {
     const s = sceneControls(settings)
-    s[6] = clamp(settings.exposure, -5, 5)
+    const transform = camera.transform(scene,settings)
+    s[27] = settings.profileExposure ? transform?.exposureOffset ?? 0 : 0
+    s[6] = clamp(settings.exposure, -5, 5) + s[27]
     s[7] = clamp(settings.temperature) / 100
     s[8] = clamp(settings.tint) / 100
     for (let i = 0; i < 6; i++) s[9+i] = clamp(settings.calibration?.[i >> 1]?.[i & 1]) / 100
-    const transform = camera.transform(scene,settings)
     const matrix = transform?.matrix ?? scene?.matrix ?? unitMatrix
     if (matrix.length !== 9) throw Error('The camera color matrix must have nine entries.')
     for (let i = 0; i < 9; i++) {
@@ -131,7 +134,7 @@ export async function createEngine(bytes) {
       }
       s[15+i] = value
     }
-    return settings.hueSatMap ? transform?.map ?? null : null
+    return {transform,map:settings.hueSatMap ? transform?.map ?? null : null}
   }
 
   function noise(source,coarse) {
@@ -148,7 +151,7 @@ export async function createEngine(bytes) {
   return {
     cameraPlan: camera.solve,
     scenePlan(settings = {}, scene = {}) {
-      const map = sceneParameters(settings,scene)
+      const {map,transform} = sceneParameters(settings,scene)
       const length = map ? 58 : 40
       wasm.scene_plan(input, 24, out, length)
       const plan = new Float32Array(wasm.memory.buffer, out, length).slice()
@@ -157,13 +160,19 @@ export async function createEngine(bytes) {
         output: plan.subarray(18, 27), inverse: plan.subarray(27, 36),
         tone: plan.subarray(36, 40),
         map: map && {...map, toProPhoto:plan.subarray(40,49), fromProPhoto:plan.subarray(49,58)},
+        profile: profile.plan(settings,transform),
       }
     },
     sceneSample(rgb, settings = {}, scene = {}) {
       if (rgb?.length !== 3 || !rgb.every(Number.isFinite)) throw Error('Expected a linear camera RGB sample.')
-      const map = prepareMap(sceneParameters(settings,scene))
+      const map = prepareMap(sceneParameters(settings,scene).map)
       wasm.scene_sample(input,24,map?.ptr??0,map?.length??0,...rgb,out,3)
       return new Float32Array(wasm.memory.buffer,out,3).slice()
+    },
+    // Accept an exposed linear P3 sample, after any spatial corrections.
+    profileSample(rgb,settings = {},scene = {}) {
+      if (rgb?.length !== 3 || !rgb.every(Number.isFinite)) throw Error('Expected a linear P3 sample.')
+      return profile.sample(rgb,settings,camera.transform(scene,settings))
     },
     sceneTone(settings = {}) {
       sceneControls(settings)
@@ -183,9 +192,9 @@ export async function createEngine(bytes) {
         throw Error('Expected a linear 16-bit camera preview.')
       }
       const count = Math.min(65536,pixels)
-      reserve(27*4 + count*8)
-      const map = prepareMap(sceneParameters(settings,scene),count)
-      const s = new Float32Array(wasm.memory.buffer, input, 27)
+      reserve(28*4 + count*8)
+      const map = prepareMap(sceneParameters(settings,scene).map,count)
+      const s = new Float32Array(wasm.memory.buffer, input, 28)
       const limits = scene?.clipLevels
       s.set(limits?.length===3 && limits.every(x=>x>0 && x<=1) ? limits : [0,0,0],24)
       const offset = input + s.byteLength

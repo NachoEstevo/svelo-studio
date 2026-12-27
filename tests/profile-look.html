@@ -1,0 +1,126 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Svelo · Profile rendering</title>
+<link rel="icon" href="../assets/svelo.svg">
+<style>body{font:14px/1.6 system-ui;max-width:900px;margin:32px auto;background:#151619;color:#eee}canvas{width:100%;height:70px}pre{white-space:pre-wrap}</style>
+<h1>DCP profile rendering</h1>
+<canvas></canvas>
+<pre></pre>
+<script type="module">
+import {decodeRaw} from '../lib/raw.js'
+import {sceneProxy} from '../lib/raw-scene.js'
+import {parseCameraProfile} from '../lib/camera-profile.js'
+import {cameraProfiles} from '../lib/local-profiles.js'
+import {createRenderer} from '../render/index.js'
+import {dualDngFixture,profileFixture} from './profile-fixture.js'
+import {lookTags,renderingTags} from './profile-look-fixture.js'
+import {readRow} from './read-png.js'
+
+const log=s=>document.querySelector('pre').textContent+=s+'\n'
+function check(name,value) {
+  if(!value)throw Error(name)
+  log('✓ '+name)
+}
+const near=(a,b,tol=1)=>b.every((x,i)=>Math.abs(x-a[i])<=tol)
+const encode=x=>x<=.0031308?12.92*x:1.055*x**(1/2.4)-.055
+const base={cameraProfile:'embedded',hueSatMap:true,rolloff:0,recovery:0}
+const all={...base,profileLook:true,profileTone:true,profileExposure:true}
+const alt='c'.repeat(64)
+const patches=[
+  [.16,.16,.16],[.27,.12,.11],[.12,.2,.11],[.11,.13,.24],[.09,.08,.18],
+  [.08,.16,.22],[.19,.08,.23],[.25,.21,.14],[.04,.02,.02],[.05,.04,.05],
+  [.31,.35,.42],[.4,.27,.18],[.54,.54,.54],[.68,.68,.68],[.22,.13,.09],
+].map(rgb=>rgb.map(x=>Math.round(x*65535)/65535))
+const stride=160,width=stride*patches.length,height=12
+const raw16=new Uint16Array(4*width*height)
+for(let i=0;i<width*height;i++){
+  const rgb=patches[Math.floor(i%width/stride)]
+  for(let c=0;c<3;c++)raw16[4*i+c]=Math.round(65535*rgb[c])
+  raw16[4*i+3]=65535
+}
+const middle=i=>(i+.5)/patches.length
+let r
+const screen=()=>patches.map((_,i)=>r.sample(middle(i),.5).slice(0,3))
+
+async function verify(source,s,label) {
+  const engine=r.engine
+  const ref=patches.map(rgb=>{
+    const exposed=engine.sceneSample(rgb,s,source.scene)
+    const profiled=engine.profileSample(exposed,s,source.scene)
+    const peak=Math.max(...profiled)
+    const gain=engine.scenePeak(s,peak)/peak
+    return Array.from(profiled,x=>encode(x*gain))
+  })
+  // Evaluate patches that do not require gamut compression, including
+  // both sides of the tile boundary and the highlight shoulder.
+  const valid=ref.flatMap((c,i)=>c.every(x=>x>.05&&x<.999)?[i]:[])
+  r.draw(s)
+  const matches=valid.every(i=>near(r.sampleBase(middle(i),.5),ref[i].map(x=>Math.round(255*x)),2))
+  check(label+' · '+valid.length+' P3 samples agree with Blood',valid.length>=8&&matches)
+  if(!r.highPrecision)return
+  const png=await r.exportImage(source,s,{type:'image/png',bitDepth:16,colorSpace:'display-p3'})
+  const row=await readRow(png,width,height/2,true)
+  let error=0
+  for(const i of valid)for(let x=i*stride+3;x<(i+1)*stride-3;x++){
+    ref[i].forEach((channel,c)=>error=Math.max(error,Math.abs(row[4*x+c]-Math.round(65535*channel))))
+  }
+  const norm16=document.querySelector('canvas').getContext('webgl2').getExtension('EXT_texture_norm16')
+  check(label+' · tiled P3 PNG16 max error '+error+'/65535',error<=(norm16?8:80))
+}
+
+try {
+  r=await createRenderer(document.querySelector('canvas'))
+  r.display.set('srgb')
+  const {scene}=await decodeRaw(new Blob([dualDngFixture(renderingTags)]),'scene')
+  scene.beforeProfile='embedded'
+  scene.beforeHueSatMap=true
+  const source={width,height,raw16,scene}
+  cameraProfiles.set(alt,parseCameraProfile(profileFixture({
+    ...lookTags({dims:[45,8,8],sample:(h,s,v)=>[10*Math.sin(h*.1),.84,.99**s]}),
+    50940:[11,[0,0,.12,.09,.34,.42,.67,.74,1,1]],51109:[10,[.35]],
+  })))
+  r.setSource(source)
+  // Before uses the imported roll-off and recovery defaults even when
+  // the numeric comparisons below explicitly disable both controls.
+  r.draw({cameraProfile:'embedded',hueSatMap:true})
+  const before=screen()
+  r.draw(base)
+  const original=screen()
+  for(const flag of ['profileExposure','profileTone','profileLook']){
+    const settings={...base,[flag]:true}
+    await verify(source,settings,flag)
+    check(flag+' changes the image on its own',screen().some((c,i)=>!near(c,original[i],3)))
+  }
+  await verify(source,all,'Combined profile with calibration maps')
+  const edited=screen()
+  r.draw(all,{split:1})
+  check('Before retains the original camera calibration',screen().every((c,i)=>near(c,before[i])))
+  await verify(source,{...all,kelvin:4750,exposure:.8,shadows:18,highlights:-13,rolloff:50},'WB and Light controls')
+  await verify(source,{...all,cameraProfile:alt,hueSatMap:false,rolloff:50},'Linear external look and five-point spline')
+  r.draw(base)
+  check('Disabling restores the exact original pixels',screen().every((c,i)=>near(c,original[i],0)))
+  r.setSource(sceneProxy(source,512),source)
+  const region=r.draw(all,{viewport:{x:.3,y:0,w:.15,h:1}})
+  check('Native zoom keeps the same rendering',region&&near(r.sample(middle(5),.5),edited[5]))
+  const png=await r.exportImage(source,all,{type:'image/png'})
+  const bitmap=await createImageBitmap(png)
+  const surface=document.createElement('canvas')
+  surface.width=width
+  surface.height=height
+  const ctx=surface.getContext('2d')
+  ctx.drawImage(bitmap,0,0)
+  bitmap.close()
+  const row=ctx.getImageData(0,height/2,width,1).data
+  check('sRGB export agrees with the preview',edited.every((c,i)=>{
+    const pixel=4*(i+.5)*stride
+    return near(c,row.slice(pixel,pixel+3))
+  }))
+  document.body.dataset.result='pass'
+} catch(error) {
+  log('ERROR '+error.message)
+  document.body.dataset.result='fail'
+  throw error
+} finally {
+  r?.dispose()
+  cameraProfiles.delete(alt)
+}
+</script>

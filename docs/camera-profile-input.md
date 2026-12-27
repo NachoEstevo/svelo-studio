@@ -1,6 +1,6 @@
 # Dual-illuminant camera input
 
-Svelo reads the calibration matrices and optional HueSatMap of a local DCP or the primary profile in a scene-referred DNG. Match the whole camera model, including any generation suffix. A failed DCP import reports an error. A missing, unsupported or damaged embedded profile leaves the normal RAW decoder available.
+Svelo reads the calibration matrices, optional HueSatMap and [rendering options](profile-look.md) of a local DCP or the primary profile in a scene-referred DNG. Match the whole camera model, including any generation suffix. A failed DCP import reports an error. A missing, unsupported or damaged embedded profile leaves the normal RAW decoder available.
 
 ## What the reader accepts
 
@@ -23,7 +23,7 @@ Svelo bounds each grid to 1–1,024 hue divisions, 2–256 saturation divisions,
 
 An imported DCP stays in the local browser library. Projects refer to its fingerprint and store the map switch in edit history. Embedded maps travel with their original DNG. Existing edits keep their matrix-only rendering. Reimport the exact DCP once to recover tables from an older matrix-only cache. Restoring a project checks every revision, including redo, and requests that DCP if a revision needs a missing map.
 
-Four-channel matrices and custom illuminant spectra fall outside this path. Svelo skips separate look tables, profile tone curves and baseline exposure offsets. Two profiles with different looks can therefore give the same result. [DNG profile processing][look]
+Four-channel matrices and custom illuminant spectra fall outside this path. Use [Profile rendering](profile-look.md) to enable a supported SDR color look, tone curve or exposure offset independently of calibration. Each stage has its own validation. The other stages stay available if one fails.
 
 ## Verification
 

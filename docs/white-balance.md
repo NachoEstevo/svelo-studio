@@ -4,7 +4,7 @@ For a supported color RAW, expand **RAW** under the histogram. A newly imported 
 
 **HueSatMap** appears when the profile includes supported color corrections. Svelo switches it on for a newly imported DNG with a compatible map and when you select a mapped DCP. Turn it off to compare the same camera matrices and white balance without those corrections. One map applies under both lights. With two, the bar also shows the blend between maps. [How camera color maps work](huesat.md)
 
-Older edits keep their original rendering. To try the correction, open **RAW** and turn on **HueSatMap**. If the library cached only the matrices, import the same DCP again. Svelo skips separate profile look tables, tone curves and baseline exposure offsets. A creative LUT can be applied independently. [Supported tags and limits](camera-profile-input.md)
+Older edits keep their original rendering. To try the correction, open **RAW** and turn on **HueSatMap**. If the library cached only the matrices, import the same DCP again. [Profile rendering](profile-look.md) offers separate switches for the profile’s color look, tone curve and exposure offset when available. You can also apply a creative LUT. [Supported tags and limits](camera-profile-input.md)
 
 ## Set a white point
 

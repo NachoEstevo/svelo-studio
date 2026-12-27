@@ -29,11 +29,12 @@ export function showIlluminants(ctx) {
 function profileMap(parent,ctx,profile) {
   const map=profile.hueSatMap
   if(!map){
+    if(!profile.hueSatWarning&&(profile.lookTable||profile.toneCurve||profile.exposureOffset))return
     const hint=document.createElement('p')
     hint.className='hint'
     hint.textContent=profile.hueSatWarning || (Object.hasOwn(profile,'hueSatMap')
       ? 'Matrices only. This profile has no HueSatMap.'
-      : 'Reimport this DCP to check for a HueSatMap.')
+      : 'Reimport this DCP to check for a color map and rendering options.')
     parent.append(hint)
     return
   }
@@ -50,6 +51,56 @@ function profileMap(parent,ctx,profile) {
   toggle.onchange=()=>{
     ctx.s.hueSatMap=toggle.checked
     ctx.commit(toggle.checked?'HueSatMap · On':'HueSatMap · Off')
+  }
+}
+
+function profileRendering(parent,ctx,profile) {
+  const {lookTable,toneCurve,exposureOffset:ev}=profile
+  const options=[]
+  if(ev)options.push(['profileExposure','profile-exposure','Exposure offset',
+    (ev>0?'+':'')+Number(ev.toFixed(3))+' EV','Adds the profile offset before your exposure adjustment.'])
+  if(lookTable?.tables[0].some((v,i)=>v!==(i%3===0?0:1))) {
+    const [h,s,v]=lookTable.dims
+    const shape=v===1?h+'×'+s:h+'×'+s+'×'+v
+    options.push(['profileLook','profile-look','Color look',shape+(lookTable.encoding?' · sRGB':' · Linear'),
+      'Applies the profile colors after exposure.'])
+  }
+  if(toneCurve?.some((v,i)=>i%2&&v!==toneCurve[i-1]))options.push([
+    'profileTone','profile-tone','Tone curve',toneCurve.length/2+' points',
+    'Uses the profile contrast curve before the Light controls.'])
+  const legacy=Object.hasOwn(profile,'hueSatMap')&&!Object.hasOwn(profile,'lookTable')
+  if(profile.lookWarning||legacy) {
+    const hint=document.createElement('p')
+    hint.className='hint'
+    hint.textContent=profile.lookWarning||'Reimport this DCP to check for rendering options.'
+    parent.append(hint)
+  }
+  if(!options.length)return
+  let update=()=>{}
+  if(options.length>1) {
+    const details=document.createElement('details')
+    details.className='profile-rendering'
+    details.innerHTML='<summary>Profile rendering <small></small>'+icon('down',14)+'</summary>'
+    update=()=>{
+      const active=options.filter(([key])=>ctx.s[key]).length
+      details.querySelector('small').textContent=active?active+' of '+options.length:'Off'
+    }
+    update()
+    details.open=options.some(([key])=>ctx.s[key])
+    parent.append(details)
+    parent=details
+  }
+  for(const [key,id,name,value,hint] of options) {
+    parent.insertAdjacentHTML('beforeend',`<label class="row profile-map" title="${hint}">
+      ${name}<small aria-hidden="true">${value}</small><input type="checkbox" id="${id}" aria-label="${name} · ${value}">
+    </label>`)
+    const toggle=$(id)
+    toggle.checked=!!ctx.s[key]
+    toggle.onchange=()=>{
+      ctx.s[key]=toggle.checked
+      update()
+      ctx.commit('Profile '+name.toLowerCase()+(toggle.checked?' · On':' · Off'))
+    }
   }
 }
 
@@ -76,7 +127,9 @@ export function cameraPanel(parent,ctx) {
       <span>${a} K <b id="illuminant-a"></b></span><i></i><span><b id="illuminant-b"></b> ${b} K</span>
     </div>`)
     showIlluminants(ctx)
-    profileMap(select.closest('.camera-profile'),ctx,profile)
+    const panel=select.closest('.camera-profile')
+    profileMap(panel,ctx,profile)
+    profileRendering(panel,ctx,profile)
   }
   function apply(id){
     if(photo!==ctx.photo||s!==ctx.s)return
@@ -85,8 +138,11 @@ export function cameraPanel(parent,ctx) {
       select.value=s.cameraProfile
       return notify('This profile cannot resolve the current white balance.',5000)
     }
-    s.cameraProfile=id
-    s.hueSatMap=!!activeProfile(ctx.scene,s)?.hueSatMap
+    if(id!==s.cameraProfile) {
+      s.cameraProfile=id
+      s.hueSatMap=!!activeProfile(ctx.scene,s)?.hueSatMap
+      s.profileLook=s.profileTone=s.profileExposure=false
+    }
     ctx.commit('Camera profile')
     ctx.refresh()
   }

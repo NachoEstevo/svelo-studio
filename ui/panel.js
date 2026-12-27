@@ -140,6 +140,9 @@ export function buildPanel(ctx,resetScroll=false) {
     ctx.s.rawDetail=!!original.rawDetail
     ctx.s.cameraProfile=original.cameraProfile||''
     ctx.s.hueSatMap=!!original.hueSatMap
+    ctx.s.profileLook=!!original.profileLook
+    ctx.s.profileTone=!!original.profileTone
+    ctx.s.profileExposure=!!original.profileExposure
     ctx.commit('Reset all edits')
     ctx.refresh()
   }
