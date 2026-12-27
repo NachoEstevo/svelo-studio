@@ -51,13 +51,40 @@ try{
   fill.fillRect(600,0,300,400)
   const jpeg=await readSky(await encode(layer))
   const sky=settings.sky=newSky(0,jpeg,band)
-  await prepareMasks(settings)
+  // Reproduce a WebKit failure where drawImage returns normally but the
+  // entire sky canvas is transparent. A bad result must never be cached.
+  const ctx=CanvasRenderingContext2D.prototype,draw=ctx.drawImage
+  let draws=0
+  try {
+    ctx.drawImage=function(...args){
+      if(this.canvas.width===900&&this.canvas.height===400&&++draws===1)return
+      return draw.apply(this,args)
+    }
+    await prepareMasks(settings)
+  } finally {ctx.drawImage=draw}
+  check('A blank sky draw retries at the same resolution',draws===2)
   r.setSource(base)
   const sample=(x=.25,y=.25,opts={})=>{r.draw(settings,opts);return r.sample(x,y)}
   const black=[0,0,0],white=[255,255,255]
   const red=sample(.94)
   check('Opaque sRGB colors land on opposite sides',distance(sample(),white)<2&&distance(red,[223,26,18])<4)
   check('Foreground is untouched',distance(sample(.65,.85),black)<2)
+  const night=await readSky(await encode(block(320,200,'black')))
+  sky.source=night
+  let failed=false
+  try {
+    ctx.drawImage=function(...args){
+      if(this.canvas.width===320&&this.canvas.height===200)return
+      return draw.apply(this,args)
+    }
+    await prepareMasks(settings)
+  } catch(error) {failed=/could not be drawn/.test(error.message)}
+  finally {ctx.drawImage=draw}
+  check('Repeated empty draws stop before editing or export',failed)
+  await prepareMasks(settings)
+  check('A retry accepts a genuinely black opaque sky',distance(sample(),black)<2)
+  sky.source=jpeg
+  await prepareMasks(settings)
   check('Before bypasses the sky',distance(sample(.25,.25,{split:1}),black)<2)
   brush.enabled=false
   check('Hiding the mask bypasses its replacement',distance(sample(),black)<2)

@@ -9,31 +9,58 @@ function averageLight(image) {
   const probe=document.createElement('canvas')
   probe.width=probe.height=12
   const ctx=probe.getContext('2d')
+  if(!ctx)return null
   ctx.imageSmoothingQuality='high'
   ctx.drawImage(image,0,0,12,12)
   const pixels=ctx.getImageData(0,0,12,12).data
   const avg=[0,0,0]
-  for(let i=0;i<pixels.length;i+=4)for(let c=0;c<3;c++){
-    const v=pixels[i+c]/255
-    avg[c]+=(v<.04045?v/12.92:((v+.055)/1.055)**2.4)/144
+  for(let i=0;i<pixels.length;i+=4){
+    // All replacement sources are opaque JPEGs. A transparent draw can
+    // look like black RGB even though no photograph was decoded.
+    if(pixels[i+3]!==255)return null
+    for(let c=0;c<3;c++){
+      const v=pixels[i+c]/255
+      avg[c]+=(v<.04045?v/12.92:((v+.055)/1.055)**2.4)/144
+    }
   }
   return avg
 }
 
-async function decode(source) {
-  const image=new Image()
-  image.src=skyUrl(source)
-  try{await image.decode()}catch{throw Error('The replacement sky could not be opened.')}
-  const w=image.naturalWidth,h=image.naturalHeight
-  if(!w||!h||Math.max(w,h)>6144||w*h>20000000)throw Error('The sky photo is too large.')
+function drawSky(image,willReadFrequently) {
+  const {width:w,height:h}=image
   const scale=Math.min(1,4096/Math.max(w,h))
   const canvas=document.createElement('canvas')
   canvas.width=Math.max(1,Math.round(w*scale))
   canvas.height=Math.max(1,Math.round(h*scale))
-  const paint=canvas.getContext('2d',{alpha:false,colorSpace:'srgb'})
-  paint.imageSmoothingQuality='high'
-  paint.drawImage(image,0,0,canvas.width,canvas.height)
-  const entry={image:canvas,average:averageLight(canvas),ratio:w/h}
+  const paint=canvas.getContext('2d',{colorSpace:'srgb',willReadFrequently})
+  if(paint){
+    paint.imageSmoothingQuality='high'
+    paint.drawImage(image,0,0,canvas.width,canvas.height)
+    const average=averageLight(canvas)
+    if(average)return {image:canvas,average,ratio:w/h}
+  }
+  canvas.width=0
+  return null
+}
+
+async function decode(source) {
+  // WebKit can resolve HTMLImageElement.decode() before the first canvas
+  // draw has usable pixels. Decode an owned bitmap, then validate coverage
+  // before caching. A CPU-backed retry keeps the requested resolution.
+  const url=skyUrl(source)
+  let image
+  try{
+    const response=await fetch(url)
+    if(response.ok)image=await createImageBitmap(await response.blob())
+  }catch{throw Error('The replacement sky could not be opened.')}
+  if(!image)throw Error('The replacement sky could not be opened.')
+  let entry
+  try{
+    const {width:w,height:h}=image
+    if(!w||!h||Math.max(w,h)>6144||w*h>20000000)throw Error('The sky photo is too large.')
+    entry=drawSky(image,false)??drawSky(image,true)
+    if(!entry)throw Error('The replacement sky could not be drawn. Try a smaller photograph.')
+  }finally{image.close()}
   cache.set(source,entry)
   if(cache.size>2){
     const oldest=cache.keys().next().value
