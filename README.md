@@ -160,6 +160,8 @@ npm test
 node tests/color-accuracy.mjs
 ```
 
+For an optional [browser test run](docs/validation.md#automated-browser-checks), start the studio and run `node tests/browser-suite.mjs chrome webkit --stress` with a separate Playwright installation. To verify the five gallery projects, run `node tests/examples.mjs`.
+
 The [Blood engine](engine/src/) meters RAW previews, estimates noise from native camera samples, computes camera and white-balance transforms, blends HueSatMaps, builds a 4,096-sample tone response and a separate creative LUT, and computes the RGB histogram. The [GPU renderer](render/) applies spatial filtering, color, masks and effects. A bounded window draws high-resolution zooms. The [test report](docs/validation.md) includes browser checks, measurements and reproduction steps.
 
 The bundled [LibRaw decoder](assets/raw/README.md) with [parallel X-Trans support](assets/raw/xtrans/README.md), [Little CMS proof engine](assets/proof/LICENSE) and [selection models and runtime](assets/subject/NOTICE) handle camera files, ICC conversions and interactive masks. They load from the local server. Svelo requires no cloud inference, account or external CDN.

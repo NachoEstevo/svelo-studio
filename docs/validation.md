@@ -6,9 +6,9 @@ Results from a local Apple M4 Pro on December 26–27, 2026. The reference run u
 
 | Command or page | What it verifies |
 | --- | --- |
-| `(cd engine && blood check && blood test --release && blood lint)` | Type check, 22 native tests and lint. The reference build passed with zero findings. |
-| `npm run build` | Rebuilds the 74,547-byte WebAssembly binary with Blood and wasm-ld. The reference rebuild matched the committed file. |
-| `npm test` | 139 Node tests, followed by the compiled engine checks. Includes noise estimates, crop and mask transforms, history, Lab, CIEDE2000, export metadata, 56 global color controls and 96 tone ramps. |
+| `(cd engine && blood check && blood test --release && blood lint)` | Type check, 26 native tests and lint. The reference build passed with zero findings. |
+| `npm run build` | Rebuilds the 81,642-byte WebAssembly binary with Blood and wasm-ld. The reference rebuild matched the committed file. |
+| `npm test` | 258 Node tests, followed by the compiled engine checks. Includes noise estimates, crop and mask transforms, history, Lab, CIEDE2000, export metadata, 56 global color controls and 96 tone ramps. |
 | `node tests/color-accuracy.mjs` | Compares an RGB16F interpolation model to an independent exposure reference. [Results and assumptions](color-accuracy.md). |
 | [Renderer and 24 MP benchmark](http://127.0.0.1:4173/tests/renderer.html?stress) | Geometry, alpha, split view, sample readings, overlays, masks, detail, supported encoders, seams, zoom versus export, and timings. |
 | [Verify X-Trans](http://127.0.0.1:4173/tests/raw-performance.html) | Select **Verify X-Trans** and choose a local RAF. Compare the preview, refined frame, direct development and serial reference at native and Fit resolution. |
@@ -23,9 +23,28 @@ Results from a local Apple M4 Pro on December 26–27, 2026. The reference run u
 | [Reconstruction](http://127.0.0.1:4173/tests/reconstruct.html) | Saturated channel estimation, edge rejection, confidence, processing order and tile margins. |
 | [P3 display](http://127.0.0.1:4173/tests/display.html) | WebGL presentation, forced gamut switching, screen reporting and fallback. |
 | [Selection](http://127.0.0.1:4173/tests/subject.html) | Skyline coverage, ground exclusion, an interactive subject mask and its saved image. |
+| [Sky comparison on camera files](http://127.0.0.1:4173/tests/sky-raw.html) | Compare exposure guides using your own files or [44 known originals](masks/sky-raw.md), including [snow, distant birds and foliage](masks/sky-raw-samples.md). |
+| [Selection accuracy](http://127.0.0.1:4173/tests/mask-corpus.html) | Prepare the [four photo sets](masks/README.md) separately. Evaluate foreground spill, false positives, boundary accuracy and click versus box prompts. |
 | [Optics and repair](http://127.0.0.1:4173/tests/optics.html) | Source pins across tiles, channel shifts, zoom, tile edges and export. |
+| [Patch](http://127.0.0.1:4173/tests/patch.html) | Freehand and straight repairs, blending across edges and the [limits of automatic wire removal](optics.md). |
 
 Run `npm start` before opening the browser checks. All completed on Chrome and WebKit. The renderer page also simulates context loss when the browser exposes the test extension. For a lighter check, omit `?stress` from the renderer URL.
+
+## Automated browser checks
+
+With the studio running, use a separate Playwright installation with Chrome and Playwright WebKit available. Set `PLAYWRIGHT` to the absolute module path if Node cannot resolve it, and set `PORT` if you changed the studio port. These checks use fresh contexts. They do not read your library or require the public camera files.
+
+```sh
+node tests/browser-suite.mjs chrome webkit --stress
+node tests/subject-input.mjs
+node tests/brush-input.mjs
+node tests/patch-input.mjs
+node tests/gesture-input.mjs
+node tests/storage-leave.mjs
+node tests/examples.mjs
+```
+
+The stress run passed 31 pages in both Chrome and WebKit, including a 24 MP render, 16 overlapping 128-point repairs, color checks, ZIP delivery and project storage. The input checks drive selection boxes, long brush histories, Patch, interrupted gestures and a reload during an outstanding IndexedDB transaction. The [example check](examples/README.md) compares every exported pixel of each of five photos opened two ways in each browser. All 20 comparisons matched within their browser.
 
 ## RAW performance
 
@@ -82,7 +101,7 @@ A separate import experiment used a 6000 × 4000 JPEG of about 9.5 MiB, a test l
 Use a fresh browser profile with sample photos for these steps. The editor saves changes automatically.
 
 - **Controls.** On a color chart, change all three controls in each of the eight mixer bands. Use a textured photo for edge masking, radius and sharpening. Increase saturation before changing a grading hue. Give the three zones different colors before changing Balance. Test the white balance picker on a neutral midtone. Enter a decimal value, undo, redo and double-click a slider label.
-- **Portrait.** Press **D**, choose **Skin** and try the sample portrait. Sample a cheek and choose **Limit to subject**. Toggle the range with **O**, undo and redo the mask, then use **M** to inspect it. Save a project, reopen a copy and check the correction. Test a six-point preset on a photo with a local sample. The editor should warn and keep all existing edits.
+- **Portrait.** Press **D**, choose **Skin** and try the sample portrait. Sample a cheek and choose **Limit to face**. Toggle the range with **O**, undo and redo the mask, then use **M** to inspect it. Save a project, reopen a copy and check the correction. Test a six-point preset on a photo with a local sample. The editor should warn and keep all existing edits.
 - **Inspection.** Pin a patch with Shift-click. Reset the image and check for zero ΔE₀₀, then raise exposure. Switch clipping and comparison on and off. The sampled pair must exclude decorative overlays. A partly transparent area with no opaque sample should give a message. A crop or photo change clears the pin.
 - **Comparison and masks.** Zoom to 300%, pan and press C. The handle should start in the visible center. Create a radial mask, enable its overlay, then hide the mask. The red overlay should disappear. Undo while a checkbox has focus. Switch tools by keyboard.
 - **LUTs.** Try malformed input and a known red/blue swap cube. Vary intensity, save the result, rename it, archive an in-use entry and reopen it. Export and reimport the cube. Compare an ordinary saved grade to its original and test a strong positive exposure separately.
@@ -96,7 +115,7 @@ Use a fresh browser profile with sample photos for these steps. The editor saves
 | The studio appears empty after restarting | Use the same browser profile and exact origin. `localhost`, `127.0.0.1` and alternate ports have separate storage. Avoid clearing browser data. |
 | The library reports unavailable storage | Export finished work before closing the tab. Check free space and permissions for site data. Another tab can block an IndexedDB upgrade. |
 | A very large photo fails to export | Try a smaller long edge. A browser may run out of memory when decoding the original or allocating the output canvas even with a tiled GPU pass. |
-| A LUT looks washed out or clips highlights | Verify the table expects sRGB. Log, scene-linear and camera-specific transforms require the correct input encoding. Check that the grade has been applied only once. |
+| A LUT looks washed out or clips highlights | Match the [LUT encoding](cube-spaces.md) to sRGB or Display P3. Log, scene-linear and camera-specific transforms require the correct input encoding. Check that the grade has been applied only once. |
 | A print differs from the display | Check the delivery tag, exact product, proofing intent and lab correction settings. Use the [lab workflow](lab-workflows.md) and a physical print under controlled light. |
 
-Desktop checks used fresh browser profiles, including a clean clone of the private repository. Responsive checks included 320, 390, 768, 844, 886, 1060 and 1280 CSS-pixel widths. The local headless Firefox runner timed out at launch before opening the editor. Firefox, shipping Safari builds, physical iOS and Android devices, memory-limited sessions and calibrated display behavior still need verification.
+The [browser matrix](browser-check/README.md) covers Chrome, Brave, Playwright Firefox and WebKit, plus emulated Pixel 5 and iPhone 13 layouts. Safari in the iOS Simulator reached file creation. The installed macOS Safari had remote automation disabled. Physical touchscreens, mobile memory limits, native file saving and calibrated display output still need separate checks.
