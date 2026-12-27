@@ -20,9 +20,11 @@ export function createPatches(gl,u) {
   function bind(s,i) {
     const old=cache[i], path=s.path
     const dx=s.sx-s.x, dy=s.sy-s.y
-    if(old?.path===path && old.dx===dx && old.dy===dy && old.mode===s.mode) return old.bounds
+    // Negative Auto uses the local wire profile. Older edits retain mode 0.
+    const mode=s.mode==='auto' && s.wireDetail ? -1 : patchModes.indexOf(s.mode)
+    if(old?.path===path && old.dx===dx && old.dy===dy && old.mode===mode) return old.bounds
     const segments=Math.max(1,path.length-1)
-    row.set([segments,patchModes.indexOf(s.mode),dx,dy])
+    row.set([segments,mode,dx,dy])
     let end=4
     if(old?.path!==path) {
       for(let j=0;j<segments;j++) {
@@ -40,7 +42,7 @@ export function createPatches(gl,u) {
     gl.texSubImage2D(gl.TEXTURE_2D,0,0,i,end/4,1,gl.RGBA,gl.FLOAT,row)
     gl.activeTexture(gl.TEXTURE0)
     const bounds=old?.path===path?old.bounds:patchBounds(path)
-    cache[i]={path,dx,dy,mode:s.mode,bounds}
+    cache[i]={path,dx,dy,mode,bounds}
     return bounds
   }
   return {bind,dispose:()=>gl.deleteTexture(texture)}
@@ -87,6 +89,35 @@ vec4 patchRead(vec2 p) {
     return textureLod(photo,(p-sourceRect.xy)/sourceRect.zw,0.);
 }
 
+// Estimate the change needed at the same offset across the stroke on a
+// nearby section. Use both banks so a light gradient does not bias it.
+vec4 wireDifference(vec2 p,vec2 n,float reach,float side) {
+    vec4 a=patchRead(p-n*(reach+side));
+    vec4 b=patchRead(p+n*(reach-side));
+    vec4 v=patchRead(p);
+    return vec4(mix(a.rgb,b.rgb,.5+.5*side/reach)-v.rgb,min(min(a.a,b.a),v.a));
+}
+
+// At a textured edge, copying a different strip can erase a fine feature.
+// Drop the highest and lowest of four estimates per channel. If the mark
+// is faint and the two banks disagree, apply this change to the texture
+// already under the wire. Opaque wires still need the replacement strip.
+vec3 preserveDetail(vec2 pixel,vec2 n,float reach,float side,float radius,vec3 target,float cost) {
+    vec2 t=vec2(-n.y,n.x)*radius;
+    vec4 a=wireDifference(pixel-t*2.6,n,reach,side);
+    vec4 b=wireDifference(pixel-t*.95,n,reach,side);
+    vec4 c=wireDifference(pixel+t*.95,n,reach,side);
+    vec4 d=wireDifference(pixel+t*2.6,n,reach,side);
+    if(min(min(a.a,b.a),min(c.a,d.a))<.99)return target;
+    vec3 middleA=max(min(a.rgb,b.rgb),min(c.rgb,d.rgb));
+    vec3 middleB=min(max(a.rgb,b.rgb),max(c.rgb,d.rgb));
+    vec3 estimate=.5*(middleA+middleB);
+    vec3 value=patchRead(pixel).rgb;
+    float weight=smoothstep(.009,.04,cost)*smoothstep(.015,.15,length(target-value-estimate))
+                *(1.-smoothstep(.16,.38,length(estimate)));
+    return mix(target,value+estimate,weight);
+}
+
 float clearReach(vec2 p,vec2 n,vec3 core,float radius,float reach) {
     float inner=max(.52*radius,1.5);
     vec4 a=patchRead(p+n*inner),b=patchRead(p+n*reach);
@@ -97,7 +128,7 @@ float clearReach(vec2 p,vec2 n,vec3 core,float radius,float reach) {
 // Compare small opposing strips across the stroke. Prefer the shortest
 // crossing unless the surrounding structure continues along another slope.
 // A tap has no tangent, so search a half-circle of directions instead.
-float autoPatch(vec2 pixel,float radius,vec2 normal,vec2 delta,out vec2 donor,out vec3 bias) {
+float autoPatch(vec2 pixel,float radius,vec2 normal,vec2 delta,bool wireDetail,out vec2 donor,out vec3 bias) {
     bool roundSpot=dot(normal,normal)<.5;
     float reach=max(1.16*radius,radius+.85);
     float neg=reach,pos=reach;
@@ -164,6 +195,10 @@ float autoPatch(vec2 pixel,float radius,vec2 normal,vec2 delta,out vec2 donor,ou
             if(accept>.5) { donor=p; base=src.rgb; }
         }
     }
+    // Skip taps, round caps and the outside of sharp bends. The tangent
+    // through those pixels does not track the mark.
+    if(wireDetail && !roundSpot && best>.009 && best<10. && abs(dot(delta,vec2(normal.y,-normal.x)))<.01)
+        target=preserveDetail(pixel,normal,reach,dot(delta,normal),radius,target,best);
     bias=target-base;
     // At textured borders, keep sites that already match the undamaged
     // side better than the mark at the center. Use the whole footprint in
@@ -205,9 +240,9 @@ float patchSource(int index,vec2 p,vec4 settings,float radius,out vec2 source,ou
     if(r>=1.)return 0.;
     float alpha=(1.-smoothstep(1.-max(.001,settings.y),1.,r))*settings.z;
     vec2 pixel=p*sourceSize;
-    if(meta.y==0.) {
+    if(meta.y<=0.) {
         vec2 donor;
-        alpha*=autoPatch(pixel,radius,normal,delta,donor,bias);
+        alpha*=autoPatch(pixel,radius,normal,delta,meta.y<0.,donor,bias);
         source=donor/sourceSize;
     } else {
         source=p+meta.zw;

@@ -20,7 +20,7 @@ Keep the downloaded file as a backup. Browser edits after a download stay in the
 
 Before trying an alternate grade, open **Projects → Local recovery point → Create point**. This keeps one checkpoint for the current photo, including LUTs and full history. **Recover copy** opens the checkpoint as a separate photo even if later edits replaced the redo branch. **Replace point** atomically updates it. Removing the photo or clearing browser data deletes its checkpoint. Download a project for an independent backup.
 
-Renderer 17 supports brush widths below 1% of the short side. Version 16 introduced [linked masks](masks/combine.md), local highlights, tint and density. Version 15 added [signal-aware noise reduction](iso-check/README.md) and version 14 added explicit LUT color spaces. Earlier LUTs keep their original interpretation.
+Renderer 18 improves fine detail where new automatic patches cross an edge. Earlier repairs keep their original behavior. Renderer 17 supports brush widths below 1% of the short side. Version 16 introduced [linked masks](masks/combine.md), local highlights, tint and density. Version 15 added [signal-aware noise reduction](iso-check/README.md) and version 14 added explicit LUT color spaces. Earlier LUTs keep their original interpretation.
 
 Version 13 preserves the original recovery method for older RAW edits. Version 12 introduced [sky replacement](sky.md), version 11 added [patch paths](optics.md), version 10 added [16-bit raster sources](raster.md) and shared brush histories, and version 9 added [DCP rendering options](profile-look.md). The [shoot tests](../tests/shoot.test.js) reopen a mixture of versions and check for undeclared features.
 

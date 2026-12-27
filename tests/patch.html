@@ -11,6 +11,7 @@ import {sensorToFrame} from '../lib/optics.js'
 import {patchPins} from '../lib/patch.js'
 import {readRow} from './read-png.js'
 import {bundledRepairs,tokyoWires} from './patch-scenes.js'
+import {checkWireDetail} from './patch-wire.js'
 
 const preview=document.querySelector('canvas'),output=document.querySelector('pre')
 function check(name,ok) {
@@ -46,7 +47,7 @@ ctx.fillStyle='#3358da'
 ctx.fillRect(2250,665,100,55)
 const at=(x,v)=>[(x+.5)/w,(v+.5)/h]
 const stroke=(points,r=9)=>({
-  ...patchPins(points,w,h,r),radius:r*1000/h,feather:22,opacity:100,match:100,enabled:true,mode:'auto',
+  ...patchPins(points,w,h,r),radius:r*1000/h,feather:22,opacity:100,match:100,enabled:true,mode:'auto',wireDetail:true,
 })
 const path=stroke([at(128,y),at(w-129,y)])
 const spot=stroke([at(1943,533)],11)
@@ -134,6 +135,7 @@ try {
   }
   await bundledRepairs(renderer,preview,check)
   await tokyoWires(renderer,preview,check)
+  await checkWireDetail(renderer,preview,check)
   document.body.dataset.result='pass'
 } catch(error) {
   output.textContent+='ERROR '+error.message

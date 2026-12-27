@@ -15,7 +15,9 @@ Open **Edit → Optics & repair**. All changes are reversible. A photo keeps the
 | Heal | Skin or fabric with a clean area nearby | Drag the colored pin, choose **Set source** or Alt-click on the photo. Adjust **Match color** to blend the source into the surrounding light. |
 | Clone | Edges, lettering and repeating patterns | Move the source pin until the pattern lines up. Use a narrow brush and less feather for a sharp edge. |
 
-Auto compares strips on opposite sides of the stroke along nine directions. It looks for a continuation of local edges and transfers fine texture from nearby pixels. A tap searches around the spot. Dense foliage, lettering, crossings and features wider than the stroke can leave visible remnants. Inspect the result and use a manual source where needed. Svelo samples the original photo for every repair and composites overlaps in creation order.
+Auto compares strips on opposite sides of the stroke along nine directions. It looks for a continuation of local edges and transfers fine texture from nearby pixels. For a faint mark over texture, it also measures the color difference across four nearby sections of the line. It drops the extremes in each channel and can apply the remaining correction to the original detail. A tap searches around the spot.
+
+Check foliage, lettering and intersections at 100%. Where a thin cable crosses a sharp edge, a short Clone stroke with a source on the same edge can give a cleaner result. Svelo samples the original photo for every repair and composites overlaps in creation order. Earlier projects retain the Auto behavior used when each stroke was created. Redraw an existing patch to use the new wire treatment.
 
 Patches and spots share a limit of 16 repairs per photo. Svelo keeps up to 128 points per patch in [sensor coordinates](../lib/patch.js), so the path stays on the subject after crop, straighten, rotation or flips. The [GPU pass](../render/patch.js) uses a fixed 36.25 KiB path texture. Tiled output loads the section of each stroke that can affect that tile, plus its sampling neighborhood. A distant manual source can increase this area beyond the GPU texture limit. Choose a nearer source or a smaller export size if that happens.
 
@@ -45,9 +47,25 @@ The [image test](../tests/patch-scenes.js) adds three curved wires and five dark
 
 | Browser | Error reduction on marks | Error reduction over whole frames | Frames with lower total error |
 | --- | ---: | ---: | ---: |
-| Chrome 159 | 84.05% | 72.04% | 489 / 489 |
-| WebKit 26 | 83.31% | 72.05% | 489 / 489 |
+| Chrome 159 | 84.29% | 76.73% | 489 / 489 |
+| WebKit 26 | 83.81% | 76.88% | 489 / 489 |
 
-These figures describe synthetic marks on real photos. The weakest whole-frame improvement was 8.75%. As a separate check, three hand-traced cables in the bundled Tokyo photograph dropped from roughly 32, 38 and 46 levels of local contrast to 4, 4 and 4. There is no wire-free reference for that photograph. Inspect lettering and other fine details at native size.
+These figures describe synthetic marks on real photos. The smallest whole-frame improvement was 29.70%. Whole-frame error reduction with the previous Auto treatment was 72.04% in Chrome and 72.05% in WebKit. As a separate check, three hand-traced cables in the bundled Tokyo photograph dropped from roughly 32, 38 and 46 levels of local contrast to 4, 4 and 4. There is no wire-free reference for that photograph.
+
+### Thin wires across edges
+
+The [thin-wire test](../tests/patch-wire.js) draws eight curved or sharply bent lines 1.45 pixels wide. It changes each RGB channel by up to 14 levels and offsets the trace by up to 0.48 pixels. The browser page runs four bundled photos. A separate run used 448 COCO photos excluded from the initial thin-wire trials. The table reports mean absolute channel error on the wire core against the clean photo. Both browsers agreed to two decimals.
+
+| Local contrast in the clean image | Before repair | Previous Auto | New Auto |
+| --- | ---: | ---: | ---: |
+| Smooth, under 6 levels | 10.95 | 4.39 | 3.26 |
+| Textured, 6 to 35 levels | 11.36 | 12.47 | 7.48 |
+| Edge, over 35 levels | 11.29 | 26.72 | 16.02 |
+
+Contrast here is the average absolute RGB difference between pixels three rows above and below the wire. Sharp edges remain difficult. On those pixels, Auto still introduced more error on average than leaving the faint wire in place.
+
+### Native zoom and output
 
 In both browsers, all 18 sampled points in two PNG exports agreed with the full preview, including a rotated, mirrored crop with lens corrections. A three-tile Display P3 PNG16 test retained 1,576 distinct red values in a repaired scene-linear ramp. On the [X-T4 RAF](fuji.md), eleven samples across a native 1840 × 296 crop matched the 16-bit P3 export within half an 8-bit level with noise reduction and sharpening active.
+
+A local stress test applied 12 long curves and four straight lines, then adjusted perspective, distortion, fringe correction, straightening, rotation and mirroring. It compared the native Display P3 preview with full-resolution 16-bit P3 PNG output at 956 points on Tokyo (2560 × 1707), 1,745 on a Fujifilm JPEG (4416 × 2944) and 2,458 on the X-T4 RAF (6246 × 4170). Of those, 2,507 points lay within two pixels of a tile boundary. The maximum discrepancy was 0.65 of an 8-bit level. Restoring the project reproduced the exact PNG bytes within each browser.

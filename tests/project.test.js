@@ -125,7 +125,7 @@ async function rewriteManifest(blob,edit) {
   const view = new DataView(bytes.buffer)
   const end = 44+view.getUint32(8,true)
   const data = JSON.parse(await blob.slice(44,end).text())
-  assert.equal(data.renderer,17)
+  assert.equal(data.renderer,18)
   edit(data)
   const manifest = new TextEncoder().encode(JSON.stringify(data))
   view.setUint32(8,manifest.length,true)
@@ -324,6 +324,20 @@ test('Renderer 11 rejects paths presented as earlier spot repairs',async()=>{
   record(item.data,{...defaults(),heals:[h]},'Add patch')
   const fileWithPath=await packProject(item,file)
   await assert.rejects(readProject(await rewriteManifest(fileWithPath,m=>{m.renderer=10})),/damaged/)
+})
+
+test('Wire detail belongs only to new patches, including history before an undo',async()=>{
+  const item=photo()
+  const h={x:.4,y:.5,sx:.3,sy:.6,radius:2,feather:30,opacity:100,enabled:true,match:100,
+    path:[[.3,.5],[.5,.5]],mode:'auto',wireDetail:true}
+  record(item.data,{...defaults(),heals:[h]},'Wire detail')
+  item.data.cursor=0
+  const packed=await packProject(item,file)
+  assert.deepEqual((await readProject(packed)).data.history[1].settings.heals,[h])
+  await assert.rejects(readProject(await rewriteManifest(packed,m=>{m.renderer=17})),/damaged/)
+  const invalid=fn=>rewriteManifest(packed,m=>fn(m.data.history[1].settings.heals[0]))
+  await assert.rejects(readProject(await invalid(p=>p.wireDetail=1)),/settings/)
+  await assert.rejects(readProject(await invalid(p=>{delete p.path;delete p.mode})),/settings/)
 })
 
 test('Portable sky settings require a compatible renderer and a valid brush mask',async()=>{

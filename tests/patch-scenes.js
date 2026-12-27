@@ -2,7 +2,7 @@ import {patchPins} from '../lib/patch.js'
 
 // Compare three rendered frames in the same color space. The clean frame
 // supplies ground truth including the detail outside the injected defects.
-export async function measureRepairs(renderer,display,file) {
+export async function measureRepairs(renderer,display,file,wireDetail=true) {
   const image=await createImageBitmap(file)
   const source=document.createElement('canvas'),copy=document.createElement('canvas')
   const scale=Math.min(1,1280/Math.max(image.width,image.height))
@@ -20,7 +20,7 @@ export async function measureRepairs(renderer,display,file) {
   const clean=frame([])
   const heals=[]
   function add(points,radius) {
-    heals.push({...patchPins(points,w,h,radius),enabled:true,mode:'auto',
+    heals.push({...patchPins(points,w,h,radius),enabled:true,mode:'auto',wireDetail,
       radius:1000*radius/Math.min(w,h),opacity:100,feather:22,match:90})
   }
   c.lineCap=c.lineJoin='round'
@@ -90,7 +90,8 @@ export async function tokyoWires(renderer,display,check) {
     [[1100,497.5],[1280,506.5],[1580,518.5],[1760,524.5],[2000,530.5],[2240,534.5],[2559,538.2]],
   ]
   const heals=wires.map(points=>({
-    ...patchPins(points.map(([x,y])=>[x/w,y/h]),w,h,4),mode:'auto',radius:4000/h,feather:22,opacity:100,match:90,enabled:true,
+    ...patchPins(points.map(([x,y])=>[x/w,y/h]),w,h,4),mode:'auto',wireDetail:true,
+    radius:4000/h,feather:22,opacity:100,match:90,enabled:true,
   }))
   const copy=document.createElement('canvas')
   copy.width=w

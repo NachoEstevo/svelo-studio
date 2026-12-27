@@ -160,7 +160,7 @@ export function paintPatch(ctx,view,e,rect,current) {
       surface.removeEventListener('pointercancel',cancel)
       if(settings!==ctx.s || ctx.opticTool!=='patch')return
       if(!canceled) {
-        const patch={...stroke(),mode,radius,feather,opacity,match,enabled:true}
+        const patch={...stroke(),mode,radius,feather,opacity,match,enabled:true,wireDetail:true}
         ctx.healIndex=settings.heals.push(patch)-1
         ctx.commit('Add patch')
       }

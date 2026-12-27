@@ -11,8 +11,9 @@ export function shootSettings(renderer) {
   if(renderer===7) settings.skinRefine=true
   if(renderer===8) settings.points=[{...newPoint([215,167,116],true),recoverTexture:true}]
   if(renderer===9) Object.assign(settings,{cameraProfile:'embedded',profileExposure:true,profileTone:true,profileLook:true})
-  if(renderer===11) settings.heals=[{enabled:true,x:.3,y:.1,sx:.4,sy:.2,radius:2,
+  if(renderer===11||renderer===18) settings.heals=[{enabled:true,x:.3,y:.1,sx:.4,sy:.2,radius:2,
     feather:35,opacity:100,match:90,mode:'auto',path:[[.1,.1],[.5,.25]]}]
+  if(renderer===18)settings.heals[0].wireDetail=true
   if(renderer===15) Object.assign(settings,{rawDetail:true,signalDetail:true})
   if(renderer===12||renderer===16||renderer===17) {
     const crop={x:0,y:0,w:1,h:1}
