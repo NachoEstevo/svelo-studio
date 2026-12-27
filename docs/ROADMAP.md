@@ -2,7 +2,9 @@
 
 The priority is to get from a folder of photos to a consistent, exportable set of edits without losing the originals or interrupting a drag. The browser stays local. The editing canvas stays visible while adjusting a photo.
 
-## Current iteration
+## Shipped in this iteration
+
+The [test report](validation.md) describes coverage and the remaining device checks. The [color science notes](color-science.md) separate observations from proposed algorithms.
 
 | Priority | Work | Acceptance check |
 | --- | --- | --- |
@@ -14,12 +16,23 @@ The priority is to get from a folder of photos to a consistent, exportable set o
 | P1 | Make LUTs a first-class workflow | Import, mix, name, save, reuse, rename and export. Prevent double application. Keep a clear boundary between a global LUT and a preset that includes detail and effects. |
 | P1 | Add controls with visible photographic value | Independent clipping overlays, live RGB sampling, primary calibration, sharpening radius and edge masking. |
 | P1 | Organize a shoot | Search a grid, filter by rating, identify edits, and reuse global adjustments across photos without overwriting local masks or crops. |
+| P1 | Measure an edit | Pin an opaque 5 × 5 sample. Compare before and after RGB, CIELAB D65 and ΔE00 without clipping warnings or overlays contaminating the measurement. |
+| P1 | Prepare a lab file | Tag JPEG and PNG exports as sRGB, set print density independently of pixel count and preview physical dimensions. |
 
 ## Next releases
 
-### 1. Safe project exchange
+The next two tracks can progress together. Versioned projects are a dependency for changing the default rendering pipeline. The first new editing tool builds on the inspector.
 
-- Bundle original files, edit parameters, named looks, versions and referenced LUTs into a portable project. Support small sidecars when the original is already on disk.
+### 1A. Selective color and proofing
+
+- Turn a pinned sample into a feathered hue, chroma and lightness range. Preview the selected pixels, intersect with a spatial mask and adjust individual tones. Test faces beside similarly colored walls and near-neutral highlights.
+- Give skin uniformity its own strength and limit the lightness change separately. Preserve local texture. Add a reversible monochrome channel mix and independent grain size and roughness.
+- Add an optional proof view by loading a user-selected output ICC profile locally. Expose rendering intent and black point compensation, distinguish monitor from destination gamut and support a proof copy. Compare against the [five-profile reference](paper-comparison.md). Proofing must leave the delivery file unchanged.
+
+
+### 1B. Safe project exchange
+
+- Bundle original files, edit parameters, named looks, renderer versions and referenced LUTs into a portable project. Support small sidecars when the original is already on disk.
 - Add recovery from a partial write, schema migration fixtures and clear storage usage. A project restored into an empty profile should match the reference render and all history steps.
 - Add a cancellable batch export queue with naming templates, output dimensions, progress per file and a failed-item retry. Bound memory to a single original plus working buffers.
 
