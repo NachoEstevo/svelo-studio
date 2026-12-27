@@ -72,9 +72,9 @@ export function setupSubject(container,ctx) {
     const valid=()=>!task.signal.aborted&&container.isConnected&&ctx.s===s&&ctx.photo===photo&&ctx.mode==='masks'
     let source
     try {
-      source=await ctx.maskSource(kind)
+      source=await ctx.maskSource(kind,task.signal)
       if(!valid())return
-      const bitmap=await autoMask(source,kind,maskPrompt(photo,s,point),task.signal)
+      const bitmap=await autoMask(source.image,kind,maskPrompt(photo,s,point),task.signal,source.skyContext)
       if(valid()&&!limit()){
         if(ctx.brush)ctx.brush.mode='add'
         await ctx.addBitmapMask(bitmap,names[kind],null,task.signal)
@@ -92,7 +92,7 @@ export function setupSubject(container,ctx) {
         }
       }
     } finally {
-      source?.close?.()
+      source?.image.close()
       if(job===task)end()
     }
   }

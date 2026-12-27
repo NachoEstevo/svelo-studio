@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAW sky selection · Svelo</title>
+<link rel="icon" href="../assets/svelo.svg">
+<style>
+@font-face{font-family:"DM Sans";font-weight:100 1000;font-display:swap;src:url('../assets/fonts/dmsans.woff2') format('woff2')}
+:root{
+  color-scheme:dark;--edge:#303134;--muted:#a4a6ad;--accent:#89dfd4;
+  font:500 14px/1.45 "DM Sans",sans-serif;font-variant-numeric:tabular-nums;
+  background:#101113;color:#eeeff1;-webkit-font-smoothing:antialiased
+}
+*{box-sizing:border-box}
+body{max-width:1100px;margin:auto;padding:26px clamp(16px,4vw,42px) 42px}
+header,nav{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header{font-size:19px;font-weight:760;letter-spacing:-.7px;margin-bottom:28px}
+header a{margin-left:auto;font-size:13px;color:var(--muted);text-decoration:none;letter-spacing:0}
+header span{color:var(--muted);font-weight:500}
+a,summary{color:var(--accent)}
+a:hover{color:white}
+h1{margin:0;font-size:clamp(28px,4vw,39px);letter-spacing:-1.4px;line-height:1.15}
+h2{font-size:18px;letter-spacing:-.4px;margin:0}
+p,details,nav,figcaption,table{font-size:13px;color:var(--muted)}
+p{max-width:86ch;margin:8px 0}
+details{margin-top:14px}
+nav{margin:24px 0 14px}
+summary,button{cursor:pointer}
+button{
+  font:inherit;color:#eeeff1;background:#26282b;border:1px solid #43464a;border-radius:8px;
+  padding:0 12px;min-height:36px
+}
+button:enabled:hover{background:#35373a;border-color:#5f636a}
+button:disabled{cursor:default;opacity:.5}
+#open{background:var(--accent);color:#101e20;font-weight:700}
+#open:enabled:hover{filter:brightness(1.08)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#status,article{overflow-wrap:anywhere}
+article{margin-top:22px;padding-top:22px;border-top:1px solid var(--edge)}
+.error{color:#ffb897}
+.photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:15px 0}
+figure{margin:0}
+canvas{display:block;width:100%;aspect-ratio:3/2;object-fit:contain;background:#08090a;border-radius:6px}
+figcaption{margin-top:5px}
+table{width:100%;border-spacing:0}
+td,th{text-align:right;padding:8px 6px;border-bottom:1px solid #26282b}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+th:last-child,td:last-child{padding-right:0}
+td{color:#eeeff1}
+td:last-child{color:var(--accent)}
+th{font-weight:550}
+@media(max-width:500px){
+  .photos{grid-template-columns:repeat(2,minmax(0,1fr))}
+  figure:first-child{grid-column:1/-1}
+  table{font-size:12px}
+  td,th{padding:7px 3px}
+  nav{gap:6px}
+  button{padding:0 9px}
+}
+</style>
+<header>
+  <img src="../assets/svelo.svg" width="29" height="29" alt=""> Svelo <span>Lab</span>
+  <a href="mask-corpus.html">Mask quality ↗</a>
+</header>
+<main>
+  <h1>Sky selection on RAW</h1>
+  <p>Compare the same sky detector on a neutral photo and the editor’s RAW guide.
+    Processing stays in this tab, outside the library. The guide leaves the original and its edits untouched.</p>
+  <details>
+    <summary>Reference files and measurements</summary>
+    <p>Use the <a href="../docs/recovery-check/README.md">highlight recovery originals</a>.
+      DSCF3861.RAF and DSCF0610.RAF have hand-traced skylines. IMG_7221.CR2 through IMG_7223.CR2
+      use color and position on the neutral image to sample leaves and bright sky.
+      The lab verifies these files by SHA-256 before applying the spot checks. Other photos show total coverage.</p>
+    <p>Each percentage counts mask values of 128 or higher in that area.
+      Aim for high sky coverage and low spill on foreground details. These checks cover selected areas only.
+      The JSON report also counts pixels whose mask value changed at any strength.</p>
+    <p>Both runs start from the finished RAW decode. When the guide darkens a photo to find detail,
+      the scene model reads a separate neutral preview. Times include preview preparation and inference.
+      The neutral run goes first and may include model warm-up.</p>
+  </details>
+  <nav aria-label="Test controls">
+    <input hidden type="file" id="input" multiple>
+    <button id="open">Choose RAWs</button>
+    <button id="stop" disabled>Stop</button>
+    <button id="save" disabled>Save JSON</button>
+  </nav>
+  <p id="status" role="status">Choose one or more RAW photos to begin.</p>
+  <section id="results" aria-label="Comparisons"></section>
+</main>
+<script type="module" src="./sky-raw.js"></script>
+</html>

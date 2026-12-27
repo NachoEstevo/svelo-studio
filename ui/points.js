@@ -21,7 +21,7 @@ async function limitSubject(ctx,{x,y},kind) {
   ctx.sampling=null
   ctx.refresh()
   try {
-    const image=await ctx.maskSource(kind)
+    const {image}=await ctx.maskSource(kind)
     try {
       if(!valid())return
       const prompt=maskPrompt(ctx.photo,s,{x:s.crop.x+x*s.crop.w,y:s.crop.y+y*s.crop.h})
