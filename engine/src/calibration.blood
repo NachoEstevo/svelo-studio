@@ -41,14 +41,19 @@ priv fn calibration(s: [f32]) -> Calibration {
     }
 }
 
-priv fn calibrate(c: RGB, m: Calibration, weight: f32) -> RGB {
+// Use this linear part directly when composing an unbounded scene matrix.
+priv fn calibrate_linear(c: RGB, m: Calibration, weight: f32) -> RGB {
     let red = (c.r - c.b) * weight
     let green = (c.g - c.b) * weight
-    let result = RGB {
+    RGB {
         r: c.r + red * m.red.r + green * m.green.r,
         g: c.g + red * m.red.g + green * m.green.g,
         b: c.b + red * m.red.b + green * m.green.b,
     }
+}
+
+priv fn calibrate(c: RGB, m: Calibration, weight: f32) -> RGB {
+    let result = calibrate_linear(c, m, weight)
     // Bring negative channels back into gamut along a constant-luminance
     // line. Preserve upper headroom for the subsequent highlight recovery.
     let lo = result.r.min(result.g).min(result.b)

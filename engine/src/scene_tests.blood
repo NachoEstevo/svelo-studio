@@ -1,0 +1,47 @@
+namespace color
+
+test "camera transforms preserve signed primary coefficients and boosted white" {
+    let s: [f32; 24] = [0.0; 24]
+    s[6] = 2.0
+    s[15] = 1.5
+    s[16] = -0.5
+    s[19] = 1.0
+    s[23] = 1.0
+    let plan: [f32; 40] = [0.0; 40]
+    scene_plan(s, mut plan)
+    assert plan[0] > 1.0
+    assert plan[3] < 0.0
+    for i in 0..9 {
+        assert plan[9+i] == 4.0 * plan[i]
+    }
+    for i in 0..3 {
+        assert (plan[9+i] + plan[12+i] + plan[15+i] - 4.0).abs() < 0.00001
+    }
+}
+
+test "scene shoulder preserves middle gray and differentiates over-range highlights" {
+    let s: [f32; 6] = [0.0; 6]
+    assert scene_peak(s, 2.0) == 1.0
+    s[5] = 0.5
+    assert scene_peak(s, 0.18) == 0.18
+    assert (scene_peak(s, 1.0) - 0.8).abs() < 0.000001
+    assert scene_peak(s, 4.0) > scene_peak(s, 2.0)
+    assert scene_peak(s, 4.0) < 1.0
+}
+
+test "linear tone controls are monotone through shadows and above white" {
+    let s: [f32; 6] = [0.0; 6]
+    s[5] = 0.5
+    for n in 0..32 {
+        for j in 0..5 {
+            s[j] = if (n >> j) & 1 == 1 { 1.0 } else { -1.0 }
+        }
+        let prev: f32 = 0.0
+        for i in 0..4097 {
+            let x = (i.to_f32() / 128.0 - 20.0).exp2()
+            let y = scene_peak(s, x)
+            assert y >= prev && y <= 1.0
+            prev = y
+        }
+    }
+}

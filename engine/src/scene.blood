@@ -1,0 +1,117 @@
+namespace color
+
+priv const PEAK_SCALE: f32 = 1.0
+
+// D65 primaries. Products of the two linear RGB ↔ XYZ transforms in
+// https://www.w3.org/TR/css-color-4/#color-conversion-code
+// Use column-major storage to pass the matrices directly to WebGL.
+priv fn p3_to_srgb(mut m: [f32]) {
+    m[0] = 1.224940176
+    m[1] = -0.042056955
+    m[2] = -0.019637555
+    m[3] = -0.224940176
+    m[4] = 1.042056955
+    m[5] = -0.078636046
+    m[6] = 0.0
+    m[7] = 0.0
+    m[8] = 1.098273600
+}
+
+priv fn srgb_to_p3(c: RGB) -> RGB {
+    RGB {
+        r: 0.822461969 * c.r + 0.177538031 * c.g,
+        g: 0.033194199 * c.r + 0.966805801 * c.g,
+        b: 0.017082631 * c.r + 0.072397441 * c.g + 0.910519929 * c.b,
+    }
+}
+
+priv fn store_column(mut m: [f32], i: u64, c: RGB) {
+    m[i] = c.r
+    m[i + 1] = c.g
+    m[i + 2] = c.b
+}
+
+priv fn shoulder(rolloff: f32) -> f32 {
+    1.0 - 0.8 * rolloff
+}
+
+// Camera input is row-major camera RGB → linear sRGB including the source
+// white scale. Compose columns before drawing. Neither clipping nor a display
+// transfer belongs here, even when calibration produces negative primaries.
+@export("scene_plan")
+pub fn scene_plan(s: [f32], mut out: [f32]) {
+    let gains = channel_gains(s[6], s[7], s[8])
+    let matrix = calibration(s[9..15])
+    for i in 0..3 {
+        let c = RGB { r: s[15+i], g: s[18+i], b: s[21+i] }
+        let balanced = RGB { r: c.r * gains.r, g: c.g * gains.g, b: c.b * gains.b }
+        let primary = RGB {
+            r: if i == 0 { 1.0 } else { 0.0 },
+            g: if i == 1 { 1.0 } else { 0.0 },
+            b: if i == 2 { 1.0 } else { 0.0 },
+        }
+        store_column(mut out, i*3, srgb_to_p3(c))
+        store_column(mut out, 9+i*3, srgb_to_p3(calibrate_linear(balanced, matrix, 1.0)))
+        store_column(mut out, 27+i*3, srgb_to_p3(primary))
+    }
+    p3_to_srgb(mut out[18..27])
+    out[36] = shoulder(s[5])
+    out[37] = 1.0 - out[36]
+    out[38] = if any_nonzero(s[0..5]) { 1.0 } else { 0.0 }
+    out[39] = PEAK_SCALE
+}
+
+// For peak x, return one scalar gain for all signed color channels. Compose
+// each EV shift sequentially. Each zone's derivative with respect to ln(x)
+// has magnitude at most 1/2. Limiting its range below 2/ln(2) EV keeps the
+// resulting ramp strictly increasing even with extreme opposing sliders.
+priv fn scene_gain(s: [f32], x: f32) -> f32 {
+    let gain: f32 = 1.0
+    if s[0] != 0.0 {
+        gain = (1.35 * s[0] * (x - 0.18) / (x + 0.18)).exp2()
+    }
+    if s[2] != 0.0 {
+        let v = x * gain / 0.12
+        gain *= (1.50 * s[2] / (1.0 + v*v)).exp2()
+    }
+    if s[1] != 0.0 {
+        let v = x * gain / 0.42
+        gain *= (1.65 * s[1] * (1.0 - 1.0 / (1.0 + v*v))).exp2()
+    }
+    if s[4] != 0.0 {
+        let v = x * gain / 0.012
+        gain *= (2.05 * s[4] / (1.0 + v*v)).exp2()
+    }
+    if s[3] != 0.0 {
+        let v = x * gain / 1.10
+        gain *= (1.90 * s[3] * (1.0 - 1.0 / (1.0 + v*v))).exp2()
+    }
+    gain
+}
+
+// Invert u = sqrt(x / (x + scale)). This allocates more samples to dark
+// gradients and covers all positive peaks, including values above white.
+@export("scene_tone")
+pub fn scene_tone(s: [f32], mut out: [f32]) {
+    let last = out.len() - 1
+    for i in 0..last {
+        let u = i.to_f32() / last.to_f32()
+        let x = PEAK_SCALE * u*u / (1.0 - u*u)
+        out[i] = scene_gain(s, x)
+    }
+    out[last] = (1.35 * s[0] + 1.65 * s[1] + 1.90 * s[3]).exp2()
+}
+
+// Exact scalar reference for checking the texture and the shader shoulder.
+// The shoulder has unit slope at the knee, approaching 1 asymptotically.
+@export("scene_peak")
+pub fn scene_peak(s: [f32], x: f32) -> f32 {
+    if x <= 0.0 { return 0.0 }
+    let y = x * scene_gain(s, x)
+    let k = shoulder(s[5])
+    if y <= k { return y }
+    let width = 1.0 - k
+    // Equivalent to k + d * width / (width + d), where d = y-k.
+    // A decreasing remainder avoids tiny reversals in the near-white tail.
+    1.0 - width * width / (width + (y - k))
+}

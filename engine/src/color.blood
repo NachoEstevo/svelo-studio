@@ -9,6 +9,14 @@ priv const TEMP_B: f32 = -0.65
 priv const TINT_RB: f32 = 0.28
 priv const TINT_G: f32 = -0.32
 
+priv fn channel_gains(ev: f32, temp: f32, tint: f32) -> RGB {
+    RGB {
+        r: (ev + TEMP_R * temp + TINT_RB * tint).exp2(),
+        g: (ev + TINT_G * tint).exp2(),
+        b: (ev + TEMP_B * temp + TINT_RB * tint).exp2(),
+    }
+}
+
 @inline
 priv fn clip(x: f32) -> f32 {
     if x > 1.0 { 1.0 } else if x < 0.0 { 0.0 } else { x }
@@ -102,9 +110,7 @@ priv fn any_nonzero(values: [f32]) -> bool {
 // RGB in sRGB space with red varying fastest, ready for a 3D texture.
 @export("color_lut")
 pub fn color_lut(s: [f32], mut out: [f32], mut grid: [f32]) {
-    let red_gain = (s[0] + TEMP_R * s[6] + TINT_RB * s[7]).exp2()
-    let green_gain = (s[0] + TINT_G * s[7]).exp2()
-    let blue_gain = (s[0] + TEMP_B * s[6] + TINT_RB * s[7]).exp2()
+    let gains = channel_gains(s[0], s[6], s[7])
     let calibrated = any_nonzero(s[44..50])
     let matrix = calibration(s[44..50])
     let encoding: [f32; 2049] = [0.0; 2049]
@@ -114,10 +120,10 @@ pub fn color_lut(s: [f32], mut out: [f32], mut grid: [f32]) {
     let shaped = prepare_grid(s[0], mut grid)
     for i in 0..33 {
         let x = if shaped { grid_input(i.to_f32(), grid) } else { i.to_f32() / 32.0 }
-        axis[i] = RGB { r: expose(x, red_gain), g: expose(x, green_gain), b: expose(x, blue_gain) }
+        axis[i] = RGB { r: expose(x, gains.r), g: expose(x, gains.g), b: expose(x, gains.b) }
         if calibrated {
             let y = linear_srgb(x)
-            linear[i] = RGB { r: y * red_gain, g: y * green_gain, b: y * blue_gain }
+            linear[i] = RGB { r: y * gains.r, g: y * gains.g, b: y * gains.b }
         }
     }
     let tables: [f32; 4100] = [0.0; 4100]

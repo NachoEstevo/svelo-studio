@@ -4,6 +4,8 @@ import { cubes } from './cube.js'
 export const LUT_SIZE = 33
 const LUT_FLOATS = LUT_SIZE ** 3 * 3
 const CURVE_SAMPLES = 1025
+const SCENE_SAMPLES = 4096
+const unitMatrix = [1,0,0, 0,1,0, 0,0,1]
 const BINS = 3 * 256
 const SLIDERS = [
   'contrast', 'highlights', 'shadows', 'whites', 'blacks',
@@ -99,7 +101,48 @@ export async function createEngine(bytes) {
     return new Float32Array(wasm.memory.buffer, out, LUT_FLOATS).slice()
   }
 
+  // Keep exposure updates independent of curve sorting or 3D LUT generation.
+  // The first five slots are also the entire input to the 1D tone table.
+  function sceneControls(settings) {
+    const s = new Float32Array(wasm.memory.buffer, input, 24)
+    for (let i = 0; i < 5; i++) s[i] = clamp(settings[SLIDERS[i]]) / 100
+    s[5] = clamp(settings.rolloff ?? 50, 0, 100) / 100
+    return s
+  }
+
   return {
+    scenePlan(settings = {}, scene = {}) {
+      const s = sceneControls(settings)
+      s[6] = clamp(settings.exposure, -5, 5)
+      s[7] = clamp(settings.temperature) / 100
+      s[8] = clamp(settings.tint) / 100
+      for (let i = 0; i < 6; i++) s[9+i] = clamp(settings.calibration?.[i >> 1]?.[i & 1]) / 100
+      const matrix = scene?.matrix ?? unitMatrix
+      if (matrix.length !== 9) throw Error('The camera color matrix must have nine entries.')
+      for (let i = 0; i < 9; i++) {
+        const value = matrix[i]
+        if (!Number.isFinite(value) || !Number.isFinite(Math.fround(value))) {
+          throw Error('Invalid camera color matrix.')
+        }
+        s[15+i] = value
+      }
+      wasm.scene_plan(input, 24, out, 40)
+      const plan = new Float32Array(wasm.memory.buffer, out, 40).slice()
+      return {
+        input: plan.subarray(0, 9), balanced: plan.subarray(9, 18),
+        output: plan.subarray(18, 27), inverse: plan.subarray(27, 36),
+        tone: plan.subarray(36, 40),
+      }
+    },
+    sceneTone(settings = {}) {
+      sceneControls(settings)
+      wasm.scene_tone(input, 5, out, SCENE_SAMPLES)
+      return new Float32Array(wasm.memory.buffer, out, SCENE_SAMPLES).slice()
+    },
+    scenePeak(settings, peak) {
+      sceneControls(settings)
+      return wasm.scene_peak(input, 6, peak)
+    },
     neutralBalance(sample) {
       if (!Array.isArray(sample) && !ArrayBuffer.isView(sample)) return null
       if (sample.length !== 3 && sample.length !== 4) return null

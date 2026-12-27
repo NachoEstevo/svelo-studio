@@ -222,3 +222,12 @@ benchmark('Full LUT + calibration', () => lut(calibrated))
 benchmark('Full LUT + calibration + imported .cube', () => lut({...calibrated, lutId}))
 benchmark('Image LUT + calibration + imported .cube', () => engine.renderLut({...calibrated, lutId}))
 benchmark('512 × 512 histogram', () => histogram(pixels))
+// Group sub-microsecond matrix updates to avoid reporting a rounded zero.
+benchmark('1,000 RAW exposure plans', () => {
+  const settings = {...calibrated}
+  for (let i=0; i<1000; i++) {
+    settings.exposure = i / 100 - 5
+    engine.scenePlan(settings)
+  }
+})
+benchmark('RAW gain table, all five tone controls', () => engine.sceneTone(full))
