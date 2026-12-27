@@ -22,7 +22,7 @@ uniform vec4 gridScale;
 uniform vec4 sourceRect, tile, crop;
 uniform vec2 sourceSize, outputSize;
 uniform mat2 inverseTransform;
-uniform bool readback;
+uniform bool readback, preciseGrade;
 uniform int clipping;
 uniform vec2 sharpening;     // radius in image pixels, edge masking
 uniform float split, aspect, clarityRadius;
@@ -50,6 +50,20 @@ vec3 gridIndex(vec3 c) {
     index += clamp(c - gridBreaks.x, 0.0, gridBreaks.y - gridBreaks.x) * gridScale.y;
     index += clamp(c - gridBreaks.y, 0.0, gridBreaks.z - gridBreaks.y) * gridScale.z;
     return index + max(c - gridBreaks.z, 0.0) * gridScale.w;
+}
+
+// Hardware LUT interpolation can quantize the fractional coordinates. Keep
+// all eight weights in highp for high-bit-depth edited output.
+vec3 graded(vec3 c) {
+    vec3 idx=clamp(gridIndex(c),0.,32.);
+    if(!preciseGrade)return texture(colors,(idx+.5)/33.).rgb;
+    ivec3 lo=ivec3(min(idx,vec3(31.)));
+    vec3 w=idx-vec3(lo);
+    vec3 c00=mix(texelFetch(colors,lo,0).rgb,texelFetch(colors,lo+ivec3(1,0,0),0).rgb,w.x);
+    vec3 c10=mix(texelFetch(colors,lo+ivec3(0,1,0),0).rgb,texelFetch(colors,lo+ivec3(1,1,0),0).rgb,w.x);
+    vec3 c01=mix(texelFetch(colors,lo+ivec3(0,0,1),0).rgb,texelFetch(colors,lo+ivec3(1,0,1),0).rgb,w.x);
+    vec3 c11=mix(texelFetch(colors,lo+ivec3(0,1,1),0).rgb,texelFetch(colors,lo+ivec3(1,1,1),0).rgb,w.x);
+    return mix(mix(c00,c10,w.y),mix(c01,c11,w.y),w.z);
 }
 
 ${rawDetailShader}
@@ -185,7 +199,7 @@ void main() {
     vec3 color = opticalColor(uv,raw.rgb,original,recovered);
     if(showDetailMask){ pixel=deliver(color,raw.a); return; }
     if(sceneLinear)color=sceneColor(color,raw.rgb,coord,reference,maskAlpha);
-    else color=texture(colors,(gridIndex(color)+.5)/33.).rgb;
+    else color=graded(color);
     if (baseOnly) { pixel=deliver(outputColor(color),raw.a); return; }
     if (pointCount>0) {
         float matte;

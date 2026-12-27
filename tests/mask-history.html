@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Svelo · Long mask history</title>
+<link rel="icon" href="../assets/svelo.svg">
+<style>body{font:15px/1.6 system-ui;max-width:800px;margin:6vh auto;color:#eee;background:#19191c}pre{white-space:pre-wrap}</style>
+<h1>Long mask history</h1>
+<pre></pre>
+<script type="module">
+import {openLibrary} from '../lib/library.js'
+import {autoMask} from '../lib/subject.js'
+import {defaults,newEdits,record} from '../lib/settings.js'
+import {newMask} from '../lib/geo.js'
+import {compactHistory,sameEdit} from '../lib/edit-media.js'
+import {packProject,readProject} from '../lib/project.js'
+import {prepareMasks,masksReady} from '../render/brush.js'
+
+const name='svelo-test-masks-'+crypto.randomUUID()
+const log=s=>document.querySelector('pre').textContent+=s+'\n'
+function check(value,message){
+  if(!value)throw Error(message)
+  log('✓ '+message)
+}
+let library
+const open=async()=>{
+  library?.dispose()
+  library=await openLibrary(log,name)
+  return library.photos[0]
+}
+
+try {
+  const photo=await open()
+  const original=await library.original(photo.id)
+  const input=await createImageBitmap(original)
+  const s=defaults()
+  const image=await autoMask(input,'sky')
+  input.close()
+  for(let i=0;i<6;i++)s.masks.push({...newMask('brush',s.crop),bitmap:image})
+  photo.data=newEdits('stress')
+  const times=[]
+  for(let i=0;i<80;i++){
+    const m=s.masks[i%6]
+    m.strokes.push({size:3,feather:32,flow:100,mode:i%2?'erase':'add',
+      points:Array.from({length:40},(_,n)=>[n/40,i/80,.8])})
+    const t=performance.now()
+    record(photo.data,s,'Stroke '+i)
+    if(!await library.save(photo))throw Error('Save '+i)
+    times.push(performance.now()-t)
+  }
+  times.sort((a,b)=>a-b)
+  log('80 committed writes · median '+times[40].toFixed(2)+' ms · p95 '+times[75].toFixed(2)+' ms')
+  const saved=await open(),data=saved.data
+  check(data.cursor===80&&sameEdit(data.history[80].settings,s),'Reload restores exactly six masks and 80 strokes')
+  const compact=compactHistory(data)
+  const length=JSON.stringify(compact).length
+  log('One matte · '+image.length+' characters. Packed revisions · '+length+' characters.')
+  check(compact.bitmaps.length===1&&compact.strokes.length===80&&length<image.length+5e5,'One stored copy for 480 uses and 80 distinct strokes')
+  const file=await packProject(saved,original,true)
+  const decoded=await readProject(file)
+  check(file.size<length+2048&&sameEdit(decoded.data.history[80].settings,s),'Portable sidecar restores pixels and strokes')
+  const step=decoded.data.history[44].settings
+  await prepareMasks(step)
+  check(masksReady(step)&&step.masks.reduce((sum,m)=>sum+m.strokes.length,0)===44,'Intermediate revision ready to draw')
+  data.cursor=44
+  record(data,{...step,exposure:.5},'New branch')
+  await library.save(saved)
+  const branch=(await open()).data
+  check(branch.history.length===46&&branch.history.at(-1).settings.exposure===.5,'A branch discards future revisions safely')
+  document.body.dataset.result='pass'
+} catch(e){
+  document.body.dataset.result='fail'
+  log('ERROR '+e.message)
+  throw e
+} finally {
+  library?.dispose()
+  indexedDB.deleteDatabase(name)
+}
+</script>
+</html>

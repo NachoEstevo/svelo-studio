@@ -1,5 +1,7 @@
 import {prepareMasks} from './brush.js'
 import {reconstructionHalo} from './reconstruct.js'
+import {defaults} from '../lib/settings.js'
+import {createTiff16} from '../lib/tiff16.js'
 import {createPng16} from '../lib/png16.js'
 import {uploadRaw} from '../lib/raw-upload.js'
 import { geometry, sourceBounds, sourceSize } from './geometry.js'
@@ -15,8 +17,35 @@ function encode(canvas, type, quality) {
   })
 }
 
+// Preserve every original sample on a full-size, same-space rewrap. New
+// settings opt out by default, including geometry, retouching and local masks.
+function unchanged(settings) {
+  if (settings.sky) return false
+  const base=defaults()
+  return Object.keys(settings).every(key=>Object.hasOwn(base,key)&&JSON.stringify(settings[key])===JSON.stringify(base[key]))
+}
+
+async function rewrap(encoder,pixels,width,height,{signal,onProgress}) {
+  const stride=width*4, rows=Math.max(1,Math.floor(1048576/stride))
+  try {
+    for (let y=0;y<height;y+=rows) {
+      signal?.throwIfAborted()
+      const end=Math.min(height,y+rows)
+      await encoder.write({x:0,y,w:width,h:end-y},pixels.subarray(y*stride,end*stride))
+      onProgress?.(end/height)
+      if (end<height) await new Promise(resolve=>setTimeout(resolve,0))
+    }
+    signal?.throwIfAborted()
+    return await encoder.finish()
+  } catch (error) {
+    encoder.abort()
+    throw error
+  }
+}
+
 export async function exportImage(gl, pipeline, source, settings, options = {}) {
-  if(settings.masks?.some(m=>m.bitmap))await prepareMasks(settings)
+  options.signal?.throwIfAborted()
+  if(settings.sky||settings.masks?.some(m=>m.bitmap))await prepareMasks(settings)
   const { type = 'image/jpeg', quality = 0.94, maxEdge = 0 } = options
   const { width, height } = sourceSize(source)
   const view = geometry(width, height, settings)
@@ -26,12 +55,27 @@ export async function exportImage(gl, pipeline, source, settings, options = {}) 
   const w = Math.max(1, Math.round(width * scale))
   const h = Math.max(1, Math.round(height * scale))
 
-  const deep=options.bitDepth===16&&type==='image/png'
-  if(deep&&!gl.getExtension('EXT_color_buffer_float'))throw Error('16-bit rendering is unavailable on this GPU.')
-  const wide=options.colorSpace==='display-p3'
-  if(wide&&!deep)throw Error('Display P3 requires a 16-bit PNG export.')
-  if(source.raw16&&!source.scene&&wide!==(source.colorSpace==='display-p3'))throw Error('RAW color space does not match the output.')
-  const png=deep?createPng16(view.width,view.height,options.colorSpace):null
+  const tiff=type==='image/tiff', depth=options.bitDepth??(tiff?16:8), deep=depth===16
+  if (![8,16].includes(depth)) throw Error('Unsupported export bit depth.')
+  if (deep&&!tiff&&type!=='image/png'||tiff&&!deep) throw Error('Use 16-bit PNG or TIFF for high-precision export.')
+  const space=options.colorSpace??'srgb',wide=space==='display-p3'
+  if (space!=='srgb'&&!wide) throw Error('Unsupported export color space.')
+  if (wide&&!deep) throw Error('Display P3 requires a 16-bit PNG or TIFF export.')
+  if (source.raw16&&!source.scene&&!source.raster16&&wide!==(source.colorSpace==='display-p3'))
+    throw Error('RAW color space does not match the output.')
+  if (source.raster16&&(!(source.raw16 instanceof Uint16Array)||source.raw16.length!==4*width*height||
+      source.colorSpace!==(source.p3?'display-p3':'srgb')||source.scene||
+      source.process&&source.process!==(source.p3?'p3-16':'rgb16')||source.orientation&&source.orientation!==1))
+    throw Error('Inconsistent 16-bit photo data or color space.')
+  const createEncoder=()=>tiff
+    ?createTiff16(view.width,view.height,space,{ppi:options.ppi,alpha:source.raster16?source.hasAlpha:!source.raw16&&!source.opaque})
+    :createPng16(view.width,view.height,space)
+  if (deep&&source.raster16&&source.process===(wide?'p3-16':'rgb16')&&space===source.colorSpace&&
+      scale===1&&view.width===width&&view.height===height&&unchanged(settings))
+    return rewrap(createEncoder(),source.raw16,width,height,options)
+  if (deep&&!gl.getExtension('EXT_color_buffer_float')) throw Error('16-bit rendering is unavailable on this GPU.')
+  if (deep&&source.raster16&&!gl.getExtension('EXT_texture_norm16')&&!gl.getExtension('OES_texture_float_linear'))
+    throw Error('This GPU cannot filter the original 16-bit samples at full precision.')
   const output = document.createElement('canvas')
   output.width = deep?1:view.width
   output.height = deep?1:view.height
@@ -44,24 +88,26 @@ export async function exportImage(gl, pipeline, source, settings, options = {}) 
   scratch.p3=!!(wide||source.p3)&&!source.raw16
   const ctx = scratch.getContext('2d',scratch.p3?{colorSpace:'display-p3',willReadFrequently:true}:{})
   if(scratch.p3&&ctx?.getContextAttributes?.().colorSpace!=='display-p3') {
-    png?.abort()
     throw Error('Display P3 is unavailable in this browser.')
   }
-  const texture = createTexture(gl)
-  const target = createTarget(gl,deep)
   const detailHalo = settings.clarity ? Math.ceil(Math.min(w, h) * 0.009) + 8 :
     source.scene && settings.rawDetail && settings.noiseScale ? 7 : 5
   const halo = source.scene && settings.reconstruction ? Math.max(detailHalo,reconstructionHalo) : detailHalo
   const maxSize = gl.getParameter(gl.MAX_TEXTURE_SIZE)
   const step = Math.min(deep?768:2048, Math.floor((maxSize - 2 * halo - 4) / Math.SQRT2))
   if (step < 1) throw Error('The image exceeds your GPU’s maximum size.')
-  const total=Math.ceil(view.height/step)*Math.ceil(view.width/step)
+  const rows=deep?Math.max(1,Math.min(step,Math.floor(16777216/(view.width*8+1)))):step
+  const total=Math.ceil(view.height/rows)*Math.ceil(view.width/step)
+  const texture = createTexture(gl)
+  const target = createTarget(gl,deep)
+  let encoder
   let completed=0
   try {
-    for (let y = 0; y < view.height; y += step) {
+    if (deep) encoder=createEncoder()
+    for (let y = 0; y < view.height; y += rows) {
       for (let x = 0; x < view.width; x += step) {
         options.signal?.throwIfAborted()
-        const tile = { x, y, w: Math.min(step, view.width - x), h: Math.min(step, view.height - y) }
+        const tile = { x, y, w: Math.min(step, view.width - x), h: Math.min(rows, view.height - y) }
         const rect = sourceBounds(view, tile, w, h, halo)
         if (rect.w > maxSize || rect.h > maxSize) throw Error('The export tile exceeds your GPU’s maximum size.')
         if(source.raw16) uploadRaw(gl,texture,source,rect,w,h)
@@ -73,20 +119,20 @@ export async function exportImage(gl, pipeline, source, settings, options = {}) 
           upload(gl, texture, scratch)
         }
         target.bind(tile.w, tile.h)
-        pipeline.draw(texture, settings, view, { ...rect, width: w, height: h,scene:source.scene,p3:source.p3,sensor:source }, tile, { readback: true,wide,toP3:wide })
+        pipeline.draw(texture, settings, view, { ...rect, width: w, height: h,scene:source.scene,p3:source.p3,sensor:source }, tile, { readback:true,preciseGrade:deep,wide:source.raster16?source.p3:wide,toP3:wide })
         const bytes = target.read()
-        if(deep)await png.write(tile,bytes)
+        if(deep)await encoder.write(tile,bytes)
         else data.putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer), tile.w, tile.h), x, y)
         options.onProgress?.(++completed/total)
-        if (x + step < view.width || y + step < view.height) {
+        if (x + step < view.width || y + rows < view.height) {
           await new Promise(resolve => setTimeout(resolve, 0))
         }
       }
     }
     options.signal?.throwIfAborted()
-    return deep?await png.finish():await encode(output, type, quality)
+    return deep?await encoder.finish():await encode(output, type, quality)
   } catch(error) {
-    png?.abort()
+    encoder?.abort()
     throw error
   } finally {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)

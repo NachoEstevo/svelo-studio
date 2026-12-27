@@ -111,7 +111,7 @@ try{
       const file=new File([png],'wide.png',{type:'image/png'})
       const item=await library.add(file,true)
       const raster=library.takePreview(item.id)
-      check('Tagged P3 export reimports in P3',raster.p3&&item.data.process==='p3')
+      check('Tagged P3 export reimports in P3',raster.p3&&raster.raster16&&item.data.process==='p3-16')
       r.setSource(raster)
       r.display.set('display-p3')
       r.draw()

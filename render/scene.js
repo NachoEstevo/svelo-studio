@@ -123,7 +123,7 @@ vec3 localLight(vec3 c,vec4 a,float shadow,float w) {
 vec3 creative(vec3 p3) {
     if(!look)return encodeRGB(p3);
     vec3 rgb=clamp(toSRGB*p3,0.,1.);
-    vec3 edited=texture(colors,(gridIndex(encodeRGB(rgb))+.5)/33.).rgb;
+    vec3 edited=graded(encodeRGB(rgb));
     p3+=fromSRGB*(linearize(edited)-rgb);
     return encodeRGB(fitGamut(p3,p3Y(p3)));
 }

@@ -14,7 +14,7 @@ function fields(photos,highPrecision) {
       <div class="batch-options">
         <label>Format<select id="batch-format">
           <option value="jpeg">JPEG</option><option value="png">PNG</option>
-          ${highPrecision?'<option value="png16">PNG · 16-bit</option>':''}
+          ${highPrecision?'<option value="png16">PNG · 16-bit</option><option value="tiff16">TIFF · 16-bit</option>':''}
           ${webp?'<option value="webp">WebP</option>':''}</select></label>
         <label>Long edge<select id="batch-edge">
           <option value="0">Full resolution</option>
@@ -22,6 +22,8 @@ function fields(photos,highPrecision) {
           <option value="-1">Custom</option></select></label>
         <label hidden>Pixels<input id="batch-size" type="number" min="1" max="65535" value="1600" required></label>
         <label>Quality (%)<input type="number" id="batch-quality" min="1" max="100" value="94" required></label>
+        <label hidden>Color space<select id="batch-space">
+          <option value="srgb">sRGB</option><option value="display-p3">Display P3</option></select></label>
         <label>Print resolution<select id="batch-ppi">
           <option value="0">Default</option>${[240,300,360,600].map(n=>'<option value="'+n+'">'+n+' ppi</option>').join('')}</select></label>
       </div>
@@ -34,9 +36,18 @@ function configure(ctx,dialog,photos) {
   dialog.innerHTML=fields(photos,ctx.highPrecision)
   const form=$('batch-form'), pattern=$('batch-name'), format=$('batch-format')
   const size=$('batch-size'), quality=$('batch-quality'), resolution=$('batch-ppi'), edge=$('batch-edge')
+  const space=$('batch-space')
+  const wide=ctx.wide||photos.every(p=>p.rasterColor||p.data?.process==='scene')
+  if(ctx.highPrecision&&photos.every(p=>p.rasterColor)) {
+    format.value=photos.every(p=>/\.tiff?$/i.test(p.name))?'tiff16':'png16'
+    if(photos.every(p=>p.data.process==='p3-16'))space.value='display-p3'
+  }
   const rows=form.querySelectorAll('li span')
   const update=()=>{
-    for (const [input,disabled] of [[quality,format.value.startsWith('png')],[resolution,format.value==='webp'],[size,edge.value!=='-1']]) {
+    const deep=format.value.endsWith('16')
+    resolution.options[0].textContent=format.value==='tiff16'?'Default · 300 ppi':'Default'
+    for (const [input,disabled] of [[quality,deep||format.value==='png'],[space,!deep||!wide],
+      [resolution,format.value==='webp'],[size,edge.value!=='-1']]) {
       input.disabled=input.parentElement.hidden=disabled
     }
     const names=exportNames(photos,pattern.value,format.value)
@@ -49,7 +60,8 @@ function configure(ctx,dialog,photos) {
     e.preventDefault()
     const jobs=batchJobs(photos,pattern.value,format.value)
     queue(ctx,dialog,jobs,{
-      type:'image/'+format.value.replace('16',''),bitDepth:format.value==='png16'?16:8,quality:+quality.value/100,
+      type:'image/'+format.value.replace('16',''),bitDepth:format.value.endsWith('16')?16:8,quality:+quality.value/100,
+      colorSpace:space.disabled?'srgb':space.value,
       maxEdge:edge.value==='-1'?+size.value:+edge.value,ppi:resolution.disabled?0:+resolution.value,
     })
   }

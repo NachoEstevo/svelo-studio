@@ -55,3 +55,9 @@ Encoded images remain as browser-managed blobs until the export dialog closes. U
 Run `node --test tests/project.test.js tests/profile-map.test.js` to exercise handoff, corrupt-file rejection, older snapshots, DCP relinking, masks, LUT collisions, file names and archive checksums. For a browser check, save a project with a masked Skin sample and a custom LUT, then open it in a fresh profile, reload, compare the rendered pixels and step through history. Export a sidecar and try a different original before selecting the matching file.
 
 The reference Chrome and WebKit checks compared every preview pixel across a fresh origin and profile after restoration. The fixture included a history state predating the new color controls. Both matched within the same browser. A forced source-read failure left the other exports ready and retry restored the missing output. Independent ZIP checks verified file names, CRCs, image dimensions, 8-bit PNG at 300 ppi and 16-bit PNG at 360 ppi.
+
+## Long mask histories
+
+Svelo keeps the original and the last 80 revisions. Every working copy has its own editable points. Completed brush strokes and matte images shared by several revisions occupy a single entry in IndexedDB and in portable projects. The thumbnail has a separate revision key so that an interrupted write or a new edit after Undo cannot show an old branch as current.
+
+The [isolated history test](http://127.0.0.1:4173/tests/mask-history.html) applies 80 strokes to six masks using one sky selection. It waits for each commit, reloads the library, checks the sidecar, restores an intermediate selection and branches at step 44. On the M4 Pro, storing distinct paths once reduced the Chrome serialized history from 2,748,953 to 388,210 characters. Median committed write time went from 10.9 to 1.6 ms. WebKit went from 2,981,929 to 621,186 characters and 7.0 to 2.0 ms. These numbers depend on the PNG encoder, storage and stroke length.

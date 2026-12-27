@@ -2,9 +2,9 @@ import { $, escape, modal } from './shell.js'
 import { icon, button } from './icons.js'
 import { openBatch } from './batch.js'
 import { defaults, styleFrom } from '../lib/settings.js'
+import {sameEdit} from '../lib/edit-media.js'
 
 const initial = defaults()
-const baseline = JSON.stringify(initial)
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 const fold = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 const count = n => n + (n === 1 ? ' photo' : ' photos')
@@ -15,8 +15,8 @@ function edited(photo) {
   const data = photo.data
   if (!data?.cursor) return false
   // RAW originals can start with an embedded profile and Adaptive detail.
-  const original = data.process === 'scene' ? JSON.stringify({ ...initial, ...data.history[0].settings }) : baseline
-  return JSON.stringify({ ...initial, ...data.history[data.cursor].settings }) !== original
+  const original = data.process === 'scene' ? { ...initial, ...data.history[0].settings } : initial
+  return !sameEdit({ ...initial, ...data.history[data.cursor].settings },original)
 }
 
 function controls() {

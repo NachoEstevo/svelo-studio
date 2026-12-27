@@ -11,6 +11,7 @@ function photoInfo(p) {
   modal(p.name,`<img alt="" src="${p.thumb}">`+table([
     ['Size',p.width+' × '+p.height+' px'],['Camera',p.model],['Focal length',p.lens],
     ['Aperture',p.aperture],['Shutter speed',p.shutter],['Sensitivity',p.iso],
+    ['Original color',p.rasterColor&&p.rasterColor+' · 16-bit'],
     ['RAW decoder',p.rawVersion&&'LibRaw '+p.rawVersion],['Sensor white',p.white],['Black level',p.black],
     ['Photographer',p.author],['Source',p.demo?'Unsplash':'Local file'],
   ]))
@@ -36,11 +37,11 @@ function exportDialog(ctx) {
       <span id="download-size" class="hint"></span></div></div>
     <label>Filename<input id="base" required maxlength="180" value="${escape(basename)}"></label>
     <label>Format<select id="format"><option value="jpeg">JPEG</option><option value="png">PNG</option>
-      ${ctx.highPrecision?'<option value="png16">PNG · 16-bit</option>':''}
+      ${ctx.highPrecision?'<option value="png16">PNG · 16-bit</option><option value="tiff16">TIFF · 16-bit</option>':''}
       ${webp?'<option value="webp">WebP</option>':''}</select></label>
-    <label id="space-box" hidden>Working space<select id="output-space">
+    <label id="space-box" hidden>Color space<select id="output-space">
       <option value="srgb">sRGB · Standard</option><option value="display-p3">Display P3 · Wide gamut</option></select>
-      <span id="wide-note" class="hint" hidden>${ctx.scene?'Uses the same linear camera data as the editor. Choose Display P3 in the preview to check your colors.':'Re-renders the original in Display P3. Colors may differ from the standard edit.'}</span></label>
+      <span id="wide-note" class="hint" hidden>${ctx.scene?'Uses the same linear camera data as the editor. Choose Display P3 in the preview to check your colors.':photo.rasterColor?'Use a color-managed viewer to check Display P3 exports.':'Re-renders the original in Display P3. Colors may differ from the standard edit.'}</span></label>
     <label id="quality-box"><span class="quality">Quality <span id="percent">94%</span></span>
       <input type="range" id="quality" min="1" max="100" value="94"></label>
     <label>Size<select id="edge"><option value="0">Full resolution</option>
@@ -56,6 +57,10 @@ function exportDialog(ctx) {
     ${button('download','Download photo','import','Download','primary')}
     </form>`)
   const form=$('export-form')
+  if(ctx.highPrecision&&photo.rasterColor) {
+    $('format').value=/\.tiff?$/i.test(photo.name)?'tiff16':'png16'
+    if(photo.data.process==='p3-16') $('output-space').value='display-p3'
+  }
   // An export can start while the edited filmstrip thumbnail is still pending.
   const img=form.querySelector('img')
   const thumb=$('thumb-'+photo.id)
@@ -68,20 +73,22 @@ function exportDialog(ctx) {
     return $('edge').value==='-1'?+$('custom').value:+$('edge').value
   }
   function update() {
-    $('quality-box').hidden=$('format').value.startsWith('png')
+    const format=$('format').value,deep=format.endsWith('16')
+    $('quality-box').hidden=deep||format==='png'
+    $('ppi').options[0].textContent=format==='tiff16'?'Default · 300 ppi':'Use browser default'
     $('percent').textContent=$('quality').value+'%'
     $('custom-box').hidden=$('edge').value!=='-1'
     $('custom').disabled=$('custom-box').hidden
     $('custom').required=!$('custom').disabled
     const scale=Math.min(1,(size()||Infinity)/Math.max(width,height))
     const w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale))
-    const isWebP=$('format').value==='webp'
+    const isWebP=format==='webp'
     const density=+ $('ppi').value
     $('output-size').textContent=w+' × '+h+' px'
-    $('space-box').hidden=$('format').value!=='png16'||(!ctx.scene&&!ctx.wide)
+    $('space-box').hidden=!deep||(!ctx.scene&&!ctx.wide&&!photo.rasterColor)
     const wide=!$('space-box').hidden&&$('output-space').value==='display-p3'
     $('wide-note').hidden=!wide
-    $('download-size').textContent=(wide?'Display P3 · ':'sRGB · ')+($('format').value==='png16'?'16':'8')+'-bit'+(isWebP?'':' · Tagged')
+    $('download-size').textContent=(wide?'Display P3 · ':'sRGB · ')+(deep?'16':'8')+'-bit'+(isWebP?'':' · Tagged')
     $('density').hidden=isWebP
     $('print-size').hidden=isWebP||!density
     if(density) {
@@ -95,14 +102,13 @@ function exportDialog(ctx) {
     e.preventDefault()
     const format=$('format').value.replace('16',''), quality=$('quality').value/100
     const name=($('base').value.trim()||basename)+'.'+(format==='jpeg'?'jpg':format)
-    const options={type:'image/'+format,quality,maxEdge:size(),bitDepth:$('format').value==='png16'?16:8}
+    const options={type:'image/'+format,quality,maxEdge:size(),bitDepth:$('format').value.endsWith('16')?16:8,ppi:Number($('ppi').value)}
     if(options.bitDepth===16&&!$('space-box').hidden) options.colorSpace=$('output-space').value
-    const density=Number($('ppi').value)
     const submit=$('download')
     submit.textContent=ctx.rawStatus?'Developing at full quality…':'Exporting…'
     for(const el of form.elements) el.disabled=true
     try{
-      const blob=await tagOutput(await ctx.exportPhoto(options),density)
+      const blob=await tagOutput(await ctx.exportPhoto(options),options.ppi)
       if(!form.isConnected||!$('dialog').open) return
       download(blob,name)
       $('dialog').close()
@@ -130,7 +136,7 @@ export function shortcuts(){
 function about(){
   modal('About Svelo',`<p>Svelo is a local photo editor. The color engine runs on Blood 0.0.24 and WebAssembly. WebGL 2 renders the preview and export.</p>
     <p>Your photos and edits live in this browser. Clearing site data removes your library. Keep your originals and download finished work.</p>
-    <p class="hint">Import supported camera RAW files, JPEG, PNG, WebP and AVIF. HEIC and HEIF depend on your browser. Sample photos courtesy of Unsplash.</p>
+    <p class="hint">Import supported camera RAW files, JPEG, PNG, 16-bit RGB TIFF, WebP and AVIF. HEIC and HEIF depend on your browser. Sample photos courtesy of Unsplash.</p>
     <p><a href="tests/portrait.html" target="_blank" rel="noopener">Compare skin texture on a RAW portrait ↗</a></p>`)
 }
 

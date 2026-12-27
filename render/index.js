@@ -1,3 +1,4 @@
+import {copySettings} from '../lib/edit-media.js'
 import {createDisplay} from './display.js'
 import {bakeColor} from './bake.js'
 import { createEngine } from '../engine/index.js'
@@ -162,6 +163,6 @@ export async function createRenderer(canvas) {
     engine, display, highPrecision, limit, restore, setSource, draw, histogram, sample, sampleOriginal, inspect, dispose,
     bakeColor: settings=>bakeColor(gl,pipeline,engine,settings,highPrecision),
     sampleBase: (x,y)=>samplePatch(x,y,false,true,!!(input?.scene||input?.p3)),
-    exportImage: (original, settings, options) => exportImage(gl, pipeline, original, structuredClone(settings), options),
+    exportImage: (original, settings, options) => exportImage(gl, pipeline, original, copySettings(settings), options),
   }
 }

@@ -1,3 +1,4 @@
+import {cloneEdits} from '../lib/edit-media.js'
 import {$,modal,notify} from './shell.js'
 import {icon} from './icons.js'
 import {maxProfileSize} from '../lib/proof.js'
@@ -27,7 +28,7 @@ async function proofCopy(ctx) {
   const original=await library.original(photo.id)
   const name=photo.name.replace(/(\.[^.]+)?$/,' - Print$1')
   const file=new File([original],name,{type:original.type})
-  const data=structuredClone(photo.data)
+  const data=cloneEdits(photo.data)
   const copy=await library.add(file,true,{source:photo,rating:photo.rating,data})
   await ctx.select(copy)
 }

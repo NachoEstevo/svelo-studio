@@ -1,3 +1,4 @@
+import {copySettings} from './lib/edit-media.js'
 import {addBitmapMask} from './ui/brush.js'
 import {prepareMasks} from './render/brush.js'
 import {addPhotos} from './ui/import.js'
@@ -62,7 +63,7 @@ function jump(index) {
   const data=ctx.photo.data
   if(!data.history[index]) return
   data.cursor=index
-  ctx.s={...defaults(),...structuredClone(data.history[index].settings)}
+  ctx.s={...defaults(),...copySettings(data.history[index].settings)}
   save();refresh();ctx.thumb()
 }
 
@@ -123,7 +124,7 @@ async function select(photo) {
     const first=!photo.data
     photo.data??=newEdits(photo.id)
     if(photo.thumbDirty || first&&photo.data.cursor) ctx.thumb()
-    ctx.s={...defaults(),...structuredClone(photo.data.history[photo.data.cursor].settings)}
+    ctx.s={...defaults(),...copySettings(photo.data.history[photo.data.cursor].settings)}
     ctx.pointIndex=ctx.maskIndex=ctx.ratio=0
     $('filename').textContent=photo.name
     $('preview').setAttribute('aria-label',photo.name)

@@ -1,3 +1,4 @@
+import {cloneEdits} from '../lib/edit-media.js'
 import {cameraPanel} from './camera.js'
 import {rawDefaults} from '../lib/settings.js'
 import {slider} from './controls.js'
@@ -30,7 +31,7 @@ export function rawPanel(panel,ctx) {
       try {
         const blob=await library.original(photo.id)
         const file=new File([blob],photo.name.replace(/(\.[^.]+)?$/,' - Linear$1'),{type:blob.type})
-        const data={...structuredClone(photo.data),process:'scene'}
+        const data={...cloneEdits(photo.data),process:'scene'}
         const copy=await library.add(file,true,{source:photo,rating:photo.rating,data})
         if(ctx.photo===photo)await ctx.select(copy)
         else ctx.gallery()

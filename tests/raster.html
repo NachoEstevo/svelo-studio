@@ -1,0 +1,122 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Svelo · 16-bit raster round trip</title>
+<link rel="icon" href="../assets/svelo.svg">
+<style>body{font:14px/1.6 system-ui;max-width:960px;margin:32px auto;background:#151619;color:#eee}canvas{max-width:100%}pre{white-space:pre-wrap}</style>
+<h1>16-bit raster round trip</h1>
+<pre></pre>
+<canvas></canvas>
+<script type="module">
+import {createPng16} from '../lib/png16.js'
+import {decodePng16} from '../lib/png-input.js'
+import {decodeTiff16} from '../lib/tiff-input.js'
+import {decodePhoto,openLibrary,loadPhoto} from '../lib/library.js'
+import {packProject,readProject,restoreProject} from '../lib/project.js'
+import {createRenderer} from '../render/index.js'
+import {defaults} from '../lib/settings.js'
+import {batchJobs,runBatch} from '../lib/project-batch.js'
+
+const db='svelo-raster-'+Date.now()
+const log=line=>document.querySelector('pre').textContent+=line+'\n'
+function check(message,ok) {
+  if (!ok) throw Error(message)
+  log('✓ '+message)
+}
+const bytes=async blob=>new Uint8Array(await blob.arrayBuffer())
+const exact=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i])
+const width=1021,height=809
+function wedge() {
+  const data=new Uint16Array(width*height*4)
+  for (let y=0;y<height;y++) for (let x=0;x<width;x++) {
+    const index=(y*width+x)*4
+    if (x<30) data.set([22886,59396,22882,65535],index)
+    else if (y>=100&&y<170&&x>=40) data.set([(y-100)*(width-40)+x-40,20000,30000,65535],index)
+    else data.set([1000+x*45,3034+x*51,600+y*44,x<40?(x-30)*6449:65535],index)
+  }
+  return data
+}
+
+let renderer,library
+try {
+  renderer=await createRenderer(document.querySelector('canvas'))
+  library=await openLibrary(message=>{throw Error(message)},db)
+  const pixels=wedge()
+  const sources=[]
+  for (const space of ['srgb','display-p3']) {
+    const wide=space==='display-p3',process=wide?'p3-16':'rgb16'
+    const writer=createPng16(width,height,space)
+    await writer.write({x:0,y:0,w:width,h:height},pixels)
+    const file=new File([await writer.finish()],space+'.png',{type:'image/png'})
+    const photo=await library.add(file,true)
+    const source=library.takePreview(photo.id)
+    check(space+' · Library worker retains low bits and alpha',photo.data.process===process&&
+      source.raster16&&source.p3===wide&&exact(source.raw16,pixels))
+    const options={type:'image/tiff',bitDepth:16,colorSpace:space,ppi:300}
+    const tiff=await renderer.exportImage(source,defaults(),options)
+    const next=await library.add(new File([tiff],space+'.tif',{type:'image/tiff'}),true)
+    check(space+' · Unedited PNG → TIFF is exact',exact(library.takePreview(next.id).raw16,pixels))
+    const project=await readProject(await packProject(next,await library.original(next.id)))
+    const restored=await restoreProject(library,project)
+    const image=await loadPhoto(library,restored,{preview:true})
+    check(space+' · Project restores the 16-bit source and profile',image.process===process&&exact(image.raw16,pixels))
+    let mismatched=false
+    try {await decodePhoto(tiff,wide?'rgb16':'p3-16')} catch {mismatched=true}
+    check(space+' · Rejects mismatched project color space',mismatched)
+    sources.push(restored)
+    renderer.setSource(image)
+    renderer.draw()
+    const png=await renderer.exportImage(image,{}, {...options,type:'image/png'})
+    check(space+' · TIFF → PNG preserves all samples',exact((await decodePng16(await bytes(png))).raw16,pixels))
+    if (!renderer.highPrecision) continue
+    const settings={exposure:.25,contrast:3}
+    const progress=[]
+    const adjusted=await renderer.exportImage(image,settings,{...options,onProgress:n=>progress.push(n)})
+    const {raw16,colorSpace}=await decodeTiff16(await bytes(adjusted))
+    const reference=await renderer.exportImage(image,settings,{...options,type:'image/png'})
+    check(space+' · Edited TIFF and PNG agree across four GPU tiles',
+      progress.length===4&&progress.at(-1)===1&&colorSpace===space&&exact(raw16,(await decodePng16(await bytes(reference))).raw16))
+    const levels=new Set()
+    for (let i=40;i<width;i++) levels.add(raw16[i*4+1])
+    check(space+' · Edited wedge retains '+levels.size+' distinct green levels',levels.size>900&&raw16[2000]!==pixels[2000])
+    levels.clear()
+    for (let y=100;y<170;y++) for (let x=40;x<width;x++) levels.add(raw16[(y*width+x)*4])
+    check(space+' · A 65,536-code ramp still has '+levels.size+' levels after editing',levels.size>50000)
+    if (!wide||renderer.display.supported) {
+      renderer.display.set(space)
+      renderer.draw(settings)
+      let delta=0
+      for (const y of [80,102,113,137,164,751]) for (const x of [110,450,768,925]) {
+        const rgb=renderer.sample((x+.5)/width,(y+.5)/height)
+        for (let c=0;c<3;c++) delta=Math.max(delta,Math.abs(rgb[c]-Math.round(raw16[(y*width+x)*4+c]/257)))
+      }
+      check(space+' · Returning to the preview differs by at most '+delta+' display code(s)',delta<=1)
+    }
+    const edge=(768*width+768)*4
+    check(space+' · Tile corner has no jump',Math.abs(raw16[edge]-raw16[edge-4])<100&&
+      Math.abs(raw16[edge+2]-raw16[edge+2-width*4])<100)
+    const target=wide?'srgb':'display-p3'
+    const converted=await decodeTiff16(await bytes(await renderer.exportImage(image,{},{...options,colorSpace:target})))
+    check(space+' · Cross-gamut export converts the green patch before tagging',converted.colorSpace===target&&
+      (wide?converted.raw16[0]<pixels[0]-1000:converted.raw16[0]>pixels[0]+1000))
+  }
+  library.dispose()
+  library=await openLibrary(undefined,db)
+  for(const source of sources) {
+    const photo=library.photos.find(p=>p.id===source.id)
+    const jobs=batchJobs([photo],'{name}','tiff16')
+    await runBatch({library,exportImage:renderer.exportImage},jobs,
+      {type:'image/tiff',bitDepth:16,colorSpace:photo.rasterColor==='Display P3'?'display-p3':'srgb'},
+      new AbortController().signal,()=>{})
+    check(photo.rasterColor+' · Batch reopens the stored original and writes an exact TIFF',
+      jobs[0].blob&&exact((await decodeTiff16(await bytes(jobs[0].blob))).raw16,pixels))
+  }
+  document.body.dataset.result='pass'
+} catch (error) {
+  log('ERROR '+error.message)
+  document.body.dataset.result='fail'
+  console.error(error)
+} finally {
+  renderer?.dispose()
+  library?.dispose()
+  indexedDB.deleteDatabase(db)
+}
+</script></html>

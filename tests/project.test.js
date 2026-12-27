@@ -125,7 +125,7 @@ async function rewriteManifest(blob,edit) {
   const view = new DataView(bytes.buffer)
   const end = 44+view.getUint32(8,true)
   const data = JSON.parse(await blob.slice(44,end).text())
-  assert.equal(data.renderer,9)
+  assert.equal(data.renderer,10)
   edit(data)
   const manifest = new TextEncoder().encode(JSON.stringify(data))
   view.setUint32(8,manifest.length,true)
@@ -289,6 +289,16 @@ test('Texture recovery is explicit, versioned and confined to a Skin point',asyn
   for(const step of [{skin:false},{recoverTexture:'yes'}]){
     const bad=await rewriteManifest(blob,m=>Object.assign(m.data.history[1].settings.points[0],step))
     await assert.rejects(readProject(bad),/Invalid editing/)
+  }
+})
+
+test('Renderer 10 keeps raster precision explicit and rejects mislabeled projects',async()=>{
+  for(const process of ['rgb16','p3-16']){
+    const item=photo()
+    item.data.process=process
+    const blob=await packProject(item,file)
+    assert.equal((await readProject(blob)).data.process,process)
+    await assert.rejects(readProject(await rewriteManifest(blob,m=>{m.renderer=9})),/damaged/)
   }
 })
 

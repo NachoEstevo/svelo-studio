@@ -125,20 +125,32 @@ export function createPipeline(gl, engine) {
   const brushes=createBrushes(gl,u)
   const proof=createProof(gl,u)
   const scene=createScene(gl,u,engine)
-  let lastColors
+  let lastColors, lastPrecision, preciseLattice
 
   function draw(texture, settings, view, input, tile, options = {}) {
     const grade=input.scene?creativeGrade(settings):settings
     scene.bind(input.scene,settings,options,!!grade)
     bindRawDetail(gl,u,engine,input,settings,options)
     const key = grade&&JSON.stringify(colorKeys.map(name => grade[name]))
-    if (grade&&key !== lastColors) {
+    const precise=!!options.preciseGrade
+    gl.uniform1i(u.preciseGrade,precise)
+    if (grade&&(key!==lastColors||precise!==lastPrecision)) {
       const {data, grid} = engine.renderLut(grade)
       gl.uniform3fv(u.gridBreaks, grid.subarray(0, 3))
       gl.uniform4fv(u.gridScale, grid.subarray(4))
       gl.activeTexture(gl.TEXTURE1)
+      // Keep the interactive lattice intact. texelFetch uses nearest samplers
+      // and needs no float-filtering extension for the full-precision lattice.
+      if (precise&&!preciseLattice) {
+        preciseLattice=createTexture(gl,gl.TEXTURE_3D)
+        gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
+        gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
+        gl.texStorage3D(gl.TEXTURE_3D,1,gl.RGB32F,33,33,33)
+      }
+      gl.bindTexture(gl.TEXTURE_3D,precise?preciseLattice:lattice)
       gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, 33, 33, 33, gl.RGB, gl.FLOAT, data)
       gl.activeTexture(gl.TEXTURE0)
+      lastPrecision = precise
       lastColors = key
     }
     const { crop, ratio, matrix, width, height } = view
@@ -175,6 +187,7 @@ export function createPipeline(gl, engine) {
     proof.dispose()
     scene.dispose()
     gl.deleteTexture(lattice)
+    if(preciseLattice)gl.deleteTexture(preciseLattice)
     gl.deleteProgram(program)
   }
 
