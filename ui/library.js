@@ -3,6 +3,7 @@ import { icon, button } from './icons.js'
 import { openBatch } from './batch.js'
 import { defaults, styleFrom } from '../lib/settings.js'
 import {sameEdit} from '../lib/edit-media.js'
+import {statusLabel} from './library-status.js'
 
 const initial = defaults()
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
@@ -25,6 +26,7 @@ function controls() {
       <button data-source="all">All photos</button>
       <button data-source="mine">My photos</button>
       <button data-source="samples">Samples</button>
+      <button data-source="unsaved" id="library-unsaved" hidden>Unsaved</button>
     </div>
     <label class="library-search">${icon('search', 16)}
       <input type="search" id="library-search" placeholder="Search photos" aria-label="Search by filename, camera or photographer">
@@ -50,13 +52,13 @@ function controls() {
   <dialog id="library-confirm" aria-labelledby="sync-heading"></dialog>`
 }
 
-function tile(p, index, current, checked, changed) {
+function tile(p, index, current, checked, changed, status) {
   const name = escape(p.name)
   return `<div class="library-tile" data-index="${index}">
     <button class="library-open" aria-label="Open ${name}" aria-current="${current}" title="${name}">
       <img alt="" loading="lazy" decoding="async" draggable="false" src="${escape(p.thumb)}">
       <strong>${name}</strong>
-      <small>${changed ? 'Edited' : 'Original'}${p.demo ? ' · Sample' : ''}</small>
+      <small class="${status?'storage-alert':''}">${statusLabel[status]??(changed?'Edited':'Original')}${p.demo?' · Sample':''}</small>
     </button>
     ${current ? '<span class="library-current">Editing</span>' : ''}
     <label class="library-check"><input type="checkbox" aria-label="Select ${name}" ${checked ? 'checked' : ''}></label>
@@ -103,11 +105,11 @@ function confirmSettings(ctx, targets, onDone) {
   confirm.showModal()
 }
 
-export function openLibraryGrid(ctx) {
+export function openLibraryGrid(ctx,unsaved=false) {
   const { photos } = ctx.library
   const selected = new Set()
   const query = new Map()
-  let source = 'all', visible = []
+  let source = unsaved?'unsaved':'all', visible = []
   modal('Photo library', controls(), 'library-dialog')
   $('dialog-heading').insertAdjacentHTML('afterend', `<span id="library-count" aria-live="polite"></span>
     ${button('library-import','Import photos','plus','Import','outline',16)}`)
@@ -143,10 +145,12 @@ export function openLibraryGrid(ctx) {
   }
 
   function refresh(scrollTop = 0) {
+    $('library-unsaved').hidden=!ctx.library.unsaved
+    if (!ctx.library.unsaved&&source==='unsaved') source='all'
     const term = fold(search.value.trim())
     const changed = new Set()
     visible = photos.filter(p => {
-      if (source !== 'all' && p.demo !== (source === 'samples')) return false
+      if (source==='unsaved'?!ctx.library.status(p):source!=='all'&&p.demo!==(source==='samples')) return false
       if (rating.value === '0' ? p.rating : p.rating < +rating.value) return false
       if (term) {
         if (!query.has(p)) query.set(p,fold([p.name,p.model,p.author].join(' ')))
@@ -162,7 +166,7 @@ export function openLibraryGrid(ctx) {
     for (const b of $('library-source').children) b.setAttribute('aria-pressed', b.dataset.source === source)
     $('library-count').textContent = count(visible.length)
     if (visible.length) {
-      grid.innerHTML = visible.map((p,i) => tile(p,i,p===ctx.photo,selected.has(p),changed.has(p))).join('')
+      grid.innerHTML = visible.map((p,i) => tile(p,i,p===ctx.photo,selected.has(p),changed.has(p),ctx.library.status(p))).join('')
     } else {
       const mine = source === 'mine' && !photos.some(p => !p.demo)
       grid.innerHTML = `<div class="library-empty">${icon(mine?'folder':'search',25)}
@@ -204,7 +208,10 @@ export function openLibraryGrid(ctx) {
       updateSelection()
     } else {
       p.rating = Number(input.value)
-      ctx.library.save(p)
+      const status=ctx.library.status(p)
+      ctx.library.save(p).then(()=>{
+        if (status!==ctx.library.status(p)&&grid.isConnected&&$('dialog').open) refresh(grid.scrollTop)
+      })
       ctx.gallery()
       refresh(grid.scrollTop)
       grid.children[visible.indexOf(p)]?.querySelector('select')?.focus({preventScroll:true})

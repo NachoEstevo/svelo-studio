@@ -148,11 +148,21 @@ export function dialogs(ctx,library,select) {
     const photo=ctx.photo
     modal('Remove photo',`<p>Remove “${escape(photo.name)}” and its edit history from the studio? Your original file stays on your computer.</p>
       ${library.photos.length===1?'<p>Removing the last photo restores the samples.</p>':''}
+      <p id="remove-error" class="error" role="alert"></p>
       ${button('confirm-remove','Remove photo','trash','Remove photo','danger')}`)
     $('confirm-remove').onclick=async()=>{
-      $('dialog').close()
-      await library.remove(photo.id)
-      await select(library.photos.find(p=>p.id===library.activeId)||library.photos[0])
+      const button=$('confirm-remove')
+      button.disabled=true
+      if (!await library.remove(photo.id)) {
+        if (button.isConnected) {
+          button.disabled=false
+          $('remove-error').textContent='Could not remove this photo. Save your work and reload before trying again.'
+        }
+        return
+      }
+      if (button.isConnected) $('dialog').close()
+      if (ctx.photo===photo) await select(library.photos.find(p=>p.id===library.activeId)||library.photos[0])
+      else ctx.gallery()
     }
   }
 }

@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Svelo · Library scale</title>
+<link rel="icon" href="../assets/svelo.svg">
+<style>body{font:14px/1.6 system-ui;max-width:850px;margin:32px auto;background:#17181b;color:#eee}pre{white-space:pre-wrap}</style>
+<h1>Library scale</h1>
+<p>The default check uses eight sample images. <a href="?stress">Run with 128 imports</a> to exercise about 98 MiB of originals in an isolated temporary library.</p>
+<pre></pre>
+<script type="module">
+import {openLibrary} from '../lib/library.js'
+import {newEdits,record} from '../lib/settings.js'
+import {packProject,readProject} from '../lib/project.js'
+const log=message=>document.querySelector('pre').textContent+=message+'\n'
+const check=(value,label)=>{if (!value) throw Error(label)}
+const count=location.search.includes('stress')?128:8
+const name='svelo-storage-scale-'+crypto.randomUUID()
+let library
+try {
+  const ids=[],sizes=[]
+  const files=await Promise.all(Array.from({length:8},async(_,i)=>(await fetch('../assets/photos/'+(i+1)+'.jpg')).blob()))
+  library=await openLibrary(log,name)
+  const start=performance.now()
+  for (let i=0;i<count;i++) {
+    const file=new File([files[i%files.length]],'Studio '+i+'.jpg',{type:'image/jpeg'})
+    const photo=await library.add(file)
+    ids.push(photo.id)
+    sizes.push(file.size)
+    photo.data=newEdits(photo.id)
+    photo.rating=i%6
+    record(photo.data,{...photo.data.history[0].settings,exposure:(1+i%9)/10},'Exposure')
+    check(await library.save(photo),'Edit '+i)
+    if (i%8===0) await library.recovery(photo.id,await packProject(photo,file,true))
+    if ((i+1)%32===0) log((i+1)+' files saved')
+  }
+  log('✓ '+count+' imports · '+(sizes.reduce((a,b)=>a+b)/2**20).toFixed(1)+' MiB · '+Math.round(performance.now()-start)+' ms')
+  check(!library.unsaved,'Unexpected temporary files')
+  await library.select(ids.at(-1))
+  library.dispose()
+  const begin=performance.now()
+  library=await openLibrary(log,name)
+  log('Reopened in '+Math.round(performance.now()-begin)+' ms')
+  check(library.activeId===ids.at(-1)&&library.photos.length===8+count,'Saved selection and file count')
+  for (const [i,id] of ids.entries()) {
+    const photo=library.photos[i+8]
+    check(photo.id===id&&photo.rating===i%6&&photo.data.cursor===1,'Edit '+i)
+    check((await library.original(id)).size===sizes[i],'Original '+i)
+    check((await (await fetch(photo.thumb)).blob()).size>0,'Thumbnail '+i)
+    if (i%8!==0) continue
+    const checkpoint=await library.recovery(id)
+    const restored=await readProject(checkpoint.blob)
+    check(restored.source.name===photo.name&&restored.data.history[1].settings.exposure===(1+i%9)/10,'Recovery '+i)
+  }
+  log('✓ All originals, thumbnails, ratings, edits, recovery points and selection reopened')
+  document.body.dataset.result='pass'
+} catch(error) {
+  log('ERROR '+error.message+'\n'+error.stack)
+  document.body.dataset.result='fail'
+} finally {
+  library?.dispose()
+  indexedDB.deleteDatabase(name)
+}
+</script></html>

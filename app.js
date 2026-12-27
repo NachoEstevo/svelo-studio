@@ -2,6 +2,7 @@ import {copySettings} from './lib/edit-media.js'
 import {addBitmapMask} from './ui/brush.js'
 import {prepareMasks} from './render/brush.js'
 import {addPhotos} from './ui/import.js'
+import {setupStorage} from './ui/library-status.js'
 import {rawAccept} from './lib/raw.js'
 import {setupDisplay} from './ui/display.js'
 import {setupProof} from './ui/proof.js'
@@ -27,6 +28,7 @@ function visiblePhotos() {
 }
 
 function gallery() {
+  ctx.refreshStorage?.()
   $('photos').innerHTML=visiblePhotos().map((p,i)=>`
     <button class="thumb ${p===ctx.photo?'current':''}" title="${escape(p.name)}" aria-label="${escape(p.name)}" aria-current="${p===ctx.photo}" data-index="${i}">
       <img id="thumb-${p.id}" alt="${escape(p.name)}" src="${p.thumb}" draggable="false">
@@ -123,7 +125,7 @@ async function select(photo) {
   const token=++loadId
   $('busy').hidden=false
   try {
-    const original=await loadPhoto(library,photo,{preview:true,signal})
+    const original=await loadPhoto(library,photo,{preview:true,active:true,signal})
     await prepareMasks(photo.data?.history[photo.data.cursor].settings||{})
     if(token!==loadId) return
     ctx.setImage(original)
@@ -159,6 +161,7 @@ function wire() {
   dialogs(ctx,library,select)
   setupDisplay(ctx)
   setupProof(ctx)
+  setupStorage(ctx)
   $('files').accept+=','+rawAccept+',.svelo,.svelo-sidecar,.luma,.luma-sidecar'
   $('project').onclick=async()=> (await import('./ui/project.js')).openProject(ctx)
   $('library').onclick=async()=>{

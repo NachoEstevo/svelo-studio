@@ -6,10 +6,13 @@ import { packProject, readProject, restoreProject } from '../lib/project.js'
 import { historyLabel } from '../lib/history.js'
 import { profileNeedsFile, profileIds } from '../lib/local-profiles.js'
 
-async function storage(library) {
+async function storage(library,photo) {
   const el=$('project-storage')
-  if (!library.persistent) {
-    el.textContent='Storage is limited. Save a project before closing this tab.'
+  const status=library.status(photo)
+  if (status) {
+    el.textContent=status==='conflict'?'Another tab changed or removed this photo. Save a separate project before reloading.':
+      (status==='temporary'?'This photo is':'These edits are')+' only in this tab. Save a project before closing.'
+    el.classList.add('storage-alert')
     return
   }
   try {
@@ -46,9 +49,10 @@ function addLooks(looks) {
 
 export function openProject(ctx, file) {
   const {photo,library}=ctx
+  const steps=photo.data.history.length
   modal('Projects',`
     <div class="project-preview"><img src="${escape(photo.thumb)}" alt="">
-      <div><strong>${escape(photo.name)}</strong><p class="hint">${photo.width} × ${photo.height} px · ${photo.data.history.length} history steps</p></div>
+      <div><strong>${escape(photo.name)}</strong><p class="hint">${photo.width} × ${photo.height} px · ${steps} history step${steps===1?'':'s'}</p></div>
     </div>
     <div class="project-actions">
       ${button('project-save','Save portable project','save','Save project','primary')}
@@ -69,8 +73,10 @@ export function openProject(ctx, file) {
       </div>
     </details>
     <p id="project-storage" class="hint">Library stored in this browser</p>
+    ${library.status(photo)&&library.status(photo)!=='conflict'&&library.canRetry?
+      '<button id="storage-retry" class="outline">Retry saving to library</button>':''}
     <p class="error" id="project-error" role="alert"></p>`,'project-dialog')
-  storage(library)
+  storage(library,photo)
   const error=$('project-error'), input=$('project-input')
   const lock=async (task,control,message)=>{
     const previous=control.innerHTML
@@ -103,6 +109,12 @@ export function openProject(ctx, file) {
   }
   $('project-save').onclick=()=>save(false)
   $('project-sidecar').onclick=()=>save(true)
+  const retry=$('storage-retry')
+  if (retry) retry.onclick=()=>lock(async()=>{
+    if (!await library.retry(photo)) throw Error('Free some browser storage and try again, or save a project.')
+    if (retry.isConnected&&$('dialog').open) openProject(ctx)
+    notify('Photo and edits saved to the library.')
+  },retry,'Saving…')
   $('project-open').onclick=()=>input.click()
   input.onchange=()=>{if (input.files[0]) read(input.files[0]); input.value=''}
   setupRecovery(ctx,lock)
@@ -131,7 +143,7 @@ function setupRecovery(ctx,lock) {
     const sidecar=await packProject(photo,await library.original(photo.id),true)
     if (!save.isConnected || !$('dialog').open) return
     const saved=await library.recovery(photo.id,sidecar)
-    storage(library)
+    storage(library,photo)
     return saved
   },save,'Saving…').then(saved=>{if (saved && save.isConnected) display(saved)})
   open.onclick=()=>lock(async()=>{
@@ -183,7 +195,8 @@ function reviewProject(ctx,project) {
         const {restorePresets}=await import('./styles.js')
         restorePresets(addLooks(projectLooks(photo.data)),ctx)
       }
-      if (!ctx.library.persistent) notify('Project opened in memory. Keep your project file.',5000)
+      if (ctx.library.status(photo)==='temporary') notify('Project opened in memory. Keep your project file.',5000)
+      else notify('Project saved to the library.')
     } catch (e) {
       if (dialog.open) $('project-error').textContent=e.message
       else notify(e.message)

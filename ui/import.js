@@ -11,7 +11,7 @@ export async function addPhotos(files,ctx) {
   let cancel=false,index=0
   stop.onclick=()=>{cancel=true;stop.hidden=true}
   importing=true
-  let first,failed=0,failure='',assumed=0
+  let first,failed=0,failure='',assumed=0,temporary=0
   for(const file of files) {
     index++
     try {
@@ -23,6 +23,7 @@ export async function addPhotos(files,ctx) {
           (files.length>1?' · '+index+' / '+files.length:'')
       }
       const photo=await ctx.library.add(file,!first)
+      if(ctx.library.status(photo)==='temporary')temporary++
       if(photo.rasterColor==='sRGB (assumed)')assumed++
       if(!first) {first=photo;await ctx.select(first)}
     }catch(error){failed++;failure=error.message}
@@ -31,7 +32,9 @@ export async function addPhotos(files,ctx) {
   status.hidden=true
   importing=false
   if(first&&files.length>1) ctx.gallery()
-  if(cancel)notify('Import stopped. Photos already added are in the library.')
+  if(temporary) notify((cancel?'Import stopped. ':'')+(failed?failed+' failed. ':'')+
+    temporary+(temporary===1?' photo is':' photos are')+' only in this tab. Save a project before closing.',8000)
+  else if(cancel)notify('Import stopped. Photos already added are in the library.')
   else if(failed===1&&failure)notify(failure,5500)
   else if(failed) notify('Unable to open '+failed+' file(s). Try JPEG, PNG, 16-bit RGB TIFF or WebP.',5000)
   else if(assumed) notify((files.length>1?files.length+' photos imported. ':'')+'Using sRGB for '+assumed+' untagged 16-bit '+(assumed===1?'photo.':'photos.'),5000)
