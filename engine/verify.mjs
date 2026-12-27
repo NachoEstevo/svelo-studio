@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises'
 import { createEngine, LUT_SIZE } from './index.js'
 import { cubes, encodeCube, MAX_CUBE_BYTES, parseCube } from './cube.js'
 import { auditControls } from './control-audit.mjs'
+import { parseCameraProfile } from '../lib/camera-profile.js'
+import { mapTags, profileFixture } from '../tests/profile-fixture.js'
 
 const bytes = await readFile(process.argv[2] || new URL('./color.wasm', import.meta.url))
 const engine = await createEngine(bytes)
@@ -234,3 +236,26 @@ benchmark('RAW gain table, all five tone controls', () => engine.sceneTone(full)
 const meterImage = {width:2560,height:1708,raw16:new Uint16Array(2560*1708*4),scene:{clipLevels:[.8,.4,1]}}
 for(let i=0;i<meterImage.raw16.length;i++) meterImage.raw16[i]=(i*193)%65536
 benchmark('RAW metering, 65,536 samples from a 2560 px proxy', () => engine.sceneMeter(meterImage,calibrated))
+
+// Generated dual-light DCPs. A white point change requires fresh lookups,
+// while a moving exposure slider can reuse each sample's profile correction.
+for (const dims of [[90,30,1],[36,16,16]]) {
+  const tags = mapTags({dims, encoding:1, tables:[
+    (h,s,v) => [h/12 - 4 + v/10, 1 + s/200, 1 + s*.002],
+    (h,s,v) => [3 - h/24 - v/10, 1 - s/100, 1 - s*.003],
+  ]})
+  const embeddedProfile = parseCameraProfile(profileFixture(tags))
+  const scene = {...meterImage.scene, embeddedProfile, model:embeddedProfile.model,
+    cameraMatrix:[1,0,0,0,1,0,0,0,1], whiteBalanceSource:'camera', whiteBalance:[1,1,1], headroom:1}
+  const image = {...meterImage,scene}
+  const settings = {...calibrated, cameraProfile:'embedded', hueSatMap:true, kelvin:4100}
+  const label = 'RAW meter, ' + dims.join('×') + ' HueSatMap'
+  benchmark(label + ', changing white point', () => {
+    settings.kelvin += 5
+    engine.sceneMeter(image,settings)
+  })
+  benchmark(label + ', changing exposure', () => {
+    settings.exposure += .01
+    engine.sceneMeter(image,settings)
+  })
+}

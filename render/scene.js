@@ -1,3 +1,4 @@
+import {createHueSatMaps,hueSatShader} from './huesat.js'
 import {rawDefaults} from '../lib/settings.js'
 
 // Blood builds the camera and exposure transforms and the luminance response.
@@ -19,6 +20,7 @@ export function createScene(gl,u,engine){
   gl.activeTexture(gl.TEXTURE0)
   // Raster P3 can be on screen before any scene-linear camera source.
   gl.uniformMatrix3fv(u.toSRGB,false,engine.scenePlan().output)
+  const maps=createHueSatMaps(gl,u)
   let curveKey,source,base
   function bind(scene,s,options,hasGrade){
     gl.uniform1i(u.sceneLinear,!!scene)
@@ -27,14 +29,16 @@ export function createScene(gl,u,engine){
     if(!scene)return
     const plan=engine.scenePlan(s,scene)
     if(source!==scene){
-      source=scene
-      base=engine.scenePlan({cameraProfile:scene.beforeProfile},scene)
+      base=engine.scenePlan({cameraProfile:scene.beforeProfile,hueSatMap:scene.beforeHueSatMap},scene)
+      maps.before(base.map)
       gl.uniformMatrix3fv(u.asShot,false,base.input)
       gl.uniformMatrix3fv(u.toSRGB,false,base.output)
       gl.uniformMatrix3fv(u.fromSRGB,false,base.inverse)
       gl.uniform4fv(u.defaultTone,base.tone)
       gl.uniform3fv(u.sensorLimit,scene.clipLevels||[2,2,2])
+      source=scene
     }
+    maps.bind(plan.map,base.map)
     gl.uniformMatrix3fv(u.develop,false,plan.balanced)
     gl.uniform4fv(u.tone,plan.tone)
     gl.uniform4f(u.rawAdjust,(s.saturation||0)/100,(s.vibrance||0)/100,(s.recovery??rawDefaults.recovery)/100,rawDefaults.recovery/100)
@@ -50,7 +54,7 @@ export function createScene(gl,u,engine){
     gl.activeTexture(gl.TEXTURE0)
     curveKey=key
   }
-  return {bind,dispose:()=>gl.deleteTexture(texture)}
+  return {bind,dispose(){maps.dispose();gl.deleteTexture(texture)}}
 }
 
 export const sceneUniforms=`
@@ -66,6 +70,8 @@ uniform highp sampler2D peakTable;
 export const sceneShader=`
 float peak(vec3 v) {return max(v.x,max(v.y,v.z));}
 float p3Y(vec3 c) {return dot(c,vec3(.22897456,.69173852,.07928691));}
+
+${hueSatShader}
 
 // The first gamut limit in the RAW path. Reduce chroma towards an equal-Y
 // neutral instead of cutting individual channels. Inputs are still linear.
@@ -144,7 +150,7 @@ vec3 blendHighlights(vec3 c,vec3 raw,float strength) {
 }
 
 vec3 sceneColor(vec3 camera,vec3 raw,vec2 coord,vec3 original,out float maskAlpha) {
-    vec3 c=develop*camera;
+    vec3 c=developCamera(camera);
     maskAlpha=0.;
     // Blend color only where a photosite channel is approaching saturation.
     // Luminance comes from the measured channels. No invented spatial detail.

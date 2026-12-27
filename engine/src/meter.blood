@@ -59,22 +59,32 @@ priv fn auto_ev(s: [f32], log_gray: f32, peak: f32) -> f32 {
     low
 }
 
+// Retain only the input and pre-exposure delta. Comparing the sampled RGB
+// also catches a proxy replacement or in-place refinement at the same size.
 @inline
-priv fn apply_camera(m: [f32], r: f32, g: f32, b: f32) -> RGB {
-    RGB {
-        r: m[9]*r + m[12]*g + m[15]*b,
-        g: m[10]*r + m[13]*g + m[16]*b,
-        b: m[11]*r + m[14]*g + m[17]*b,
+priv fn meter_delta(plan: [f32], raw: RGB, map: [f32], mut cache: [f32], i: u64, reuse: bool) -> RGB {
+    if reuse && raw.r == cache[i] && raw.g == cache[i+1] && raw.b == cache[i+2] {
+        return RGB { r: cache[i+3], g: cache[i+4], b: cache[i+5] }
     }
+    let delta = map_delta(transform_rgb(plan, 40, raw), map)
+    store_column(mut cache, i, raw)
+    store_column(mut cache, i+3, delta)
+    delta
+}
+
+@export("scene_meter")
+pub fn scene_meter(s: [f32], rgba: [u16], mut out: [f32]) {
+    let empty: [f32; 1] = [0.0]
+    scene_map_meter(s, rgba, s[0..0], mut empty, false, mut out)
 }
 
 // A separate zero-EV transform makes Auto deterministic if pressed twice.
 // The live over-white count follows the same exposed matrix as the shader.
-@export("scene_meter")
-pub fn scene_meter(s: [f32], rgba: [u16], mut out: [f32]) {
+@export("scene_map_meter")
+pub fn scene_map_meter(s: [f32], rgba: [u16], map: [f32], mut cache: [f32], reuse: bool, mut out: [f32]) {
     let n = rgba.len()/4
-    let current: [f32; 40] = [0.0; 40]
-    let base: [f32; 40] = [0.0; 40]
+    let current: [f32; 58] = [0.0; 58]
+    let base: [f32; 58] = [0.0; 58]
     let neutral: [f32; 24] = [0.0; 24]
     for i in 0..24 { neutral[i] = s[i] }
     neutral[6] = 0.0
@@ -91,9 +101,16 @@ pub fn scene_meter(s: [f32], rgba: [u16], mut out: [f32]) {
         let g = rgba[i*4+1].to_f32() / 65535.0
         let b = rgba[i*4+2].to_f32() / 65535.0
         if r >= s[24]*0.999 || g >= s[25]*0.999 || b >= s[26]*0.999 { clipped += 1 }
-        let live = apply_camera(current, r, g, b)
+        let raw = RGB { r: r, g: g, b: b }
+        let live = transform_rgb(current, 9, raw)
+        let c = transform_rgb(base, 9, raw)
+        if map.len() > 0 {
+            // The map precedes both exposure transforms. Do one lookup.
+            let delta = meter_delta(current, raw, map, mut cache, 6*i, reuse)
+            live = add_delta(current, live, delta)
+            c = add_delta(base, c, delta)
+        }
         if live.r.max(live.g).max(live.b) > 1.0 { over += 1 }
-        let c = apply_camera(base, r, g, b)
         let y = 0.228974564*c.r + 0.691738522*c.g + 0.079286914*c.b
         let log_y = y.max(LOG_FLOOR).log2()
         let index = meter_bin(log_y)

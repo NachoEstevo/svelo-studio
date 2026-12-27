@@ -3,6 +3,7 @@ Package {
     ffi: Ffi {
         symbols: [
             "rgb_histogram", "color_lut", "sample_curve", "apply_cube", "neutral_balance",
+            "scene_sample", "blend_maps", "scene_map_meter",
             "scene_plan", "scene_tone", "scene_peak", "scene_meter", "camera_plan",
         ],
     },

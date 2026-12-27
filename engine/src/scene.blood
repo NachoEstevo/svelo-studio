@@ -35,6 +35,11 @@ priv fn shoulder(rolloff: f32) -> f32 {
     1.0 - 0.8 * rolloff
 }
 
+priv fn balanced_primary(c: RGB, gains: RGB, matrix: Calibration) -> RGB {
+    let balanced = RGB { r: c.r * gains.r, g: c.g * gains.g, b: c.b * gains.b }
+    srgb_to_p3(calibrate_linear(balanced, matrix, 1.0))
+}
+
 // Camera input is row-major camera RGB → linear sRGB including the source
 // white scale. Compose columns before drawing. Neither clipping nor a display
 // transfer belongs here, even when calibration produces negative primaries.
@@ -44,15 +49,18 @@ pub fn scene_plan(s: [f32], mut out: [f32]) {
     let matrix = calibration(s[9..15])
     for i in 0..3 {
         let c = RGB { r: s[15+i], g: s[18+i], b: s[21+i] }
-        let balanced = RGB { r: c.r * gains.r, g: c.g * gains.g, b: c.b * gains.b }
         let primary = RGB {
             r: if i == 0 { 1.0 } else { 0.0 },
             g: if i == 1 { 1.0 } else { 0.0 },
             b: if i == 2 { 1.0 } else { 0.0 },
         }
         store_column(mut out, i*3, srgb_to_p3(c))
-        store_column(mut out, 9+i*3, srgb_to_p3(calibrate_linear(balanced, matrix, 1.0)))
+        store_column(mut out, 9+i*3, balanced_primary(c, gains, matrix))
         store_column(mut out, 27+i*3, srgb_to_p3(primary))
+        if out.len() >= 58 {
+            store_column(mut out, 40+i*3, to_prophoto(c))
+            store_column(mut out, 49+i*3, balanced_primary(from_prophoto(primary), gains, matrix))
+        }
     }
     p3_to_srgb(mut out[18..27])
     out[36] = shoulder(s[5])

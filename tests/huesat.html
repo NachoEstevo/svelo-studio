@@ -1,0 +1,163 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Luma · DCP HueSatMap rendering</title>
+<link rel="icon" href="../assets/luma.svg">
+<style>body{font:14px/1.6 system-ui;max-width:900px;margin:32px auto;background:#151619;color:#eee}canvas{width:100%;height:70px}pre{white-space:pre-wrap}</style>
+<h1>Camera color maps</h1>
+<canvas></canvas>
+<pre></pre>
+<script type="module">
+import {decodeRaw} from '../lib/raw.js'
+import {sceneProxy} from '../lib/raw-scene.js'
+import {parseCameraProfile} from '../lib/camera-profile.js'
+import {cameraProfiles} from '../lib/local-profiles.js'
+import {oklch} from '../lib/points.js'
+import {createRenderer} from '../render/index.js'
+import {dualDngFixture,profileFixture,mapTags} from './profile-fixture.js'
+import {readRow} from './read-png.js'
+
+const log=s=>document.querySelector('pre').textContent+=s+'\n'
+const check=(name,value)=>{
+  if(!value)throw Error(name)
+  log('✓ '+name)
+}
+const near=(a,b,tol=1)=>b.every((x,i)=>Math.abs(x-a[i])<=tol)
+const encode=x=>x<=.0031308?12.92*x:1.055*x**(1/2.4)-.055
+const settings={cameraProfile:'embedded',hueSatMap:true,rolloff:0,recovery:0}
+const alt='a'.repeat(64),flat='b'.repeat(64)
+const colors=[
+  [.17,.17,.17],[.24,.10,.11],[.27,.12,.10],[.21,.19,.08],[.10,.21,.12],
+  [.09,.18,.23],[.12,.13,.26],[.21,.09,.23],[.16,.11,.09],[.08,.11,.14],
+  [.13,.09,.11],[.18,.10,.17],[.11,.12,.18],
+]
+const stride=160,width=colors.length*stride,height=32
+const camera=colors.map(c=>c.map(x=>Math.round(x*65535)/65535))
+const center=i=>(i+.5)/colors.length
+const raw16=new Uint16Array(width*height*4)
+for(let i=0;i<width*height;i++){
+  const c=colors[Math.floor((i%width)/stride)]
+  raw16.set(c.map(x=>Math.round(x*65535)),i*4)
+  raw16[i*4+3]=65535
+}
+let r
+async function compare(name,source,s){
+  const ref=camera.map(c=>Array.from(r.engine.sceneSample(c,s,source.scene)))
+  // The reference returns pre-tone linear P3. Compare only in-gamut samples
+  // below the shoulder, using the exact quantized camera input.
+  const patches=ref.flatMap((c,i)=>c.every(x=>x>.005&&x<.99)?[i]:[])
+  if(patches.length<6)throw Error('Not enough in-gamut samples for '+name)
+  r.draw(s)
+  const matches=patches.every(i=>near(r.sampleBase(center(i),.5),ref[i].map(x=>Math.round(encode(x)*255)),2))
+  check(name+' · P3 picker agrees with Blood on '+patches.length+' patches',matches)
+  if(!r.highPrecision)return
+  const out=await r.exportImage(source,s,{type:'image/png',bitDepth:16,colorSpace:'display-p3'})
+  const row=await readRow(out,width,height/2,true)
+  let error=0
+  for(const i of patches)for(let x=i*stride+3;x<(i+1)*stride-3;x++){
+    ref[i].forEach((value,k)=>error=Math.max(error,Math.abs(row[4*x+k]-Math.round(encode(value)*65535))))
+  }
+  const norm16=document.querySelector('canvas').getContext('webgl2').getExtension('EXT_texture_norm16')
+  check(name+' · tiled P3 PNG16 max error '+error+'/65535',error<=(norm16?8:80))
+}
+
+function benchmark(scene) {
+  const width=2560,height=1707,raw16=new Uint16Array(width*height*4)
+  let seed=0
+  const noise=()=>(seed=(seed*16807+7)%2147483647)%2000
+  for(let i=0,y=0;y<height;y++)for(let x=0;x<width;x++){
+    raw16[i++]=100+x*8+noise()
+    raw16[i++]=120+y*16+noise()
+    raw16[i++]=30000-x*10+noise()
+    raw16[i++]=65535
+  }
+  const tables=[1,-1].map(sign=>(h,s,v)=>[sign*Math.sin(h*.2)*6,1+.03*sign,1+sign*s*v*.0001])
+  cameraProfiles.set(alt,parseCameraProfile(profileFixture(mapTags({dims:[72,30,20],encoding:1,tables}))))
+  const config={...settings,cameraProfile:alt,kelvin:4200}
+  if(!r.engine.scenePlan(config,scene).map)throw Error('Missing benchmark map')
+  r.setSource({width,height,raw16,scene})
+  // Alternate order. Read one pixel after each draw to include GPU completion.
+  const times=[[],[]]
+  for(let i=0;i<60;i++)for(const mode of i%2?[0,1]:[1,0]){
+    const t=performance.now()
+    r.draw({...config,hueSatMap:!!mode,kelvin:4100+i*10,exposure:i*.01})
+    r.sample(.5,.5)
+    if(i>=10)times[mode].push(performance.now()-t)
+  }
+  for(const [i,t] of times.entries()){
+    t.sort((a,b)=>a-b)
+    log((i?'Dual map':'Matrix')+' · 2560 × 1707 draw + readback median '+((t[24]+t[25])/2).toFixed(2)+' ms')
+  }
+}
+
+try{
+  r=await createRenderer(document.querySelector('canvas'))
+  r.display.set('srgb')
+  const {scene}=await decodeRaw(new Blob([dualDngFixture(mapTags())]),'scene')
+  scene.beforeProfile='embedded'
+  scene.beforeHueSatMap=true
+  const source={width,height,scene,raw16}
+  const shifts=(h,s,v)=>[22*Math.cos(.3*h),.74+.12*v,1-.025*s]
+  cameraProfiles.set(alt,parseCameraProfile(profileFixture(mapTags({
+    dims:[101,5,4],encoding:1,tables:[shifts,(h,s,v)=>[-20+.05*h,1+.08*s,1+s*v*.012]],
+  }))))
+  cameraProfiles.set(flat,parseCameraProfile(profileFixture(mapTags({dims:[90,25,1],tables:[shifts]}))))
+  r.setSource(source)
+  const at=i=>r.sample(center(i),.5).slice(0,3)
+  r.draw({...settings,hueSatMap:false})
+  const legacy=colors.map((_,i)=>at(i))
+  const hue=i=>oklch(r.sampleBase(center(i),.5),'display-p3')[2]*180/Math.PI
+  const oldHue=colors.map((_,i)=>hue(i))
+  r.draw(settings)
+  const mapped=colors.map((_,i)=>at(i))
+  check('The embedded map changes colors and preserves neutral gray',near(legacy[0],mapped[0])&&mapped.some((c,i)=>!near(c,legacy[i],3)))
+  const index=colors.findIndex((_,i)=>i>0&&Math.abs(hue(i)-oldHue[i])>9&&Math.abs(hue(i)-oldHue[i])<350)
+  if(index<0)throw Error('Missing color range fixture')
+  const range={low:0,high:100,hue:hue(index),width:5,softness:10}
+  const masks=[{x:center(index),y:.5,dx:.1,dy:.1,exposure:-1,range}]
+  r.draw({...settings,cameraProfile:alt})
+  const changed=colors.map((_,i)=>at(i))
+  check('An external profile has independent tables',changed.some((c,i)=>!near(c,mapped[i],3)))
+  r.draw({...settings,cameraProfile:alt},{split:1})
+  check('Before keeps its own map',mapped.every((c,i)=>near(c,at(i))))
+  await compare('Embedded 3D linear',source,settings)
+  await compare('External 2D',source,{...settings,cameraProfile:flat})
+  const encoded={...settings,cameraProfile:alt}
+  r.draw({...encoded,masks})
+  check('A narrow range mask samples the original map',at(index).every((v,i)=>v<changed[index][i]-5))
+  for(const kelvin of [2800,4200,6700])await compare('3D sRGB at '+kelvin+' K',source,{...encoded,kelvin})
+  await compare('Exposure and calibration',source,{...encoded,exposure:.35,temperature:-4,calibration:[[9,-8],[5,0],[4,6]]})
+  r.setSource(sceneProxy(source,512),source)
+  const region=r.draw(encoded,{viewport:{x:.3,y:0,w:.15,h:1}})
+  check('A native zoom tile agrees with the full preview',region&&near(at(4),changed[4]))
+  const png=await r.exportImage(source,encoded,{type:'image/png'})
+  const bitmap=await createImageBitmap(png)
+  const surface=document.createElement('canvas')
+  surface.width=width
+  surface.height=height
+  const ctx=surface.getContext('2d')
+  ctx.drawImage(bitmap,0,0)
+  bitmap.close()
+  const row=ctx.getImageData(0,height/2,width,1).data
+  check('The tiled sRGB PNG agrees with the preview',changed.every((c,i)=>{
+    const x=(i+.5)*stride
+    return near(c,row.slice(4*x,4*x+3))
+  }))
+  const extended={...source,scene:{...scene,headroom:8}}
+  r.setSource(extended)
+  await compare('Above-white camera signal at −3 EV',extended,{...encoded,exposure:-3})
+  r.setSource({...source,scene:{...scene,beforeHueSatMap:false}})
+  r.draw(encoded,{split:1})
+  check('Before can stay matrix-only with a mapped edit',legacy.every((c,i)=>near(c,at(i))))
+  r.draw({...encoded,masks})
+  check('The same mask excludes the matrix-only hue',near(at(index),changed[index]))
+  if(new URLSearchParams(location.search).has('bench'))benchmark(scene)
+  document.body.dataset.result='pass'
+}catch(e){
+  log('ERROR '+e.message)
+  document.body.dataset.result='fail'
+  throw e
+}finally{
+  r?.dispose()
+  cameraProfiles.delete(alt)
+  cameraProfiles.delete(flat)
+}
+</script>

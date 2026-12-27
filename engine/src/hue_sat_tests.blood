@@ -1,0 +1,52 @@
+namespace color
+
+test "DNG trilinear weights wrap red and use saturation as the fastest axis" {
+    let data: [f32; 40] = [1.0; 40]
+    data[0] = 3.0
+    data[1] = 2.0
+    data[2] = 2.0
+    data[3] = 0.0
+    for v in 0..2 {
+        for h in 0..3 {
+            for s in 0..2 {
+                data[4+3*(v*6+h*2+s)] = (v*12+h*24+s*8).to_f32()
+            }
+        }
+    }
+    // 330°, S=V=0.5. Across the hue seam the weighted index is 0.5.
+    // The shift is +22° and only blue should change.
+    let delta = map_delta(RGB { r: 0.5, g: 0.25, b: 0.375 }, data)
+    assert delta.r.abs() < 0.000001
+    assert delta.g.abs() < 0.000001
+    assert (delta.b + 0.091666667).abs() < 0.000001
+}
+
+test "DNG sRGB encoding affects both the V coordinate and V multiplication" {
+    let data: [f32; 16] = [
+        1.0, 2.0, 2.0, 1.0,
+        0.0, 1.0, 1.0, 0.0, 1.0, 0.5,
+        0.0, 1.0, 1.0, 120.0, 1.0, 0.5,
+    ]
+    // Encoded V=0.5 samples the middle of the grid, giving a +60° shift.
+    let value = linear_srgb(0.5)
+    let delta = map_delta(RGB { r: value, g: 0.0, b: 0.0 }, data)
+    assert (delta.r + value - linear_srgb(0.25)).abs() < 0.000001
+    assert (delta.g - linear_srgb(0.25)).abs() < 0.000001
+    assert delta.b.abs() < 0.000001
+}
+
+test "DNG single-slice maps preserve black, signed residuals and linear over-white ratios" {
+    let data: [f32; 10] = [1.0, 2.0, 1.0, 0.0, 120.0, 1.0, 1.0, 120.0, 1.0, 0.5]
+    let black = map_delta(RGB { r: 0.0, g: 0.0, b: 0.0 }, data)
+    assert black.r == 0.0 && black.g == 0.0 && black.b == 0.0
+    let delta = map_delta(RGB { r: 4.0, g: 0.0, b: -0.25 }, data)
+    assert delta.r == -4.0 && delta.g == 2.0 && delta.b == 0.0
+}
+
+test "DNG matrix pair converts scene and ProPhoto primaries in both directions" {
+    let c = RGB { r: -0.2, g: 1.4, b: 0.6 }
+    let result = from_prophoto(to_prophoto(c))
+    assert (result.r - c.r).abs() < 0.000001
+    assert (result.g - c.g).abs() < 0.000001
+    assert (result.b - c.b).abs() < 0.000001
+}

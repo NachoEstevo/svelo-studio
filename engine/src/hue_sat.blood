@@ -1,0 +1,112 @@
+namespace color
+
+// Linear sRGB D65 ↔ linear ProPhoto D50, including Bradford adaptation.
+// Products of the matrices in https://www.w3.org/TR/css-color-4/#color-conversion-code
+priv fn to_prophoto(c: RGB) -> RGB {
+    RGB {
+        r: 0.529276978*c.r + 0.330154502*c.g + 0.140568520*c.b,
+        g: 0.098365860*c.r + 0.873470713*c.g + 0.028163428*c.b,
+        b: 0.016875341*c.r + 0.117659414*c.g + 0.865465245*c.b,
+    }
+}
+
+priv fn from_prophoto(c: RGB) -> RGB {
+    RGB {
+        r: 2.034380850*c.r - 0.727635790*c.g - 0.306745060*c.b,
+        g: -0.228825732*c.r + 1.231742541*c.g - 0.002916810*c.b,
+        b: -0.008558829*c.r - 0.153266702*c.g + 1.161825531*c.b,
+    }
+}
+
+// Blend once per illuminant change, never per pixel. Hue shifts are offsets
+// in degrees. The cyclic coordinate is the hue used to index the map.
+@export("blend_maps")
+pub fn blend_maps(pair: [f32], weight: f32, mut out: [f32]) {
+    let n = out.len()
+    for i in 0..n { out[i] = blend(pair[i], pair[n+i], weight) }
+}
+
+@inline
+priv fn map_plane(data: [f32], a: u64, b: u64, s: f32, h: f32) -> f32 {
+    let low = mix(data[a], data[a+3], s)
+    let high = mix(data[b], data[b+3], s)
+    mix(low, high, h)
+}
+
+// DNG 1.7.1 chapter 6. The header is H, S, V, encoding, then triples of
+// hue shift, saturation scale and value scale with saturation fastest.
+priv fn map_delta(input: RGB, data: [f32]) -> RGB {
+    let zero = RGB { r: 0.0, g: 0.0, b: 0.0 }
+    let c = RGB { r: input.r.max(0.0), g: input.g.max(0.0), b: input.b.max(0.0) }
+    let peak = c.r.max(c.g).max(c.b)
+    let chroma = peak - c.r.min(c.g).min(c.b)
+    if chroma <= 0.0000001*peak { return zero }
+    let h = hue(c, peak, chroma)
+    let s = chroma / peak
+    let h_count = data[0].to_u64()
+    let s_count = data[1].to_u64()
+    let v_count = data[2].to_u64()
+    let encoded = v_count > 1 && data[3] == 1.0
+    let v = if encoded { encode_srgb(peak.min(1.0)) } else { peak.min(1.0) }
+    let x = coordinate(s, 0.0, 1.0, s_count)
+    let y = h / 6.0 * data[0]
+    let y0 = y.to_u64()
+    let h_weight = y - y0.to_f32()
+    // Red just below 360° can round to the number of hue divisions.
+    let first = if y0 >= h_count { 0 } else { y0 }
+    let next = if first+1 == h_count { 0 } else { first+1 }
+    let z = if v_count > 1 { coordinate(v, 0.0, 1.0, v_count) }
+        else { Axis { index: 0, weight: 0.0 } }
+    let layer = h_count*s_count*3
+    let offset = 4 + x.index*3 + z.index*layer
+    let a = offset + first*s_count*3
+    let b = offset + next*s_count*3
+    let hsv: [f32; 3] = [0.0; 3]
+    for i in 0..3 {
+        let low = map_plane(data, a+i, b+i, x.weight, h_weight)
+        hsv[i] = if v_count == 1 { low } else {
+            let high = map_plane(data, a+i+layer, b+i+layer, x.weight, h_weight)
+            mix(low, high, z.weight)
+        }
+    }
+    if hsv[0] == 0.0 && hsv[1] == 1.0 && hsv[2] == 1.0 { return zero }
+    let turn = (h + hsv[0]/60.0) / 6.0
+    let angle = (turn - turn.floor()) * 6.0
+    let brightness = clip(v*hsv[2])
+    let scaled = if encoded { linear_srgb(brightness) } else { brightness }
+    // Carry the original peak across the bounded SDR lookup. Return just
+    // the delta, keeping any negative ProPhoto channels in the base signal.
+    let value = scaled * peak.max(1.0)
+    let span = value * clip(s*hsv[1])
+    let result = adjust(wheel(angle), span, value-span)
+    RGB { r: result.r-c.r, g: result.g-c.g, b: result.b-c.b }
+}
+
+@inline
+priv fn transform_rgb(m: [f32], i: u64, c: RGB) -> RGB {
+    RGB {
+        r: m[i]*c.r + m[i+3]*c.g + m[i+6]*c.b,
+        g: m[i+1]*c.r + m[i+4]*c.g + m[i+7]*c.b,
+        b: m[i+2]*c.r + m[i+5]*c.g + m[i+8]*c.b,
+    }
+}
+
+@inline
+priv fn add_delta(plan: [f32], base: RGB, delta: RGB) -> RGB {
+    let shift = transform_rgb(plan, 49, delta)
+    RGB { r: base.r+shift.r, g: base.g+shift.g, b: base.b+shift.b }
+}
+
+// Linear P3 reference at the output of the camera stage, before spatial
+// highlight blend, tone response and artistic look.
+@export("scene_sample")
+pub fn scene_sample(s: [f32], map: [f32], r: f32, g: f32, b: f32, mut out: [f32]) {
+    let plan: [f32; 58] = [0.0; 58]
+    scene_plan(s, mut plan)
+    let c = RGB { r: r, g: g, b: b }
+    let result = transform_rgb(plan, 9, c)
+    if map.len() > 0 {
+        result = add_delta(plan, result, map_delta(transform_rgb(plan, 40, c), map))
+    }
+    store_column(mut out, 0, result)
+}

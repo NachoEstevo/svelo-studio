@@ -1,4 +1,4 @@
-import {activeProfile} from '../lib/local-profiles.js'
+import {activeProfile,cameraProfiles} from '../lib/local-profiles.js'
 
 const identity=[1,0,0,0,1,0,0,0,1]
 const limit=(value,min,max)=>Math.max(min,Math.min(max,value))
@@ -15,7 +15,10 @@ export function cameraSolver(wasm,allocate) {
     const k=sample?0:settings.kelvin||0
     const tint=k?settings.wbTint||0:0
     const entry=cache.get(scene)
-    if(!sample&&entry?.id===key&&entry.k===k&&entry.tint===tint)return entry.plan
+    // Re-importing a matrix-only library entry can make its map available
+    // under the same content hash. Include object identity in the cache.
+    const source=key==='embedded'?scene.embeddedProfile:cameraProfiles.get(key)
+    if(!sample&&entry?.id===key&&entry.source===source&&entry.k===k&&entry.tint===tint)return entry.plan
     const profile=activeProfile(scene,settings)
     if(key&&!profile)throw Error('The selected camera profile is unavailable for this photo.')
     const pair=profile?.colorMatrices
@@ -42,15 +45,16 @@ export function cameraSolver(wasm,allocate) {
     if(matrix.some(x=>Math.abs(x)>4096))return null
     const limited=!!k&&(Math.abs(kelvin-k)>.001||Math.abs(wbTint-tint)>.0001)
     const plan={kelvin,wbTint,weight,limited,matrix,neutral:Array.from(result.subarray(12))}
-    if(!sample)cache.set(scene,{id:key,k,tint,plan})
+    if(profile?.hueSatMap)plan.map={...profile.hueSatMap,weight}
+    if(!sample)cache.set(scene,{id:key,k,tint,plan,source})
     return plan
   }
 
-  function matrix(scene,settings) {
-    if(!scene||(!settings.cameraProfile&&!settings.kelvin))return scene?.matrix
+  function transform(scene,settings) {
+    if(!scene||(!settings.cameraProfile&&!settings.kelvin))return null
     const plan=solve(scene,settings)
     if(!plan&&settings.cameraProfile)throw Error('This camera profile cannot render the selected white balance.')
-    return plan?.matrix??scene.matrix
+    return plan
   }
-  return {solve,matrix}
+  return {solve,transform}
 }

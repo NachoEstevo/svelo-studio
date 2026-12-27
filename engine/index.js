@@ -1,4 +1,5 @@
 // Browser bridge for the Blood color engine in src/.
+import { mapWorkspace } from './hue-sat.js'
 import { cameraSolver } from './camera.js'
 import { cubes } from './cube.js'
 
@@ -69,6 +70,7 @@ export async function createEngine(bytes) {
   const out = allocate(LUT_FLOATS * 4)
   const grid = allocate(8 * 4)
   const camera = cameraSolver(wasm,allocate)
+  const prepareMap = mapWorkspace(wasm,allocate)
   let capacity = 4096
   let input = allocate(capacity)
   function reserve(size) {
@@ -118,7 +120,8 @@ export async function createEngine(bytes) {
     s[7] = clamp(settings.temperature) / 100
     s[8] = clamp(settings.tint) / 100
     for (let i = 0; i < 6; i++) s[9+i] = clamp(settings.calibration?.[i >> 1]?.[i & 1]) / 100
-    const matrix = camera.matrix(scene,settings) ?? unitMatrix
+    const transform = camera.transform(scene,settings)
+    const matrix = transform?.matrix ?? scene?.matrix ?? unitMatrix
     if (matrix.length !== 9) throw Error('The camera color matrix must have nine entries.')
     for (let i = 0; i < 9; i++) {
       const value = matrix[i]
@@ -127,20 +130,28 @@ export async function createEngine(bytes) {
       }
       s[15+i] = value
     }
-    return s
+    return settings.hueSatMap ? transform?.map ?? null : null
   }
 
   return {
     cameraPlan: camera.solve,
     scenePlan(settings = {}, scene = {}) {
-      sceneParameters(settings,scene)
-      wasm.scene_plan(input, 24, out, 40)
-      const plan = new Float32Array(wasm.memory.buffer, out, 40).slice()
+      const map = sceneParameters(settings,scene)
+      const length = map ? 58 : 40
+      wasm.scene_plan(input, 24, out, length)
+      const plan = new Float32Array(wasm.memory.buffer, out, length).slice()
       return {
         input: plan.subarray(0, 9), balanced: plan.subarray(9, 18),
         output: plan.subarray(18, 27), inverse: plan.subarray(27, 36),
         tone: plan.subarray(36, 40),
+        map: map && {...map, toProPhoto:plan.subarray(40,49), fromProPhoto:plan.subarray(49,58)},
       }
+    },
+    sceneSample(rgb, settings = {}, scene = {}) {
+      if (rgb?.length !== 3 || !rgb.every(Number.isFinite)) throw Error('Expected a linear camera RGB sample.')
+      const map = prepareMap(sceneParameters(settings,scene))
+      wasm.scene_sample(input,24,map?.ptr??0,map?.length??0,...rgb,out,3)
+      return new Float32Array(wasm.memory.buffer,out,3).slice()
     },
     sceneTone(settings = {}) {
       sceneControls(settings)
@@ -159,7 +170,8 @@ export async function createEngine(bytes) {
       }
       const count = Math.min(65536,pixels)
       reserve(27*4 + count*8)
-      const s = sceneParameters(settings,scene)
+      const map = prepareMap(sceneParameters(settings,scene),count)
+      const s = new Float32Array(wasm.memory.buffer, input, 27)
       const limits = scene?.clipLevels
       s.set(limits?.length===3 && limits.every(x=>x>0 && x<=1) ? limits : [0,0,0],24)
       const offset = input + s.byteLength
@@ -174,7 +186,8 @@ export async function createEngine(bytes) {
           for (let c=0; c<3; c++) sample[i*4+c] = raw16[j+c]
         }
       }
-      wasm.scene_meter(input,s.length,offset,sample.length,out,4)
+      if (map) wasm.scene_map_meter(input,s.length,offset,sample.length,map.ptr,map.length,map.cache,count*6,map.reuse,out,4)
+      else wasm.scene_meter(input,s.length,offset,sample.length,out,4)
       const [centistops,aboveWhite,clipped,peak] = new Float32Array(wasm.memory.buffer,out,4)
       return {exposure:centistops/100 || 0,aboveWhite,clipped:clipped<0?null:clipped,peak}
     },

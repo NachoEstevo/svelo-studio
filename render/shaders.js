@@ -166,7 +166,7 @@ void main() {
     vec4 raw = texture(photo, uv);
     vec3 reference=raw.rgb;
     if(sceneLinear&&(frame.x<split||maskCount>0))
-        reference=encodeRGB(renderTone(blendHighlights(asShot*raw.rgb,raw.rgb,rawAdjust.w),defaultTone));
+        reference=encodeRGB(renderTone(blendHighlights(originalCamera(raw.rgb),raw.rgb,rawAdjust.w),defaultTone));
     if (frame.x < split || raw.a == 0.0) {
         if(wide&&!toP3)reference=srgbOutput(reference);
         if(!wide&&toP3)reference=p3Output(reference);
@@ -216,7 +216,7 @@ void main() {
     color=outputColor(color);
     if(sceneLinear&&rawWarning) {
         if(peak(raw.rgb/sensorLimit)>=.999) color=vec3(1.,.06,.22);
-        else if(peak(develop*raw.rgb)>1.) color=mix(color,vec3(1.,.57,.02),.8);
+        else if(peak(developCamera(raw.rgb))>1.) color=mix(color,vec3(1.,.57,.02),.8);
     }
     if (clipping != 0) {
         float peak = max(max(color.r, color.g), color.b);
