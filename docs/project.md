@@ -18,7 +18,9 @@ Keep the downloaded file as a backup. Browser edits after a download stay in the
 
 Before trying an alternate grade, open **Projects → Local recovery point → Create point**. This keeps one checkpoint for the current photo, including LUTs and full history. **Recover copy** opens the checkpoint as a separate photo even if later edits replaced the redo branch. **Replace point** atomically updates it. Removing the photo or clearing browser data deletes its checkpoint. Download a project for an independent backup.
 
-Renderer version 4 stores the **HueSatMap** switch per history step. External DCP tables stay out of project files. Versions 1–3 open with the switch off, even when the original or linked profile contains compatible maps. **Before** and **Reset all edits** use the profile and switch recorded in the original step.
+Renderer version 5 records [Adaptive or Classic detail](raw-detail.md) and each slider value per history step. Earlier edits keep Classic. A preset or batch sync copies the values and keeps each destination's processing mode. **Auto** stores its result as one edit. The sharpening mask is temporary.
+
+Version 4 added the **HueSatMap** switch per history step. External DCP tables stay out of project files. Versions 1–3 open with the switch off, even when the original or linked profile contains compatible maps. **Before** and **Reset all edits** use the profile and switch recorded in the original step.
 
 Version 3 introduced camera profile selections and Kelvin white balance. The reader also opens version 2 scene-linear and tagged P3 projects and version 1 projects with the earlier process. Changing the preview gamut leaves history intact. **Make linear copy** preserves the earlier RAW as a separate photo.
 

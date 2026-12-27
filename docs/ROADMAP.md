@@ -15,6 +15,7 @@ Keep first edits simple. A photographer should be able to sample a cheek, see wh
 | [Camera color](white-balance.md) | Select a matching dual-illuminant profile, set Kelvin and tint, sample a neutral or restore recorded gains. | Reversed illuminants, analog gain, body calibration, spectral reference and DCP relinking. |
 | [Channel reconstruction](reconstruction.md) | Estimate missing color in partially saturated camera channels. | One and two lost channels, conflicting edges, complete clipping, zoom and tile seams. |
 | [Fujifilm X-Trans](fuji.md) | Edit the linear preview during full-quality development. | Parallel full development matched every serial 16-bit sample on an X-T1, X-T2, X-T4 and X-T5. The X-T4 took 2.30 s in Chrome and 2.29 s in WebKit. |
+| [Adaptive RAW detail](raw-detail.md) | Measure the photo, control luminance and color noise separately and inspect directional X-Trans sharpening at 100%. | Synthetic noise, fabric, slanted edges, tile seams, X-H1 and X-T4 controls, and a P3 PNG16 project round trip. |
 | [Display and delivery](display.md) | Check native P3 presentation, switch between sRGB and P3, inspect in Lab D65 and deliver tagged 16-bit PNG. | Browser compositor patch, out-of-sRGB color, P3 import and re-export. |
 | [Soft proofing](proof.md) | Load a printer ICC profile and optionally a monitor profile. Set intent, black point compensation, paper simulation and gamut warnings. Create a separate print copy. | [Five profiles](paper-comparison.md), six intent/profile combinations. Proofing leaves the delivery file untouched. |
 | [Project exchange](project.md) | Save a photo with its history and LUTs, pair a sidecar with its original, or create a local recovery point. | Restore into a clean browser, validate older states, reject corrupt data and verify image identity. |
@@ -26,6 +27,7 @@ Keep first edits simple. A photographer should be able to sample a cheek, see wh
 ### 1. Check results on more portraits and cameras
 
 - Test different complexions under mixed light, makeup, backlighting, similar backgrounds and multiple subjects. Include a reference selection per scene. Compare spill, retained lightness detail and edge artifacts at 100% before changing defaults.
+- Photograph the same scene across ISO settings with fixed framing and a low-noise reference. Compare skin, hair, shadow color and fabric at native size on Bayer and X-Trans sensors. Check how often Auto confuses texture with noise.
 - Measure peak memory, main-thread stalls and time to a usable preview for multiple camera modes. Test parallel X-Trans under memory pressure on mobile hardware and compare worker counts against power use on long batches.
 - Exercise large shoots, 80-step mask histories, storage exhaustion and interrupted saves on low-memory devices. Test current Safari, Firefox, iOS and Android on hardware. Record input latency separately from GPU throughput.
 

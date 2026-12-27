@@ -36,6 +36,7 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173/). No package installation or Blood 
 3. Under **Color**, choose **As shot**, select a lighting preset, set **Temperature** from 2,000 to 25,000 K or use the eyedropper on neutral gray. Fine-tune **Tint**. Available controls depend on the camera metadata.
 4. Turn on **Highlight guide**. Amber indicates values above reference white. Red indicates likely camera clipping. Reduce exposure and inspect at 100%. Try **Reconstruct channels** on partially clipped areas, then adjust **Highlight roll-off** and **Highlight color blend**. Fully clipped areas have no surviving channel to guide recovery.
 5. Click **P3** or **sRGB** under the image. **Auto** checks both the screen and the browser. The inspector and histogram follow the preview. The export setting is independent.
+6. Open **Detail → Adaptive** and click **Auto** to measure noise in the full RAW. Check texture at **100%** and turn on **Mask** while adjusting **Edge masking**. Bright areas receive more sharpening. [See the controls, sample RAFs and measurements](docs/raw-detail.md).
 
 Earlier RAW edits retain their original rendering. Choose **Make linear copy** on a legacy RAW to try the new process with the existing history. Keep external DCP files with your projects so another browser can relink them.
 
@@ -84,7 +85,7 @@ You can rename LUTs. Removing a referenced LUT archives it so existing edits and
 
 - **Tone curve** supports a master curve and red, green and blue channels. Click to add points and double-click a point to remove it.
 - **Color mixer** covers eight overlapping hue bands. Choose a band present in the photo. **Color grading** separates shadows, midtones and highlights. Hue takes effect with saturation, and Balance redistributes the three zones.
-- **Calibration** changes the hue and saturation of RGB primaries in linear light. **Detail** includes noise reduction and sharpening. Increase sharpening to activate radius and edge masking. Judge fine texture and grain at 100%.
+- **Calibration** changes the hue and saturation of RGB primaries in linear light. **Detail** separates luminance and color noise on scene-linear RAWs. Recognized X-Trans files also get directional sharpening. Older edits keep **Classic** processing.
 - **Monochrome** mixes the three channels without discarding the color edit. Increase **Grain** under Effects to reveal size and roughness.
 - **Clipping** can be switched on separately for shadows and highlights at the corners of the histogram. These are tonal warnings. The inspector ignores the warning colors, comparison divider and mask overlay.
 - **Settings** offers five accent colors, four canvas backgrounds, reduced motion and shortcuts. The background never becomes part of the image.
@@ -134,7 +135,7 @@ npm test
 node tests/color-accuracy.mjs
 ```
 
-The [Blood engine](engine/src/) meters RAW previews, computes the camera and white-balance transforms, blends HueSatMaps, builds a 4,096-sample tone response and a separate creative LUT, and computes the RGB histogram. The [GPU renderer](render/) applies it with spatial detail, masks and effects. A bounded window draws high-resolution zooms. The [test report](docs/validation.md) includes browser checks, measurements and reproduction steps.
+The [Blood engine](engine/src/) meters RAW previews, estimates noise from native camera samples, computes camera and white-balance transforms, blends HueSatMaps, builds a 4,096-sample tone response and a separate creative LUT, and computes the RGB histogram. The [GPU renderer](render/) applies spatial filtering, color, masks and effects. A bounded window draws high-resolution zooms. The [test report](docs/validation.md) includes browser checks, measurements and reproduction steps.
 
 The bundled [LibRaw decoder](assets/raw/README.md) with [parallel X-Trans support](assets/raw/xtrans/README.md), [Little CMS proof engine](assets/proof/LICENSE) and [MagicTouch model and runtime](assets/subject/NOTICE) handle camera files, ICC conversions and interactive subject selection. They load from the local server. Luma requires no cloud inference, account or external CDN.
 

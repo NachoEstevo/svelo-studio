@@ -18,6 +18,7 @@ On supported [Fujifilm X-Trans RAFs](fuji.md) the editor opens an interactive li
 - **Reconstruct channels** estimates missing color in one or two saturated planes using nearby samples and surviving channel detail. It starts at zero. The [reconstruction notes](reconstruction.md) cover confidence limits and zoom.
 - **Highlight color blend** moves a likely clipped reflection towards an equal-luminance gray. The default is 75%. The effect is weaker when only one channel is bright. Set it to zero for unmodified highlight color. Fully clipped channels cannot yield their original detail.
 - **Camera WB** shows normalized red, green and blue gains if available. With a usable camera calibration, Temperature and Tint specify an illuminant and the picker samples the linear camera planes. Creative shifts are relative. Resetting white balance restores the recorded gains.
+- **Detail → Auto** measures noise on the full camera frame and sets the [Adaptive controls](raw-detail.md). Inspect the result at **100%**. The **Mask** preview shows which areas receive sharpening.
 
 ### Signal path
 
