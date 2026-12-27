@@ -3,6 +3,7 @@ import {addSample} from './points.js'
 import {$,clamp,drag} from './shell.js'
 import {setupGeometryOverlay} from './geometry.js'
 import {sampleRGB} from './histogram.js'
+import {sampleColor} from './display.js'
 import {pinSample} from './inspector.js'
 import {icon} from './icons.js'
 import {dimensions} from '../render/geometry.js'
@@ -156,12 +157,12 @@ export function viewport(ctx,renderer) {
       if(!chip)return
       pin.hidden=false
       pin.style.left=x+'px';pin.style.top=y+'px'
-      chip.textContent='RGB  '+rgb.join('   ')
-      chip.style.background='rgb('+rgb.join(',')+')'
+      chip.textContent=(ctx.display.space==='display-p3'?'P3  ':'RGB  ')+rgb.join('   ')
+      chip.style.background=sampleColor(rgb,ctx.display.space)
       pin.style.setProperty('--sample',chip.style.background)
       return
     }
-    sampleRGB(renderer.sample((e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height))
+    sampleRGB(renderer.sample((e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height),ctx.display.space)
   })
   surface.onpointerleave=()=>{sampleRGB(null);$('point-pin').hidden=true}
   stage.onwheel=e=>{

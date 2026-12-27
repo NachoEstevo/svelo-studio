@@ -117,3 +117,13 @@ dialog h3{font-size:13px;margin:20px 0 8px}
 #import-status{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;max-width:90%;border:1px solid #ffffff25;border-radius:9px;padding:9px 13px;background:#18191bf5;box-shadow:0 3px 12px #0004}
 #import-status span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #stop-import{min-height:22px;color:var(--lime);font-size:12px}
+#display-badge{position:relative;font-size:11px;letter-spacing:.1px;color:var(--muted);margin-right:5px;font-weight:650;min-height:32px;display:grid;place-items:center;width:44px;flex:none}
+#display-badge span{border:1px solid #ffffff30;border-radius:6px;line-height:19px;min-width:39px;text-align:center}
+#display-badge.wide{color:var(--lime)}
+#display-badge:hover span{border-color:currentColor}
+#display-badge:focus-within span{outline:2px solid var(--lime);outline-offset:2px}
+#display-badge select{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+#prefs #display-tabs{margin-bottom:7px}
+#prefs #display-status{margin:0}
+@media(max-width:760px){#display-badge{width:36px;margin-right:1px;font-size:10px}#display-badge span{min-width:34px}}
+@media(max-width:355px){#display-badge{width:31px}#display-badge span{min-width:30px}}

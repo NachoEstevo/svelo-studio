@@ -2,6 +2,7 @@ import {addBitmapMask} from './ui/brush.js'
 import {prepareMasks} from './render/brush.js'
 import {addPhotos} from './ui/import.js'
 import {rawAccept} from './lib/raw.js'
+import {setupDisplay} from './ui/display.js'
 import {setupProof} from './ui/proof.js'
 import {applySettings} from './lib/batch.js'
 import {createRenderer} from './render/index.js'
@@ -82,7 +83,7 @@ function switchMode(mode) {
   ctx.picking=ctx.inspecting=false
   ctx.probe=null
   ctx.compare=false
-  ctx.showMask=false
+  ctx.showMask=ctx.rawWarning=false
   ctx.clipping=0
   activate(mode)
   ctx.view.fit()
@@ -91,6 +92,10 @@ function switchMode(mode) {
 
 function toggleClip(flag) {
   if(ctx.compare) $('compare').click()
+  if(ctx.rawWarning){
+    ctx.rawWarning=false
+    if($('raw-warning'))$('raw-warning').checked=false
+  }
   ctx.clipping=flag?(ctx.clipping^flag):(ctx.clipping?0:3)
   document.querySelectorAll('.clip').forEach(b=>b.setAttribute('aria-pressed',!!(ctx.clipping&+b.dataset.flag)))
   ctx.draw()
@@ -106,7 +111,7 @@ async function select(photo) {
   const token=++loadId
   $('busy').hidden=false
   try {
-    const original=library.takePreview(photo.id)??await decode(await library.original(photo.id))
+    const original=library.takePreview(photo.id)??await decode(await library.original(photo.id),photo.data?.process)
     await prepareMasks(photo.data?.history[photo.data.cursor].settings||{})
     if(token!==loadId) return
     ctx.setImage(original)
@@ -136,6 +141,7 @@ function showMenu(visible) {
 
 function wire() {
   dialogs(ctx,library,select)
+  setupDisplay(ctx)
   setupProof(ctx)
   $('files').accept+=','+rawAccept+',.luma,.luma-sidecar'
   $('project').onclick=async()=> (await import('./ui/project.js')).openProject(ctx)
@@ -246,6 +252,7 @@ async function boot() {
   const [db,renderer]=await Promise.all([openLibrary(message=>notify(message,7000)),createRenderer($('preview'))])
   library=db
   Object.assign(ctx,connectPreview(ctx,renderer,library),{engine:renderer.engine})
+  ctx.display=renderer.display
   ctx.highPrecision=renderer.highPrecision
   ctx.exportImage=renderer.exportImage
   ctx.bakeColor=renderer.bakeColor

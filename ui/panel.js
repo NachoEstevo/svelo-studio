@@ -1,3 +1,4 @@
+import {rawPanel} from './raw.js'
 import {opticsPanel} from './optics.js'
 import {pointPanel} from './points.js'
 import {$,modes} from './shell.js'
@@ -57,6 +58,7 @@ function effectsPanel(body,ctx) {
 function adjustments(panel,ctx) {
   panel.append(graph(ctx.photo,ctx))
   plot(ctx.bins)
+  rawPanel(panel,ctx)
   sections.forEach(([name,label,keys,custom])=>{
     const section=document.createElement('section')
     section.innerHTML=`<div class="section-title">
@@ -113,7 +115,9 @@ function adjustments(panel,ctx) {
   $('picker').onclick=()=>ctx.pick(!ctx.picking)
   $('picker').classList.toggle('active',!!ctx.picking)
   $('auto').onclick=()=>{
-    Object.assign(ctx.s,autoTone(ctx.originalBins))
+    const reading=ctx.meter()
+    if(reading)ctx.s.exposure=reading.exposure
+    else Object.assign(ctx.s,autoTone(ctx.originalBins))
     ctx.commit('Auto light')
     ctx.refresh()
   }

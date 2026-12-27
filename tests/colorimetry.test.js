@@ -55,3 +55,19 @@ test('CIEDE2000 agrees with published values, including zero chroma and hue wrap
   const wrap = deltaE00([60, 40, -0.001], [60, 40, 0.001])
   assert.ok(wrap > 0 && wrap < 0.002)
 })
+
+test('P3 primaries use their native gamut and a D65 reference white', () => {
+  // Independent values derived from P3 xy primaries and D65 chromaticity.
+  for (const [rgb, expected] of [
+    [[255, 0, 0], [54.96656, 94.09255, 94.76993]],
+    [[0, 255, 0], [86.59007, -115.28049, 107.67803]],
+    [[0, 0, 255], [33.83393, 81.70891, -111.27878]],
+  ]) {
+    lab(...rgb, 'display-p3').forEach((v, i) => near(v, expected[i]))
+  }
+  for (let n = 0; n < 256; n++) {
+    near(deltaE00(lab(n,n,n),lab(n,n,n,'display-p3')), 0)
+  }
+  // This pair represents one color, rounded to integer codes in each space.
+  assert.ok(deltaE00(lab(102,178,77,'display-p3'),lab(71,180,59)) < .25)
+})

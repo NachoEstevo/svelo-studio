@@ -88,3 +88,19 @@ aside{grid-area:panel;background:var(--panel);border-left:1px solid var(--edge);
 .profile select{padding:0 9px;border-radius:6px;flex:1;background:#141517;border:1px solid #393a3f;font-size:12px;height:33px}
 .profile button{font-size:12px;padding:0 10px}
 #save-cube{width:100%;height:35px;margin-bottom:4px}
+.raw-panel{padding:0 var(--pad);font-variant-numeric:tabular-nums;font-size:12.5px}
+.raw-panel summary{display:flex;gap:8px;align-items:center;min-height:45px;cursor:pointer;list-style:none}
+.raw-panel summary::-webkit-details-marker{display:none}
+.raw-panel summary b{color:var(--lime);font-size:10px;letter-spacing:.04em;line-height:16px;border:1px solid currentColor;border-radius:4px;padding:0 4px}
+.raw-panel summary strong{font-weight:600}
+.raw-panel summary svg{margin-right:-1px}
+.raw-panel details[open] summary svg{transform:rotate(180deg)}
+.raw-panel .row{min-height:29px}
+.raw-panel>.row{min-height:48px}
+#raw-meter{margin-left:auto;color:var(--muted);font-size:11px}
+.raw-panel .hint{margin:5px 0 14px;line-height:1.6;font-size:12px}
+.raw-panel .hint i{display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:#ff9205}
+.raw-panel .hint .sensor-clip{background:#ff1038}
+.raw-panel .outline{font-size:12px;min-height:28px}
+.raw-panel .raw-wb{color:var(--muted)}
+#as-shot{width:100%;margin:5px 0 15px}

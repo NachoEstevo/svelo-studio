@@ -39,8 +39,8 @@ function exportDialog(ctx) {
       ${ctx.highPrecision?'<option value="png16">PNG · 16-bit</option>':''}
       ${webp?'<option value="webp">WebP</option>':''}</select></label>
     <label id="space-box" hidden>Working space<select id="output-space">
-      <option value="srgb">sRGB · Match preview</option><option value="display-p3">Display P3 · Wide gamut</option></select>
-      <span id="wide-note" class="hint" hidden>Re-renders the original in Display P3. Colors may differ from the sRGB preview and proof.</span></label>
+      <option value="srgb">sRGB · Standard</option><option value="display-p3">Display P3 · Wide gamut</option></select>
+      <span id="wide-note" class="hint" hidden>${ctx.scene?'Uses the same linear camera data as the editor. Choose Display P3 in the preview to check your colors.':'Re-renders the original in Display P3. Colors may differ from the standard edit.'}</span></label>
     <label id="quality-box"><span class="quality">Quality <span id="percent">94%</span></span>
       <input type="range" id="quality" min="1" max="100" value="94"></label>
     <label>Size<select id="edge"><option value="0">Full resolution</option>
@@ -78,7 +78,7 @@ function exportDialog(ctx) {
     const isWebP=$('format').value==='webp'
     const density=+ $('ppi').value
     $('output-size').textContent=w+' × '+h+' px'
-    $('space-box').hidden=$('format').value!=='png16'||!ctx.wide
+    $('space-box').hidden=$('format').value!=='png16'||(!ctx.scene&&!ctx.wide)
     const wide=!$('space-box').hidden&&$('output-space').value==='display-p3'
     $('wide-note').hidden=!wide
     $('download-size').textContent=(wide?'Display P3 · ':'sRGB · ')+($('format').value==='png16'?'16':'8')+'-bit'+(isWebP?'':' · Tagged')

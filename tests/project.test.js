@@ -103,3 +103,32 @@ test('Store-only ZIP has the standard CRC and one directory entry per finished p
   assert.equal(data.getUint32(data.getUint32(zip.size-6,true),true),0x02014b50)
   await assert.rejects(checksum(blob,AbortSignal.abort()),/abort/i)
 })
+
+test('Scene projects preserve the camera process, tonal controls and P3 sample primaries',async()=>{
+  const item=photo()
+  item.data.process='scene'
+  const s={...defaults(),rolloff:68,recovery:15,points:[{...newPoint([89,231,89]),space:'display-p3'}]}
+  record(item.data,s,'Adjust highlights')
+  const restored=await restoreProject(library,await readProject(await packProject(item,file)))
+  assert.deepEqual(restored.data,item.data)
+  s.rolloff=110
+  record(item.data,s,'Invalid value')
+  await assert.rejects(packProject(item,file),/settings/)
+  item.data.process='unknown'
+  await assert.rejects(packProject(item,file),/settings/)
+})
+
+test('A version one project keeps the previous rendering process',async()=>{
+  const item=photo()
+  const s=item.data.history[0].settings
+  delete s.rolloff
+  delete s.recovery
+  const bytes=new Uint8Array(await (await packProject(item,file)).arrayBuffer())
+  const manifest=bytes.subarray(44,44+new DataView(bytes.buffer).getUint32(8,true))
+  const json=new TextDecoder().decode(manifest).replace('"renderer":2','"renderer":1')
+  manifest.set(new TextEncoder().encode(json))
+  bytes.set(new Uint8Array(await crypto.subtle.digest('SHA-256',manifest)),12)
+  const restored=await restoreProject(library,await readProject(new Blob([bytes])))
+  assert.equal(restored.data.process,undefined)
+  assert.deepEqual(restored.data.history[0].settings,defaults())
+})

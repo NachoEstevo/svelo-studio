@@ -1,3 +1,4 @@
+import {sampleColor} from './display.js'
 import {autoMask} from '../lib/subject.js'
 import {maxPoints,newPoint,oklch} from '../lib/points.js'
 import {button,icon} from './icons.js'
@@ -5,6 +6,8 @@ import {$,clamp} from './shell.js'
 import {slider,tabs} from './controls.js'
 
 const hex=rgb=>'#'+rgb.map(n=>n.toString(16).padStart(2,'0')).join('').toUpperCase()
+const swatch=p=>sampleColor(p.rgb,p.space)
+const label=p=>p.space==='display-p3'?'P3 · '+p.rgb.join(' '):hex(p.rgb)
 const name=p=>p.skin?'Skin':'Point Color'
 
 async function limitSubject(ctx,{x,y}) {
@@ -31,17 +34,21 @@ async function limitSubject(ctx,{x,y}) {
 export function addSample(ctx,x,y) {
   if(ctx.sampling==='subject')return limitSubject(ctx,{x,y})
   const rgb=ctx.sampleBase(x,y)
-  if(!rgb||oklch(rgb)[1]<.004) {
+  const space=ctx.scene?'display-p3':undefined
+  if(!rgb||oklch(rgb,space)[1]<.004) {
     ctx.notify('Choose a colored area away from white, gray or transparent pixels.')
     return
   }
   const points=ctx.s.points
   if(ctx.sampling==='replace'&&points[ctx.pointIndex]) {
     points[ctx.pointIndex].rgb=rgb
+    if(space)points[ctx.pointIndex].space=space
+    else delete points[ctx.pointIndex].space
     ctx.commit('Replace color sample')
   }else {
     if(points.length>=maxPoints){ctx.notify('Remove a sample to add another.');return}
     const p=newPoint(rgb,!!ctx.skin)
+    if(space)p.space=space
     ctx.pointIndex=points.push(p)-1
     ctx.commit('Sample '+name(p).toLowerCase())
   }
@@ -74,8 +81,8 @@ export function pointPanel(panel,ctx) {
   for(const [i,item] of points.entries()){
     const b=document.createElement('button')
     b.className='point-swatch'
-    b.title=name(item)+' · '+hex(item.rgb)
-    b.style.setProperty('--sample',hex(item.rgb))
+    b.title=name(item)+' · '+label(item)
+    b.style.setProperty('--sample',swatch(item))
     b.setAttribute('aria-label',b.title)
     b.setAttribute('aria-pressed',item===p&&!ctx.sampling)
     if(!item.enabled)b.innerHTML=icon('hide',13)
@@ -107,12 +114,12 @@ export function pointPanel(panel,ctx) {
     if(p)$('cancel-point').onclick=()=>{ctx.sampling=null;ctx.refresh()}
     return
   }
-  const [L,C,H]=oklch(p.rgb)
+  const [L,C,H]=oklch(p.rgb,p.space)
   const hue=(H*180/Math.PI+360)%360
   const withHue=h=>'oklch('+L+' '+C+' '+h+')'
   const spectrum=Array.from({length:13},(_,i)=>withHue(hue-180+i*30)).join(',')
   area.insertAdjacentHTML('beforeend',`<div class="row sample-tools">
-    <span class="point-chip" style="background:${hex(p.rgb)}"></span><strong>${hex(p.rgb)}</strong>
+    <span class="point-chip" style="background:${swatch(p)}"></span><strong>${label(p)}</strong>
     ${button('replace-point','Resample this color','picker','','',16)}
     ${button('toggle-point',p.enabled?'Disable adjustment':'Enable adjustment',p.enabled?'eye':'hide','','',17)}
     ${button('remove-point','Delete sample','trash','','',16)}</div>
@@ -148,7 +155,7 @@ export function pointPanel(panel,ctx) {
   }
   control(body,'hue','Hue shift',[-180,180],spectrum)
   control(body,'chroma','Chroma',[-100,100],'oklch('+L+' 0 '+hue+'),'+withHue(hue)+',oklch('+L+' '+(C*2)+' '+hue+')')
-  control(body,'lightness','Lightness',[-100,100],'#121212,'+hex(p.rgb)+',#fff')
+  control(body,'lightness','Lightness',[-100,100],'#121212,'+swatch(p)+',#fff')
   control(body,'amount','Amount',[0,100],null,100)
   const details=document.createElement('details')
   details.innerHTML='<summary>Refine range</summary>'
