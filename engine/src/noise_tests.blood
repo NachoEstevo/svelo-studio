@@ -19,3 +19,26 @@ test "RAW luma and chroma residuals preserve their independent channels" {
     let tint = residual(28.0,0.0,-28.0)
     assert tint.luma == 0.0 && tint.chroma == 784.0
 }
+
+test "Coarse RAW averages complete 3 by 3 boxes before measuring" {
+    let samples: [u16; 2304] = [18000; 2304]
+    let limit: [f32; 3] = [65535.0, 32000.0, 65535.0]
+    samples[2302] = 27000
+    assert pooled_pixel(samples,62,limit).b == 18000.0
+    assert pooled_pixel(samples,63,limit).b == 19000.0
+    samples[2301] = 32000
+    assert pooled_pixel(samples,63,limit).r == 0.0
+}
+
+test "Coarse RAW excludes patches with any clipped input site" {
+    let samples: [u16; 4608] = [12000; 4608]
+    let levels: [f32; 3] = [1.0, 0.5, 1.0]
+    let result: [f32; 3] = [1.0; 3]
+    samples[1001] = 32768
+    raw_noise_scales(samples, levels, mut result)
+    assert result[0] == 0.0 && result[1] == 0.0
+    assert result[2] == 1.0 / 128.0
+    samples[4606] = 0
+    raw_noise_scales(samples, levels, mut result)
+    assert result[2] == 0.0
+}

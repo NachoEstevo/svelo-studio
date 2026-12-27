@@ -134,6 +134,17 @@ export async function createEngine(bytes) {
     return settings.hueSatMap ? transform?.map ?? null : null
   }
 
+  function noise(source,coarse) {
+    const {limits,pack,length} = noiseSamples(source,coarse)
+    reserve(12+length*2)
+    new Float32Array(wasm.memory.buffer,input,3).set(limits)
+    pack(new Uint16Array(wasm.memory.buffer,input+12,length))
+    const measure = coarse ? wasm.raw_noise_scales : wasm.raw_noise
+    measure(input+12,length,input,3,out,3)
+    const [luma,chroma,confidence] = new Float32Array(wasm.memory.buffer,out,3)
+    return {luma,chroma,confidence}
+  }
+
   return {
     cameraPlan: camera.solve,
     scenePlan(settings = {}, scene = {}) {
@@ -163,15 +174,8 @@ export async function createEngine(bytes) {
       sceneControls(settings)
       return wasm.scene_peak(input, 6, peak)
     },
-    rawNoise(source) {
-      const {limits,pack,length} = noiseSamples(source)
-      reserve(12+length*2)
-      new Float32Array(wasm.memory.buffer,input,3).set(limits)
-      pack(new Uint16Array(wasm.memory.buffer,input+12,length))
-      wasm.raw_noise(input+12,length,input,3,out,3)
-      const [luma,chroma,confidence] = new Float32Array(wasm.memory.buffer,out,3)
-      return {luma,chroma,confidence}
-    },
+    rawNoise: source => noise(source,false),
+    rawNoiseScales: source => noise(source,true),
     sceneMeter({width,height,raw16,scene}, settings = {}) {
       const pixels = width * height
       if (!(raw16 instanceof Uint16Array) || !Number.isInteger(width) || !Number.isInteger(height)

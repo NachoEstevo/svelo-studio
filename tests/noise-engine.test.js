@@ -103,3 +103,51 @@ test('Clipped, tiny and malformed frames do not manufacture measurements',()=>{
   assert.throws(()=>engine.rawNoise({...source,height:5}),/camera frame/)
   assert.throws(()=>engine.rawNoise({...source,raw16:new Uint8Array(source.raw16)}),/camera frame/)
 })
+
+test('Coarse noise tracks the RMS remaining after averaging white or correlated grain',()=>{
+  // A unit-RMS square moving average followed by a 3×3 box produces
+  // separable counts. For span 4 the one-dimensional counts are
+  // [1,2,3,3,2,1], with squared sum 28. The 2-D RMS is 28/(4*9).
+  for (const [span,energy] of [[1,3],[2,10],[3,19],[4,28]]) {
+    const random = gaussian()
+    const stride = 384+span
+    const field = Float64Array.from({length:stride*stride},random)
+    const source = frame((x,y)=>{
+      let sum = 0
+      for (let j=0;j<span;j++) for (let k=0;k<span;k++) sum += field[(y+j)*stride+x+k]
+      const v = .01*sum/span
+      return x<192 ? [.2+v,.2+v,.2+v] : [.2+v,.2,.2-v]
+    },384,384)
+    const fine = engine.rawNoise(source)
+    const coarse = engine.rawNoiseScales(source)
+    assert.equal(coarse.confidence,1)
+    near(coarse.luma,.01*energy/(9*span))
+    near(coarse.chroma,.01*energy/(9*span))
+    if (span===4) assert.ok(coarse.luma>fine.luma && coarse.chroma>fine.chroma)
+    assert.deepEqual(fine,engine.rawNoise(source))
+    assert.deepEqual(coarse,engine.rawNoiseScales({...source,naturalWidth:384,naturalHeight:384,width:128,height:128}))
+  }
+})
+
+test('Coarse noise rejects clipping, small inputs, edges and repeating fabric in either band',()=>{
+  const none = {luma:0,chroma:0,confidence:0}
+  for (const signal of [
+    (x,y)=>.02*Math.sin(Math.PI*(x+y*.5)/3),
+    (x,y)=>.02*Math.sin(x*Math.PI/5)*Math.sin(y*Math.PI/5),
+    (x,y)=>(x+y)%2?.1:-.1,
+    x=>x%24<12?.01:-.01,
+  ]) {
+    for (const color of [false,true]) {
+      const source = frame((x,y)=>{
+        const v = signal(x,y)
+        return color ? [.2+v,.2,.2-v] : [.2+v,.2+v,.2+v]
+      },96,96)
+      assert.deepEqual(engine.rawNoiseScales(source),none)
+    }
+  }
+  const clipped = frame((x,y)=>x%24===23&&y%24===23?[.25,.5,.2]:[.2,.2,.2],96,96)
+  assert.deepEqual(engine.rawNoiseScales(clipped),none)
+  assert.deepEqual(engine.rawNoiseScales(frame(()=>[.2,.2,.2],23,256)),none)
+  assert.deepEqual(engine.rawNoiseScales(frame(()=>[.2,.2,.2],24,24)),{...none,confidence:1/128})
+  assert.throws(()=>engine.rawNoiseScales({...clipped,height:24}),/camera frame/)
+})

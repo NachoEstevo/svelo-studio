@@ -1,7 +1,7 @@
 namespace color
 
 // Statistics in native, white-balanced camera codes, before the profile
-// transform, tone mapping and exposure. The sampling unit is an 8×8 patch.
+// transform, tone mapping and exposure. Use 8×8 samples at either scale.
 @derive(Copy)
 priv struct Noise { luma: f32, chroma: f32 }
 
@@ -30,10 +30,65 @@ priv fn directional(y: [f32]) -> bool {
     (xx-yy)*(xx-yy) + 4.0*xy*xy > 0.55*(xx+yy)*(xx+yy) + 1.0
 }
 
-// Second differences cancel linear shading. Use sites two pixels apart
+// Crossing threads can pass an orientation check. In a regular weave,
+// consecutive first differences follow a sinusoidal recurrence. Fit its
+// coefficient across a patch and reject only very small residual errors.
+priv fn periodic(band: [f32]) -> bool {
+    for d in 0..2 {
+        let step: u64 = if d == 0 { 1 } else { 8 }
+        let xx: f32 = 0.0
+        let xy: f32 = 0.0
+        let yy: f32 = 0.0
+        for j in 0..8 {
+            for k in 0..5 {
+                let i = if d == 0 { j*8+k } else { k*8+j }
+                let middle = band[i+2*step] - band[i+step]
+                let sides = band[i+3*step] - band[i] - middle
+                xx += middle*middle
+                xy += middle*sides
+                yy += sides*sides
+            }
+        }
+        if xx > 40.0 && yy*xx - xy*xy < 0.10*xx*xx { return true }
+    }
+    false
+}
+
+@inline
+priv fn noise_pixel(rgba: [u16], i: u64, limit: [f32]) -> RGB {
+    let r = rgba[i*4].to_f32()
+    let g = rgba[i*4+1].to_f32()
+    let b = rgba[i*4+2].to_f32()
+    if r >= limit[0] || g >= limit[1] || b >= limit[2] || r.min(g).min(b) == 0.0 {
+        return RGB { r: 0.0, g: 0.0, b: 0.0 }
+    }
+    RGB { r: r, g: g, b: b }
+}
+
+// At the coarse scale each sample is a 3×3 average. Check clipping at
+// native resolution first, since averaging can hide a clipped channel.
+priv fn pooled_pixel(rgba: [u16], i: u64, limit: [f32]) -> RGB {
+    let origin = (i/8*24 + i%8)*3
+    let red: f32 = 0.0
+    let green: f32 = 0.0
+    let blue: f32 = 0.0
+    for y in 0..3 {
+        for x in 0..3 {
+            let pixel = noise_pixel(rgba, origin+y*24+x, limit)
+            if pixel.r == 0.0 { return pixel }
+            red += pixel.r
+            green += pixel.g
+            blue += pixel.b
+        }
+    }
+    let scale: f32 = 1.0/9.0
+    RGB { r: red*scale, g: green*scale, b: blue*scale }
+}
+
+// Second differences cancel linear shading. Use sites two samples apart
 // to reduce the influence of correlated neighbors after demosaicing.
 // The variance gain for independent noise is 1² + (-2)² + 1² = 6.
-priv fn patch_noise(rgba: [u16], limit: [f32]) -> Noise {
+priv fn patch_noise(rgba: [u16], limit: [f32], coarse: bool) -> Noise {
     let skip = Noise { luma: -1.0, chroma: -1.0 }
     let pix: [RGB; 64] = [RGB { r: 0.0, g: 0.0, b: 0.0 }; 64]
     let light: [f32; 64] = [0.0; 64]
@@ -44,10 +99,11 @@ priv fn patch_noise(rgba: [u16], limit: [f32]) -> Noise {
     let lo: f32 = 65535.0
     let hi: f32 = 0.0
     for i in 0..64 {
-        let r = rgba[i*4].to_f32()
-        let g = rgba[i*4+1].to_f32()
-        let b = rgba[i*4+2].to_f32()
-        if r >= limit[0] || g >= limit[1] || b >= limit[2] || r.min(g).min(b) == 0.0 { return skip }
+        let sample = if coarse { pooled_pixel(rgba,i,limit) } else { noise_pixel(rgba,i,limit) }
+        if sample.r == 0.0 { return skip }
+        let r = sample.r
+        let g = sample.g
+        let b = sample.b
         let y = (r + 2.0*g + b) * 0.25
         light[i] = y
         red_min = red_min.min(r-y)
@@ -56,9 +112,18 @@ priv fn patch_noise(rgba: [u16], limit: [f32]) -> Noise {
         blue_max = blue_max.max(b-y)
         lo = lo.min(y)
         hi = hi.max(y)
-        pix[i] = RGB { r: r, g: g, b: b }
+        pix[i] = sample
     }
     if directional(light) { return skip }
+    // Also exclude coherent color transitions at constant brightness.
+    if coarse {
+        if periodic(light) { return skip }
+        let band: [f32; 64] = [0.0; 64]
+        for i in 0..64 { band[i] = pix[i].r - light[i] }
+        if directional(band) || periodic(band) { return skip }
+        for i in 0..64 { band[i] = pix[i].b - light[i] }
+        if directional(band) || periodic(band) { return skip }
+    }
     let y2: f32 = 0.0
     let c2: f32 = 0.0
     let max_energy: f32 = 0.0
@@ -111,8 +176,7 @@ priv fn sigma(counts: [u32], sums: [f32], total: u64) -> f32 {
     0.0
 }
 
-@export("raw_noise")
-pub fn raw_noise(rgba: [u16], levels: [f32], mut out: [f32]) {
+priv fn estimate_noise(rgba: [u16], levels: [f32], coarse: bool, mut out: [f32]) {
     let limit: [f32; 3] = [0.0; 3]
     for c in 0..3 { limit[c] = levels[c] * 0.999 * 65535.0 }
     let y_count: [u32; 512] = [0; 512]
@@ -120,8 +184,9 @@ pub fn raw_noise(rgba: [u16], levels: [f32], mut out: [f32]) {
     let c_count: [u32; 512] = [0; 512]
     let c_sums: [f32; 512] = [0.0; 512]
     let valid: u64 = 0
-    for i in 0..(rgba.len()/256) {
-        let variance = patch_noise(rgba[i*256..(i+1)*256], limit)
+    let size: u64 = if coarse { 24*24*4 } else { 8*8*4 }
+    for i in 0..(rgba.len()/size) {
+        let variance = patch_noise(rgba[i*size..(i+1)*size], limit, coarse)
         if variance.luma < 0.0 { continue }
         add_noise(variance.luma, mut y_count, mut y_sums)
         add_noise(variance.chroma, mut c_count, mut c_sums)
@@ -132,4 +197,14 @@ pub fn raw_noise(rgba: [u16], levels: [f32], mut out: [f32]) {
     // Confidence denotes coverage of 128 usable patches, not certainty
     // about the physical sensor. Tiny and fully clipped inputs stay bounded.
     out[2] = (valid.to_f32() / 128.0).min(1.0)
+}
+
+@export("raw_noise")
+pub fn raw_noise(rgba: [u16], levels: [f32], mut out: [f32]) {
+    estimate_noise(rgba, levels, false, mut out)
+}
+
+@export("raw_noise_scales")
+pub fn raw_noise_scales(rgba: [u16], levels: [f32], mut out: [f32]) {
+    estimate_noise(rgba, levels, true, mut out)
 }
