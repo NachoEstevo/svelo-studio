@@ -1,7 +1,7 @@
 aside{grid-area:panel;background:var(--panel);border-left:1px solid var(--edge);display:flex;flex-direction:column;min-height:0;--pad:clamp(20px,1.55vw,26px)}
 #panel-title{display:flex;align-items:center;gap:8px;padding:0 calc(var(--pad) - 6px) 0 var(--pad);height:61px;flex:none}
 #panel-title h2{font-size:18px}
-#auto,#done{font-size:12px;font-weight:600;min-height:28px;padding:0 10px;border-radius:7px;gap:6px}
+#auto,#done{font-size:12px;font-weight:600;min-height:28px;padding:0 10px;border-radius:16px;gap:6px}
 #done{margin-right:6px}
 #panel{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#46474a transparent;flex:1;padding-bottom:18px}
 #panel::-webkit-scrollbar{width:4px}
@@ -19,7 +19,7 @@ aside{grid-area:panel;background:var(--panel);border-left:1px solid var(--edge);
 .clip.dark{left:0}
 .clip.dark:after{content:"";width:6px;height:6px;position:absolute;clip-path:polygon(50% 5%,100% 95%,0% 95%);background:#141518;top:10px}
 .clip.light{right:0}
-.warning .clip:before{background:var(--lime)}
+.clip[aria-pressed=true]:before{background:var(--lime)}
 .metadata{margin-top:10px;display:flex;justify-content:space-between;gap:6px;color:#b3b5bc;font-size:11.5px;font-variant-numeric:tabular-nums}
 #panel>section+section{border-top:1px solid var(--edge)}
 .section-title{display:flex;align-items:center;padding:0 calc(var(--pad) - 7px) 0 var(--pad);height:52px;gap:2px}
@@ -33,7 +33,7 @@ aside{grid-area:panel;background:var(--panel);border-left:1px solid var(--edge);
 .section-title .fold{order:2}
 .open .fold svg{transform:rotate(180deg)}
 .section-body{padding:0 var(--pad) 11px}
-.slider{height:clamp(43px,5.37vh,55px);color:#d6d7da;font-size:12.5px;font-weight:500}
+.slider{height:clamp(43px,5.37vh,55px);color:#d6d7da;font-size:13px;font-weight:500}
 .slider .row{height:21px}
 .slider .row span{cursor:default}
 .slider input[type=text]{
@@ -43,7 +43,7 @@ aside{grid-area:panel;background:var(--panel);border-left:1px solid var(--edge);
 .slider.touched input[type=text]{color:var(--lime)}
 .slider input[type=text]:is(:focus,:hover){background:var(--field);color:white}
 .slider input[type=range]{
-  --bar:var(--track,linear-gradient(90deg,#515258 var(--lo),#cfd0d2 var(--lo) var(--hi),#515258 var(--hi)));
+  --bar:var(--track,linear-gradient(90deg,#4a4c50 var(--lo),#e2e3e4 var(--lo) var(--hi),#4a4c50 var(--hi)));
   appearance:none;width:100%;height:19px;display:block;margin:0;cursor:pointer;
   background:var(--bar) center/100% 3px no-repeat;touch-action:none
 }

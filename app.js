@@ -1,11 +1,12 @@
+import {applySettings} from './lib/batch.js'
 import {createRenderer} from './render/index.js'
 import {openLibrary} from './lib/library.js'
-import {newEdits,record,styleFrom} from './lib/settings.js'
+import {defaults,newEdits,record,styleFrom} from './lib/settings.js'
 import {connectPreview,decode} from './lib/preview.js'
-import {$,escape,mount,modes,notify} from './ui/shell.js'
+import {$,activate,escape,mount,modes,tools,notify} from './ui/shell.js'
 import {buildPanel} from './ui/panel.js'
 import {viewport} from './ui/view.js'
-import {dialogs} from './ui/dialogs.js'
+import {dialogs,shortcuts as showShortcuts} from './ui/dialogs.js'
 
 mount()
 const ctx={mode:'edit',maskIndex:0,ratio:0,split:.5,notify,commit,refresh,jump,switchMode,toggleClip}
@@ -20,13 +21,13 @@ function visiblePhotos() {
 
 function gallery() {
   $('photos').innerHTML=visiblePhotos().map((p,i)=>`
-    <button class="thumb ${p===ctx.photo?'current':''}" title="${escape(p.name)}" data-index="${i}">
+    <button class="thumb ${p===ctx.photo?'current':''}" title="${escape(p.name)}" aria-label="${escape(p.name)}" aria-current="${p===ctx.photo}" data-index="${i}">
       <img id="thumb-${p.id}" alt="${escape(p.name)}" src="${p.thumb}" draggable="false">
       ${p.rating?'<small>★ '+p.rating+'</small>':''}
     </button>`).join('')
   document.querySelector('.thumb.current')?.scrollIntoView({block:'nearest',inline:'nearest'})
   $('examples').hidden=!library.photos.some(p=>p.demo)||!library.photos.some(p=>!p.demo)
-  $('examples').querySelector('span').textContent=hideSamples?'Mostrar ejemplos':'Ocultar ejemplos'
+  $('examples').querySelector('span').textContent=hideSamples?'Show samples':'Hide samples'
   Array.from($('stars').children).forEach((b,i)=>b.classList.toggle('filled',i<ctx.photo.rating))
 }
 
@@ -36,11 +37,11 @@ function rating(value) {
   gallery()
 }
 
-function save() {
+function save(persist=true) {
   const {data}=ctx.photo
   $('undo').disabled=!data.cursor
   $('redo').disabled=data.cursor===data.history.length-1
-  library.save(ctx.photo)
+  if(persist) library.save(ctx.photo)
 }
 
 function commit(label) {
@@ -55,7 +56,7 @@ function jump(index) {
   const data=ctx.photo.data
   if(!data.history[index]) return
   data.cursor=index
-  ctx.s=structuredClone(data.history[index].settings)
+  ctx.s={...defaults(),...structuredClone(data.history[index].settings)}
   save();refresh();ctx.thumb()
 }
 
@@ -70,19 +71,16 @@ function switchMode(mode) {
   ctx.picking=false
   ctx.compare=false
   ctx.showMask=false
-  ctx.clipping=false
-  for(const id in modes) {
-    $(id).classList.toggle('active',mode===id)
-    $(id).setAttribute('aria-pressed',mode===id)
-  }
+  ctx.clipping=0
+  activate(mode)
   ctx.view.fit()
   refresh(true)
 }
 
-function toggleClip() {
-  ctx.clipping=!ctx.clipping
-  if(ctx.clipping&&ctx.compare) $('compare').click()
-  document.querySelector('.graph')?.classList.toggle('warning',ctx.clipping)
+function toggleClip(flag) {
+  if(ctx.compare) $('compare').click()
+  ctx.clipping=flag?(ctx.clipping^flag):(ctx.clipping?0:3)
+  document.querySelectorAll('.clip').forEach(b=>b.setAttribute('aria-pressed',!!(ctx.clipping&+b.dataset.flag)))
   ctx.draw()
 }
 
@@ -96,23 +94,25 @@ async function select(photo) {
   const token=++loadId
   $('busy').hidden=false
   try {
-    const original=await decode(await library.original(photo.id))
+    const original=library.takePreview(photo.id)??await decode(await library.original(photo.id))
     if(token!==loadId) return
     ctx.setImage(original)
     ctx.photo=photo
     const first=!photo.data
     photo.data??=newEdits(photo.id)
-    if(first&&photo.data.cursor) ctx.thumb()
-    ctx.s=structuredClone(photo.data.history[photo.data.cursor].settings)
+    if(photo.thumbDirty || first&&photo.data.cursor) ctx.thumb()
+    ctx.s={...defaults(),...structuredClone(photo.data.history[photo.data.cursor].settings)}
     ctx.maskIndex=ctx.ratio=0
     $('filename').textContent=photo.name
+    $('preview').setAttribute('aria-label',photo.name)
+    $('file-menu').title=photo.name+' · '+photo.width+' × '+photo.height+' px'
     $('problem').hidden=true
     library.select(photo.id)
-    gallery();save()
-    switchMode(ctx.mode==='presets'?'presets':'edit')
+    gallery();save(first)
+    switchMode(['presets','cube'].includes(ctx.mode)?ctx.mode:'edit')
   }catch(e) {
     if(!ctx.photo) problem(e)
-    else { console.error(e);notify('No se pudo abrir la foto. '+e.message) }
+    else { console.error(e);notify('Could not open photo. '+e.message) }
   }finally{if(token===loadId) $('busy').hidden=true}
 }
 
@@ -123,14 +123,15 @@ async function add(files) {
   for(const file of files) {
     try {
       if(!/^(image\/(jpeg|png|avif|webp|heic|heif))$/i.test(file.type)&&!/[.](jpe?g|png|webp|avif|heic|heif)$/i.test(file.name)) throw Error()
-      const photo=await library.add(file)
+      const photo=await library.add(file,!first)
       if(!first) {first=photo;await select(first)}
-      else gallery()
+      else if(files.length>20) notify('Importing '+file.name,1500)
     }catch{failed++}
   }
   importing=false
-  if(failed) notify('No se pudieron abrir '+failed+' archivos. Probá con JPEG, PNG o WebP.',5000)
-  else if(files.length>1) notify(files.length+' fotos importadas')
+  if(first&&files.length>1) gallery()
+  if(failed) notify('Unable to open '+failed+' file(s). Try JPEG, PNG or WebP.',5000)
+  else if(files.length>1) notify(files.length+' photos imported')
 }
 
 function showMenu(visible) {
@@ -140,6 +141,10 @@ function showMenu(visible) {
 
 function wire() {
   dialogs(ctx,library,select)
+  $('library').onclick=async()=>{
+    const {openLibraryGrid}=await import('./ui/library.js')
+    openLibraryGrid(ctx)
+  }
   for(const key in modes) $(key).onclick=()=>switchMode(key)
   $('file-menu').onclick=()=>showMenu($('menu').hidden)
   document.addEventListener('click',e=>{if(!e.target.closest('#file-menu')) showMenu(false)})
@@ -178,31 +183,39 @@ function wire() {
   $('copy').onclick=()=>{
     clipboard=styleFrom(ctx.s)
     $('paste').disabled=false
-    notify('Ajustes copiados sin recorte ni máscaras.')
+    notify('Settings copied. Crops and masks stay with each photo.')
   }
   $('paste').disabled=true
   $('paste').onclick=()=>{
     Object.assign(ctx.s,structuredClone(clipboard))
-    commit('Pegar ajustes');refresh()
+    commit('Paste settings');refresh()
   }
   window.onkeydown=keyDown
-  window.onkeyup=window.onblur=()=>{if(ctx.before){ctx.before=false;ctx.draw()}}
+  window.onkeyup=window.onblur=e=>{
+    if(ctx.before&&(e.type==='blur'||e.code==='Backslash'||e.key==='\\')){
+      ctx.before=false;$('before').hidden=true;ctx.draw()
+    }
+  }
 }
 
 function keyDown(e) {
-  if($('dialog').open||!ctx.photo||e.target.matches('input:not([type=range]),textarea,select')) return
+  if($('dialog').open||!ctx.photo||e.target.matches('input[type=text],input[type=number],textarea')) return
   const key=e.key.toLowerCase()
   const mod=e.metaKey||e.ctrlKey
-  if(e.target.matches('input[type=range]')&&['arrowleft','arrowright'].includes(key)) return
+  if(e.target.matches('select,input[type=range]')&&key.startsWith('arrow')) return
+  if(e.target.matches('select')&&/^[0-9]$/.test(key)) return
   const shortcuts=mod?{z:e.shiftKey?'redo':'undo',y:'redo',e:'export',o:'import',c:'copy',v:'paste'}:
-    {e:'edit',r:'crop',m:'masks',p:'presets',h:'history',f:'full',c:'compare',g:'film','+':'plus','=':'plus','-':'minus','?':'keys'}
-  if(shortcuts[key]){
+    {...tools,b:'library',f:'full',c:'compare',g:'film','+':'plus','=':'plus','-':'minus','?':'keys'}
+  if(Object.hasOwn(shortcuts,key)){
     e.preventDefault()
-    $(shortcuts[key]).click()
-  }else if(!mod&&/^[0-5]$/.test(key)) rating(+key)
+    if(key==='?') showShortcuts()
+    else $(shortcuts[key]).click()
+  }else if(mod||e.altKey) return
+  else if(/^[0-5]$/.test(key)) rating(+key)
   else if(key==='j') toggleClip()
-  else if(key==='\\'&&!ctx.before){ctx.before=true;ctx.draw()}
+  else if(key==='\\'&&!ctx.before){ctx.before=true;$('before').hidden=false;ctx.draw()}
   else if(key==='arrowright'||key==='arrowleft') {
+    e.preventDefault()
     const photos=visiblePhotos()
     select(photos[photos.indexOf(ctx.photo)+(key==='arrowright'?1:-1)])
   }
@@ -226,7 +239,17 @@ async function boot() {
   const [db,renderer]=await Promise.all([openLibrary(message=>notify(message,7000)),createRenderer($('preview'))])
   library=db
   Object.assign(ctx,connectPreview(ctx,renderer,library),{engine:renderer.engine})
-  ctx.storeCube=library.storeCube
+  ctx.library=library
+  ctx.gallery=gallery
+  ctx.applySettings=photos=>applySettings(ctx,renderer,photos)
+  ctx.select=photo=>{
+    if(hideSamples&&photo.demo){
+      hideSamples=false
+      try{localStorage.setItem('luma-hide-demos','no')}catch{}
+    }
+    return select(photo)
+  }
+  ctx.clipboard=()=>clipboard
   ctx.view=viewport(ctx,renderer)
   ctx.pick=ctx.view.pick
   await select(library.photos.find(p=>p.id===library.activeId)||library.photos[0])

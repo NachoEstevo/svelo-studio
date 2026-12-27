@@ -6,43 +6,43 @@ import {slider} from './controls.js'
 import {clamp, drag} from './shell.js'
 
 const orientation = {
-  left:['Girar 90° a la izquierda','rotate'], right:['Girar 90° a la derecha','rotate'],
-  flipX:['Voltear horizontalmente','flip'], flipY:['Voltear verticalmente','flip'],
+  left:['Rotate 90° counterclockwise','rotate'], right:['Rotate 90° clockwise','rotate'],
+  flipX:['Flip horizontally','flip'], flipY:['Flip vertically','flip'],
 }
 const ratios = [[1,1],[5,4],[4,3],[3,2],[16,9],[2,1]]
-const names = {radial:'Radial',linear:'Lineal'}
+const names = {radial:'Radial',linear:'Linear'}
 
 function cropPanel(panel, ctx) {
   const {s,photo} = ctx
   const aspect = orientedRatio(photo,s)
   if (ctx.ratio && Math.abs(s.crop.w/s.crop.h*aspect-ctx.ratio) > .0001) ctx.ratio = 0
-  const choices = [['Libre',0],['Original',aspect]]
+  const choices = [['Freeform',0],['Original',aspect]]
   for (const [w,h] of ratios) {
     choices.push([w+' : '+h,w/h])
     if (w!==h) choices.push([h+' : '+w,h/w])
   }
   if (ctx.ratio && !choices.some(([,v])=>Math.abs(v-ctx.ratio)<.00001)) {
-    choices.push([Math.abs(aspect*ctx.ratio-1)<.00001?'Original invertida':'Personalizada',ctx.ratio])
+    choices.push([Math.abs(aspect*ctx.ratio-1)<.00001?'Original (swapped)':'Custom',ctx.ratio])
   }
   panel.innerHTML = `<div class="content geo-panel">
-    <div class="row"><label for="crop-aspect">Proporción</label><span id="crop-size"></span></div>
+    <div class="row"><label for="crop-aspect">Aspect ratio</label><span id="crop-size"></span></div>
     <div class="row crop-choice">
       <div><select id="crop-aspect">${choices.map(([k,v])=>`<option value="${v}">${k}</option>`).join('')}</select>${icon('down',15)}</div>
-      ${button('swap-aspect','Intercambiar ancho y alto','rotate','','outline')}
+      ${button('swap-aspect','Swap width and height','rotate','','outline')}
     </div>
-    <h3>Orientación</h3>
+    <h3>Orientation</h3>
     <div class="row geo-tools">${Object.entries(orientation).map(([k,[label,glyph]])=>
       button('geo-'+k,label,glyph,'','outline',20)).join('')}</div>
     <div id="crop-angle"></div>
-    <p class="hint">Arrastrá los bordes o las esquinas para recortar. Mové el marco para ajustar el encuadre.</p>
-    ${button('crop-reset','Restablecer recorte','reset','Restablecer recorte','outline',16)}
+    <p class="hint">Drag an edge or a corner to resize the crop. Drag inside the frame to reposition it.</p>
+    ${button('crop-reset','Reset crop','reset','Reset crop','outline',16)}
   </div>`
   const select = panel.querySelector('#crop-aspect')
   select.selectedIndex = choices.findIndex(([,v])=>Math.abs(v-ctx.ratio)<.00001)
   function apply(ratio) {
     ctx.ratio = ratio
     s.crop = fitCrop(s.crop,ratio/aspect)
-    ctx.commit('Proporción de recorte')
+    ctx.commit('Change aspect ratio')
     ctx.refresh()
   }
   select.onchange = ()=>apply(Number(select.value))
@@ -67,7 +67,7 @@ function cropPanel(panel, ctx) {
     for (let i=s.rotation; i>0; i-=90) transform(s,'left')
     s.crop = full()
     ctx.ratio = s.straighten = 0
-    ctx.commit('Restablecer recorte')
+    ctx.commit('Reset crop')
     ctx.refresh()
   }
 }
@@ -77,13 +77,13 @@ function masksPanel(panel,ctx) {
   ctx.maskIndex = clamp(ctx.maskIndex ?? 0,0,Math.max(0,masks.length-1))
   const current = masks[ctx.maskIndex]
   panel.innerHTML = `<div class="content geo-panel">
-    <div class="row"><span>Crear máscara</span><span class="geo-count">${masks.length} / 6</span></div>
+    <div class="row"><span>Create mask</span><span class="geo-count">${masks.length} / 6</span></div>
     <div class="row geo-tools create-mask">${Object.entries(names).map(([id,name])=>
-      button('new-'+id,'Crear máscara '+name.toLowerCase(),id,name,'outline',20)).join('')}</div>
+      button('new-'+id,'Create '+name.toLowerCase()+' mask',id,name,'outline',20)).join('')}</div>
     <div id="mask-list"></div>
-    <p class="hint">${!current ? 'Elegí una máscara para ajustar la luz y el color en una zona de la foto.'
-      : current.type==='radial' ? 'Mové el centro o los bordes del óvalo. Arrastrá sobre la foto para dibujarlo de nuevo.'
-      : 'Mové el centro y arrastrá los extremos para orientar el degradado.'}</p>
+    <p class="hint">${!current ? 'Choose a mask to adjust light and color in part of the photo.'
+      : current.type==='radial' ? 'Drag the center or edges of the oval. Drag elsewhere on the photo to redraw it.'
+      : 'Drag the center to move the gradient. Drag either end to rotate or resize it.'}</p>
     <div id="mask-controls"></div>
   </div>`
   const save = label=>{ctx.commit(label);ctx.refresh()}
@@ -92,7 +92,7 @@ function masksPanel(panel,ctx) {
     create.disabled = masks.length>=6
     create.onclick = ()=>{
       ctx.maskIndex = masks.push(newMask(type,crop))-1
-      save('Crear máscara '+names[type].toLowerCase())
+      save('Create '+names[type].toLowerCase()+' mask')
     }
   }
   const list = panel.querySelector('#mask-list')
@@ -100,30 +100,30 @@ function masksPanel(panel,ctx) {
     const row = document.createElement('div')
     row.className = 'row mask-row'+(i===ctx.maskIndex?' chosen':'')
     row.innerHTML = `<button>${icon(m.type,17)} ${names[m.type]} ${i+1}</button>
-      ${button('eye-'+i,(m.enabled?'Ocultar':'Mostrar')+' máscara '+(i+1),m.enabled?'eye':'hide','', '',16)}
-      ${button('del-'+i,'Eliminar máscara '+(i+1),'trash','','',16)}`
+      ${button('eye-'+i,(m.enabled?'Hide':'Show')+' mask '+(i+1),m.enabled?'eye':'hide','', '',16)}
+      ${button('del-'+i,'Delete mask '+(i+1),'trash','','',16)}`
     const [choose,eye,remove] = row.children
     choose.onclick = ()=>{ctx.maskIndex=i;ctx.refresh()}
-    eye.onclick = ()=>{m.enabled=!m.enabled;save(m.enabled?'Mostrar máscara':'Ocultar máscara')}
+    eye.onclick = ()=>{m.enabled=!m.enabled;save(m.enabled?'Show mask':'Hide mask')}
     remove.onclick = ()=>{
       masks.splice(i,1)
       if (ctx.maskIndex>i) ctx.maskIndex--
       if (!masks.length) ctx.showMask = false
-      save('Eliminar máscara')
+      save('Delete mask')
     }
     list.append(row)
   })
   if (!current) return
   const controls = panel.querySelector('#mask-controls')
   controls.innerHTML = `<div class="row mask-options">
-    <label><input type="checkbox" ${current.invert?'checked':''}>Invertir</label>
-    <label><input type="checkbox" ${ctx.showMask?'checked':''}>Ver selección</label>
+    <label><input type="checkbox" ${current.invert?'checked':''}>Invert</label>
+    <label><input type="checkbox" ${current.enabled?(ctx.showMask?'checked':''):'disabled'}>Show overlay</label>
   </div>`
   const [invert,show] = controls.querySelectorAll('input')
-  invert.onchange = ()=>{current.invert=invert.checked;ctx.commit('Invertir máscara')}
+  invert.onchange = ()=>{current.invert=invert.checked;ctx.commit('Invert mask')}
   show.onchange = ()=>{ctx.showMask=show.checked;ctx.draw()}
   slider(controls,ctx,current,'feather',{reset:current.type==='radial'?60:100})
-  controls.insertAdjacentHTML('beforeend','<h3>Ajustes locales</h3>')
+  controls.insertAdjacentHTML('beforeend','<h3>Local adjustments</h3>')
   for (const key of ['exposure','contrast','shadows','temperature','saturation']) {
     slider(controls,ctx,current,key,{onInput(){
       if (ctx.showMask) ctx.showMask = show.checked = false
@@ -165,7 +165,7 @@ function cropOverlay(area,ctx) {
         s.crop = dragCrop(start,handle,x,y,ratio,Math.min(.1,30/width),Math.min(.1,30/height))
         ctx.draw()
       },
-      end(){ctx.commit(handle==='move'?'Mover recorte':'Recortar')},
+      end(){ctx.commit(handle==='move'?'Move crop':'Crop')},
     }
   })
   return ()=>{
@@ -227,7 +227,7 @@ function maskOverlay(area,ctx) {
         }
         ctx.draw()
       },
-      end(){ctx.commit(action==='move'?'Mover máscara':'Forma de máscara')},
+      end(){ctx.commit(action==='move'?'Move mask':'Reshape mask')},
     }
   })
   return ()=>{

@@ -1,0 +1,101 @@
+/* The track moves independently of the buttons and never changes the canvas bounds. */
+nav{grid-area:head;justify-self:center;align-self:center;position:relative;z-index:6}
+#switcher {
+  --unit:45px;--selected:100px;--inset:4px;--height:34px;--index:0;
+  display:flex;align-items:center;position:relative;isolation:isolate;padding:var(--inset);
+  background:#101113;border:1px solid #333539;border-radius:40px;
+  --spring:240ms cubic-bezier(.22,.8,.22,1)
+}
+#switcher .tool{
+  height:var(--height);min-height:0;position:relative;padding:0;width:var(--unit);gap:0;
+  transition:width var(--spring),color .17s;color:#afb1b7;border-radius:22px;
+  font-size:12.5px;font-weight:650;background:none
+}
+#switcher .tool.active{color:#191a1d;width:var(--selected)}
+#switcher .tool:not(.active):hover{color:#fff}
+#switcher .tool span{
+  max-width:0;opacity:0;overflow:hidden;white-space:nowrap;
+  transition:max-width var(--spring),opacity .11s,margin var(--spring)
+}
+#switcher .tool.active span{opacity:1;max-width:62px;margin-left:7px;transition-delay:0s,60ms,0s}
+#switcher i{
+  pointer-events:none;position:absolute;z-index:-1;left:0;top:var(--inset);
+  height:var(--height);border-radius:24px
+}
+#active-track{
+  width:var(--selected);transform:translateX(calc(var(--inset) + var(--index)*var(--unit)));
+  background:#f2f3f1;box-shadow:0 1px 5px #0003;transition:transform var(--spring)
+}
+#hover-track{width:var(--unit);opacity:0;background:#313235;transition:transform .19s ease-out,opacity .16s}
+#hover-track.show{opacity:1}
+#switcher:has(.tool:active) #hover-track{background:#3d3e42}
+.actions{display:flex;align-items:center;border-radius:24px;padding:2px;background:#28292c;gap:1px}
+.actions button{padding:0 9px}
+#tools button:not(.thumb),.actions button,#library,#reset,#close{border-radius:22px}
+button:active:not(:disabled) .i{transform:scale(.9)}
+button .i{transition:transform .15s ease}
+#library{color:#d7d9dd}
+#before{position:absolute;top:15px;left:15px;color:#fff;background:#101114bc;padding:6px 12px;border-radius:7px}
+#rgb span:nth-child(1){color:#ff979d}
+#rgb span:nth-child(2){color:#91e5b4}
+#rgb span:nth-child(3){color:#9fbaff}
+#rgb{font-variant-numeric:tabular-nums}
+#panel-title{height:59px}
+.section-title .toggle{font-size:14px}
+.section-title .mini:focus-visible,.section-title:focus-within .mini{opacity:1}
+.section-title .fold svg{transition:transform .2s}
+.slider.inactive{color:var(--muted)}
+.slider.inactive input[type=range]{opacity:.52}
+.primary-label{font-size:13px;margin:10px 0 8px;font-weight:650}
+.slider input[type=range]:hover::-webkit-slider-thumb{box-shadow:0 0 0 2px #1d1d21,0 0 0 5px #ffffff20}
+.slider input[type=range]{border-radius:4px}
+#panel>section.open .section-body{animation:reveal .18s ease-out}
+@keyframes reveal{from{opacity:.65;transform:translateY(-3px)}to{opacity:1;transform:none}}
+.brand img{display:none}
+.brand:before{content:"";background:var(--lime);mask:url('../assets/luma.svg') center/contain no-repeat;width:32px;aspect-ratio:1}
+#panel-title h2{letter-spacing:-.5px}
+#panel-title #auto{border-color:#47494d}
+#zoom-label{font-variant-numeric:tabular-nums}
+.zoom-choice:focus-within{outline:2px solid var(--lime);border-radius:15px}
+#studio.expanded .tool-group #stars{display:none}
+#studio.expanded #tools{background:#16171aee}
+#studio.expanded .zoom{background:none}
+dialog{box-shadow:0 18px 80px #0006}
+dialog .row:first-child{margin-bottom:20px}
+dialog form{gap:16px}
+dialog .primary{border-radius:23px}
+dialog label{font-size:12.5px}
+dialog button{border-radius:9px}
+dialog h3{font-size:13px;margin:20px 0 8px}
+#prefs .swatches{justify-content:flex-start;gap:22px;padding:3px 4px;margin:12px 0 22px}
+#prefs .row button{flex:1 1 auto}
+#prefs .tabs{margin:10px 0 22px}
+#prefs .hint{margin-top:16px}
+:root[data-matte=gray] #stage{background:#555}
+:root[data-matte=black] #stage{background:#000}
+:root[data-matte=white] #stage{background:#e9e9e9}
+:root[data-motion=off] *{transition:none!important;animation:none!important}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(hover:none){#hover-track{display:none}.section-title .mini{opacity:1}}
+.profiles :is(.lut-actions button,#save-cube){flex:1;min-height:37px;font-size:12.5px}
+.lut-heading{font-size:12px;color:var(--text);padding-top:18px;margin:20px 0 12px;border-top:1px solid var(--edge)}
+.lut-empty{display:grid;gap:8px;justify-items:center;padding:34px 18px;text-align:center;color:var(--muted);border:1px dashed #404246;border-radius:10px;margin-bottom:20px}
+.lut-empty strong{color:var(--text);margin-top:7px;font-weight:600}
+.lut-item{gap:0;margin-bottom:6px}
+.lut-item button{padding:0 6px}
+.lut-item .apply-lut{flex:1;text-align:left;justify-content:flex-start;gap:11px;padding:8px;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.lut-item .apply-lut[aria-pressed=true]{color:var(--lime);background:#ffffff08}
+.lut-item small{display:block;font-size:11px;color:var(--muted);margin-top:3px}
+.lut-export{margin-top:23px;border-top:1px solid var(--edge);padding-top:20px}
+.profiles details{color:var(--muted);margin-top:16px;font-size:12px}
+.profiles summary{cursor:pointer}
+.current-lut{margin:15px 0 9px;overflow-wrap:anywhere}
+.current-lut strong{font-weight:550;color:var(--lime)}
+.export-preview{display:flex;align-items:center;gap:15px;border-radius:10px;background:#161719;padding:10px 12px}
+.export-preview img{width:87px;height:60px;border-radius:5px;object-fit:contain;margin:0}
+.export-preview span{display:block;margin-top:4px;font-size:12px}
+.export-preview strong{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+#export-form{gap:13px}
+#export-form label{gap:5px}
+#export-form #download{margin:0}
+#export-form input[type=range]{cursor:pointer}

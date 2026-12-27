@@ -1,4 +1,6 @@
-import {$,escape,modal,notify} from './shell.js'
+import {tagOutput} from '../render/metadata.js'
+import {preferences} from './preferences.js'
+import {$,escape,modal,notify,modKey} from './shell.js'
 import {button} from './icons.js'
 import {dimensions} from '../render/geometry.js'
 
@@ -7,9 +9,9 @@ function table(items) {
 }
 function photoInfo(p) {
   modal(p.name,`<img alt="" src="${p.thumb}">`+table([
-    ['Tamaño',p.width+' × '+p.height+' px'],['Cámara',p.model],['Distancia focal',p.lens],
-    ['Apertura',p.aperture],['Obturación',p.shutter],['Sensibilidad',p.iso],
-    ['Autoría',p.author],['Origen',p.demo?'Unsplash':'Archivo local'],
+    ['Size',p.width+' × '+p.height+' px'],['Camera',p.model],['Focal length',p.lens],
+    ['Aperture',p.aperture],['Shutter speed',p.shutter],['Sensitivity',p.iso],
+    ['Photographer',p.author],['Source',p.demo?'Unsplash':'Local file'],
   ]))
 }
 
@@ -28,21 +30,35 @@ function exportDialog(ctx) {
   const {width,height}=dimensions(photo.width,photo.height,s)
   const webp=document.createElement('canvas').toDataURL('image/webp').startsWith('data:image/webp')
   const basename=photo.name.replace(/\.[^.]+$/,'')+'-Luma'
-  modal('Exportar foto',`<form id="export-form">
-    <label>Nombre del archivo<input id="base" required maxlength="180" value="${escape(basename)}"></label>
-    <label>Formato<select id="format"><option value="jpeg">JPEG</option><option value="png">PNG</option>
+  modal('Export photo',`<form id="export-form">
+    <div class="export-preview"><img alt="" src="${photo.thumb}"><div><strong id="output-size"></strong>
+      <span id="download-size" class="hint"></span></div></div>
+    <label>Filename<input id="base" required maxlength="180" value="${escape(basename)}"></label>
+    <label>Format<select id="format"><option value="jpeg">JPEG</option><option value="png">PNG</option>
       ${webp?'<option value="webp">WebP</option>':''}</select></label>
-    <label id="quality-box"><span class="quality">Calidad <span id="percent">94%</span></span>
+    <label id="quality-box"><span class="quality">Quality <span id="percent">94%</span></span>
       <input type="range" id="quality" min="1" max="100" value="94"></label>
-    <label>Tamaño<select id="edge"><option value="0">Resolución completa</option>
-      ${[3840,2560,2048,1920,1350,1080].filter(n=>n<Math.max(width,height)).map(n=>'<option value="'+n+'">Lado largo de '+n+' px</option>').join('')}
-      <option value="-1">Personalizado</option></select></label>
-    <label hidden id="custom-box">Lado largo en píxeles<input type="number" min="1" max="${Math.max(width,height)}" value="${Math.min(1600,Math.max(width,height))}" id="custom"></label>
-    <div id="download-size" class="hint"><span></span>sRGB · 8 bits</div>
+    <label>Size<select id="edge"><option value="0">Full resolution</option>
+      ${[3840,2560,2048,1920,1350,1080].filter(n=>n<Math.max(width,height)).map(n=>'<option value="'+n+'">Long edge · '+n+' px</option>').join('')}
+      <option value="-1">Custom</option></select></label>
+    <label hidden id="custom-box">Long edge in pixels<input type="number" min="1" max="${Math.max(width,height)}" value="${Math.min(1600,Math.max(width,height))}" id="custom"></label>
+    <label id="density">Print resolution<select id="ppi">
+      <option value="0">Use browser default</option>
+      <option value="240">240 ppi</option><option value="300">300 ppi</option><option value="360">360 ppi</option>
+      <option value="600">600 ppi</option></select></label>
+    <p id="print-size" class="hint" hidden></p>
     <p id="export-error" class="error"></p>
-    ${button('download','Descargar foto','import','Descargar','primary')}
+    ${button('download','Download photo','import','Download','primary')}
     </form>`)
   const form=$('export-form')
+  // An export can start while the edited filmstrip thumbnail is still pending.
+  const img=form.querySelector('img')
+  const thumb=$('thumb-'+photo.id)
+  if(thumb) {
+    const observer=new MutationObserver(()=>{img.src=thumb.src})
+    observer.observe(thumb,{attributes:true,attributeFilter:['src']})
+    $('dialog').addEventListener('close',()=>observer.disconnect(),{once:true})
+  }
   function size(){
     return $('edge').value==='-1'?+$('custom').value:+$('edge').value
   }
@@ -53,7 +69,17 @@ function exportDialog(ctx) {
     $('custom').disabled=$('custom-box').hidden
     $('custom').required=!$('custom').disabled
     const scale=Math.min(1,(size()||Infinity)/Math.max(width,height))
-    $('download-size').firstElementChild.textContent=Math.max(1,Math.round(width*scale))+' × '+Math.max(1,Math.round(height*scale))+' px'
+    const w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale))
+    const isWebP=$('format').value==='webp'
+    const density=+ $('ppi').value
+    $('output-size').textContent=w+' × '+h+' px'
+    $('download-size').textContent='sRGB · 8-bit'+(isWebP?'':' · Tagged')
+    $('density').hidden=isWebP
+    $('print-size').hidden=isWebP||!density
+    if(density) {
+      const cm=n=>(2.54*n/density).toFixed(1)
+      $('print-size').textContent=cm(w)+' × '+cm(h)+' cm at '+density+' ppi. Changing ppi alone keeps the same pixels.'
+    }
   }
   update()
   form.oninput=update
@@ -62,11 +88,12 @@ function exportDialog(ctx) {
     const format=$('format').value, quality=$('quality').value/100
     const name=($('base').value.trim()||basename)+'.'+(format==='jpeg'?'jpg':format)
     const options={type:'image/'+format,quality,maxEdge:size()}
+    const density=Number($('ppi').value)
     const submit=$('download')
-    submit.textContent='Exportando…'
+    submit.textContent='Exporting…'
     for(const el of form.elements) el.disabled=true
     try{
-      const blob=await ctx.exportPhoto(options)
+      const blob=await tagOutput(await ctx.exportPhoto(options),density)
       if(!form.isConnected||!$('dialog').open) return
       download(blob,name)
       $('dialog').close()
@@ -74,31 +101,38 @@ function exportDialog(ctx) {
     }catch(err){
       if(!form.isConnected) return
       $('export-error').textContent=err.message
-      submit.textContent='Reintentar'
+      submit.textContent='Try again'
       for(const el of form.elements) el.disabled=false
       update()
     }
   }
 }
 
+export function shortcuts(){
+  modal('Keyboard shortcuts',table([
+    ['Edit / Crop / Masks','E / R / M'],['Presets / LUTs / History','P / L / H'],
+    ['Compare / Show original','C / Hold \\'],['Clipping warnings','J'],['Focus / Filmstrip / Library','F / G / B'],
+    ['Previous / Next photo','← →'],['Rate / Clear rating','1–5 / 0'],
+    ['Copy / Paste settings',modKey+' C / '+modKey+' V'],['Undo / Redo',modKey+' Z / Shift '+modKey+' Z'],
+    ['Import / Export',modKey+' O / '+modKey+' E'],['Reset a slider','Double-click its label'],
+  ]))
+}
+
+function about(){
+  modal('About Luma',`<p>Luma is a local photo editor. The color engine runs on Blood 0.0.24 and WebAssembly. WebGL 2 renders the preview and export.</p>
+    <p>Your photos and edits live in this browser. Clearing site data removes your library. Keep your originals and download finished work.</p>
+    <p class="hint">Import JPEG, PNG, WebP and AVIF. HEIC and HEIF depend on your browser. Sample photos courtesy of Unsplash.</p>`)
+}
+
 export function dialogs(ctx,library,select) {
-  $('keys').onclick=()=>modal('Atajos de teclado',table([
-    ['Editar / Recortar','E / R'],['Máscaras / Estilos / Historial','M / P / H'],
-    ['Comparar / Ver original','C / Mantener \\'],['Aviso de recorte','J'],['Vista ampliada / Galería','F / G'],
-    ['Foto anterior o siguiente','← →'],['Calificar / Quitar estrellas','1–5 / 0'],
-    ['Copiar / Pegar ajustes','⌘ C / ⌘ V'],['Deshacer / Rehacer','⌘ Z / ⇧ ⌘ Z'],
-    ['Importar / Exportar','⌘ O / ⌘ E'],['Restablecer un control','Doble clic'],
-  ])+'<p class="hint">En Windows y Linux, usá Ctrl en lugar de ⌘.</p>')
-  $('about').onclick=()=>modal('Luma',`<p>Estudio de fotografía local. El motor de color usa Blood 0.0.24 y WebAssembly. La vista previa y la exportación se procesan con WebGL 2.</p>
-    <p>Las fotos y sus ajustes se guardan en este navegador. Si borrás los datos del sitio, se pierde la biblioteca. Conservá tus originales y exportá las fotos terminadas.</p>
-    <p class="hint">Importá JPEG, PNG, WebP o AVIF. La compatibilidad con HEIC y HEIF depende del navegador. Las fotos de muestra son de Unsplash.</p>`)
+  $('settings').onclick=()=>preferences(shortcuts,about)
   $('info').onclick=()=>photoInfo(ctx.photo)
   $('export').onclick=()=>exportDialog(ctx)
   $('remove').onclick=()=>{
     const photo=ctx.photo
-    modal('Quitar del estudio',`<p>Se quitará «${escape(photo.name)}» con su historial de ajustes. El archivo original en tu equipo queda intacto.</p>
-      ${library.photos.length===1?'<p>Al quitar la última foto volverán los ejemplos.</p>':''}
-      ${button('confirm-remove','Quitar foto','trash','Quitar foto','danger')}`)
+    modal('Remove photo',`<p>Remove “${escape(photo.name)}” and its edit history from the studio? Your original file stays on your computer.</p>
+      ${library.photos.length===1?'<p>Removing the last photo restores the samples.</p>':''}
+      ${button('confirm-remove','Remove photo','trash','Remove photo','danger')}`)
     $('confirm-remove').onclick=async()=>{
       $('dialog').close()
       await library.remove(photo.id)

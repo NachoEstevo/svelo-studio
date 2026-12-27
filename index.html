@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Luma · Estudio de fotografía</title>
+  <title>Luma · Photo Studio</title>
   <meta name="theme-color" content="#191a1d">
   <link rel="icon" href="./assets/luma.svg">
   <link rel="preload" href="./assets/fonts/dmsans.woff2" as="font" type="font/woff2" crossorigin>
@@ -11,14 +11,16 @@
   <link rel="stylesheet" href="./ui/panel.css">
   <link rel="stylesheet" href="./ui/overlay.css">
   <link rel="stylesheet" href="./ui/geometry.css">
+  <link rel="stylesheet" href="./ui/workspace.css">
   <link rel="stylesheet" href="./ui/mobile.css">
+  <link rel="stylesheet" href="./ui/library.css">
 </head>
 <body>
   <div id="studio"></div>
   <input type="file" hidden multiple id="files" accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif">
   <dialog id="dialog"></dialog>
   <div id="toast" role="status" hidden></div>
-  <div id="drop" hidden>Soltá las fotos para importarlas</div>
+  <div id="drop" hidden>Drop photos to import</div>
   <script type="module" src="./app.js"></script>
 </body>
 </html>

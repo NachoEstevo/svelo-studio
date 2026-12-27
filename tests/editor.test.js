@@ -231,3 +231,14 @@ test('only the initial demonstration receives a reversible sample grade', () => 
   assert.equal(newEdits('local-photo').cursor, 0)
   assert.equal(newEdits('demo-2').cursor, 0)
 })
+
+import {historyLabel} from '../lib/history.js'
+test('First-build history stays readable without rewriting filenames or saved names',()=>{
+  assert.equal(historyLabel('Luz andina'),'Andean light')
+  assert.equal(historyLabel('Curva · Rojo'),'Tone curve · Red')
+  assert.equal(historyLabel('Saturación · Sombras'),'Saturation · Shadows')
+  assert.equal(historyLabel('Estilo · Medianoche'),'Preset · Midnight')
+  assert.equal(historyLabel('Estilo · Medianoche',[['Medianoche',{}]]),'Preset · Medianoche')
+  assert.equal(historyLabel('LUT · Sombras · 2025'),'LUT · Sombras · 2025')
+  assert.equal(historyLabel('Sync from Sombras.jpg'),'Sync from Sombras.jpg')
+})

@@ -1,5 +1,6 @@
 import {$,clamp,drag} from './shell.js'
 import {setupGeometryOverlay} from './geometry.js'
+import {sampleRGB} from './histogram.js'
 import {icon} from './icons.js'
 import {dimensions} from '../render/geometry.js'
 
@@ -24,14 +25,17 @@ export function viewport(ctx,renderer) {
       transform:`translate(${panX-width/2}px,${panY-height/2+(zoom||expanded?0:gutter*.28)}px)`,
       cursor:locked()?'default':ctx.picking?'crosshair':zoom?'grab':'zoom-in',
     })
-    $('zoom-label').firstElementChild.textContent=zoom?zoom+'%':'Ajustar'
+    $('zoom-label').firstElementChild.textContent=zoom?zoom+'%':'Fit'
     $('zoom').value=zoom
+    $('zoom').title=zoom?zoom+'%':'Fit · '+Math.round(fit*100)+'%'
     $('compare').classList.toggle('active',ctx.compare)
+    $('compare').setAttribute('aria-pressed',!!ctx.compare)
     $('compare').disabled=locked()
     $('zoom').disabled=locked()
     $('plus').disabled=locked()||zoom>=400
     $('minus').disabled=locked()||zoom===1
     align?.()
+    ctx.setResolution(zoom,{width,height,left:Math.max(0,(width-sw)/2-panX),top:Math.max(0,(height-sh)/2-panY),sw,sh})
   }
   new ResizeObserver(layout).observe(stage)
   function setZoom(next,x=0,y=0) {
@@ -42,7 +46,6 @@ export function viewport(ctx,renderer) {
     panY=z?panY*factor+y*(1-factor):0
     zoom=z
     layout()
-    ctx.setResolution(zoom)
   }
   function step(up) {
     const value=zoom||fit*100
@@ -53,10 +56,9 @@ export function viewport(ctx,renderer) {
     $('picker')?.classList.toggle('active',value)
     if(value) {
       ctx.compare=false
-      ctx.clipping=false
-      document.querySelector('.graph')?.classList.remove('warning')
+      if(ctx.clipping) ctx.toggleClip()
       rebuild();ctx.draw()
-      ctx.notify('Elegí un punto gris neutro en la foto.')
+      ctx.notify('Pick a neutral gray area in the photo.')
     }
     layout()
   }
@@ -69,14 +71,32 @@ export function viewport(ctx,renderer) {
     if(locked()) {
       align=setupGeometryOverlay(overlay,ctx)
     } else if(ctx.compare) {
-      overlay.innerHTML=`<div class="split"><span>${icon('left',15)}${icon('right',15)}</span></div><b>Antes</b><b>Después</b>`
-      const line=overlay.firstChild
-      align=()=>line.style.left=(ctx.split*100)+'%'
+      overlay.innerHTML=`<div class="split"><span>${icon('left',15)}${icon('right',15)}</span></div><b>Before</b><b>After</b>`
+      const [line,before,after]=overlay.children
+      let position=.5
+      // Keep the divider at the same screen position as the image pans behind it.
+      align=()=>{
+        const rect=surface.getBoundingClientRect(),bounds=stage.getBoundingClientRect()
+        const left=Math.max(bounds.left,rect.left)-rect.left
+        const top=Math.max(bounds.top,rect.top)-rect.top
+        const w=Math.min(bounds.width,rect.width),h=Math.min(bounds.height,rect.height)
+        if(!w||!h) return
+        const x=left+position*w
+        Object.assign(line.style,{left:x+'px',top:top+'px',height:h+'px'})
+        before.style.top=after.style.top=top+14+'px'
+        before.style.left=left+14+'px'
+        after.style.right=rect.width-w-left+14+'px'
+        before.hidden=position*w<90
+        after.hidden=(1-position)*w<85
+        if(ctx.split!==x/rect.width) {ctx.split=x/rect.width;ctx.draw()}
+      }
       drag(line,()=>{
-        const rect=surface.getBoundingClientRect()
+        const rect=surface.getBoundingClientRect(),bounds=stage.getBoundingClientRect()
+        const left=Math.max(rect.left,bounds.left),w=Math.min(bounds.width,rect.width)
+        const inset=Math.min(.5,18/w)
         return {move:e=>{
-          ctx.split=clamp((e.clientX-rect.left)/rect.width,.01,.99)
-          align();ctx.draw()
+          position=clamp((e.clientX-left)/w,inset,1-inset)
+          align()
         }}
       })
     }
@@ -88,9 +108,9 @@ export function viewport(ctx,renderer) {
     if(ctx.picking){
       const rgba=renderer.sampleOriginal(ctx.s,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height)
       const wb=rgba&&ctx.engine.neutralBalance(rgba)
-      if(!wb) {ctx.notify('Elegí un tono medio sin recorte.');return}
+      if(!wb) {ctx.notify('Choose a midtone without clipped channels.');return}
       Object.assign(ctx.s,wb)
-      pick(false);ctx.notify('Balance de blancos aplicado.');ctx.commit('Balance de blancos');ctx.refresh()
+      pick(false);ctx.notify('White balance applied.');ctx.commit('White balance');ctx.refresh()
       return
     }
     let moved=false
@@ -107,6 +127,14 @@ export function viewport(ctx,renderer) {
       }
     }
   })
+  let lastSample=-Infinity
+  surface.addEventListener('pointermove',e=>{
+    if(e.buttons||ctx.mode!=='edit'||e.pointerType!=='mouse'||performance.now()-lastSample<80) return
+    const rect=surface.getBoundingClientRect()
+    lastSample=performance.now()
+    sampleRGB(renderer.sample((e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height))
+  })
+  surface.onpointerleave=()=>sampleRGB(null)
   stage.onwheel=e=>{
     if(locked()||!ctx.photo) return
     e.preventDefault()
@@ -115,16 +143,17 @@ export function viewport(ctx,renderer) {
     const target=current*Math.exp(-clamp(e.deltaY*(e.ctrlKey ? .018 : .003),-.35,.35))
     setZoom(target<=fit*100?0:target,e.clientX-rect.x-rect.width/2,e.clientY-rect.y-rect.height/2)
   }
-  $('zoom').onchange=e=>setZoom(+e.target.value)
+  $('zoom').onchange=e=>{setZoom(+e.target.value);e.target.blur()}
   $('plus').onclick=()=>step(true)
   $('minus').onclick=()=>step(false)
   $('full').onclick=()=>{
     const expanded=$('studio').classList.toggle('expanded')
+    $('full').setAttribute('aria-pressed',expanded)
     $('full').innerHTML=icon(expanded?'exit':'full',20)
   }
   $('compare').onclick=()=>{
+    if(ctx.clipping) ctx.toggleClip()
     ctx.compare=!ctx.compare
-    if(ctx.compare&&ctx.clipping) ctx.toggleClip()
     ctx.split=.5
     pick(false)
     rebuild();ctx.draw()

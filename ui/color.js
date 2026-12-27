@@ -1,16 +1,16 @@
 import {slider,swatches,tabs} from './controls.js'
 import {clamp,drag} from './shell.js'
 
-const primaries=[['RGB','#e7e9eb'],['Rojo','#ff6e76'],['Verde','#69e295'],['Azul','#7598ff']]
-const bands=[['Rojo',0],['Naranja',30],['Amarillo',55],['Verde',119],['Aguamarina',177],['Azul',225],['Púrpura',270],['Magenta',315]]
+const primaries=[['RGB','#e7e9eb'],['Red','#ff6e76'],['Green','#69e295'],['Blue','#7598ff']]
+const bands=[['Red',0],['Orange',30],['Yellow',60],['Green',120],['Aqua',180],['Blue',240],['Purple',270],['Magenta',300]]
 
 export function toneCurve(parent,ctx) {
-  let channel=0
+  let channel=ctx.channel??0
   const canvas=document.createElement('canvas')
   canvas.className='curve'
   canvas.width=600
   canvas.height=448
-  canvas.title='Clic para añadir un punto. Doble clic para quitarlo.'
+  canvas.title='Click to add a point. Double-click to remove it.'
   const c=canvas.getContext('2d')
   function paint(){
     const points=ctx.s.curves[channel]
@@ -38,7 +38,7 @@ export function toneCurve(parent,ctx) {
       c.stroke()
     }
   }
-  swatches(parent,primaries,0,i=>{channel=i;paint()})
+  swatches(parent,primaries,channel,i=>{ctx.channel=channel=i;paint()})
   parent.append(canvas)
   paint()
   function position(e) {
@@ -69,7 +69,7 @@ export function toneCurve(parent,ctx) {
         points[index]=[u,v]
         paint();ctx.draw()
       },
-      end(){ctx.commit('Curva · '+primaries[channel][0])}
+      end(){ctx.commit('Tone curve · '+primaries[channel][0])}
     }
   })
   canvas.ondblclick=e=>{
@@ -78,9 +78,9 @@ export function toneCurve(parent,ctx) {
     if(i<0) return
     if(i===0||i===points.length-1) points[i][1]=points[i][0]
     else points.splice(i,1)
-    paint();ctx.commit('Quitar punto de curva')
+    paint();ctx.commit('Remove curve point')
   }
-  parent.insertAdjacentHTML('beforeend','<p class="hint">Clic para añadir un punto. Doble clic para quitarlo.</p>')
+  parent.insertAdjacentHTML('beforeend','<p class="hint">Click to add a point. Double-click to remove it.</p>')
 }
 
 export function mixer(parent,ctx){
@@ -91,8 +91,8 @@ export function mixer(parent,ctx){
     area.replaceChildren()
     const [band,h]=bands[i]
     const color=`hsl(${h} 80% 55%)`
-    const tracks=[`hsl(${h-35} 85% 56%),${color},hsl(${h+35} 85% 56%)`,`#777,${color}`,`#111,${color},#fff`]
-    ;['Tono','Saturación','Luminancia'].forEach((name,j)=>{
+    const tracks=[`hsl(${h-45} 85% 56%),${color},hsl(${h+45} 85% 56%)`,`#777,${color}`,`#111,${color},#fff`]
+    ;['Hue','Saturation','Luminance'].forEach((name,j)=>{
       slider(area,ctx,ctx.s.hsl[i],j,{name,label:name+' · '+band,track:'linear-gradient(90deg,'+tracks[j]+')'})
     })
   }
@@ -103,7 +103,7 @@ export function mixer(parent,ctx){
 
 export function grade(parent,ctx) {
   const area=document.createElement('div')
-  const ranges=['Sombras','Medios','Luces']
+  const ranges=['Shadows','Midtones','Highlights']
   ctx.zone??=0
   function select(i) {
     ctx.zone=i
@@ -116,7 +116,7 @@ export function grade(parent,ctx) {
       wheel.firstChild.style.left=(50+Math.cos(theta)*r)+'%'
       wheel.firstChild.style.top=(50-Math.sin(theta)*r)+'%'
     }
-    const sync=['Tono','Saturación','Luminancia'].map((name,j)=>
+    const sync=['Hue','Saturation','Luminance'].map((name,j)=>
       slider(area,ctx,values,j,{name,label:name+' · '+ranges[i],cls:['hue','amount','luminance'][j],
         range:[[0,360],[0,100],[-100,100]][j],onInput:point}))
     function update(e) {
@@ -128,13 +128,25 @@ export function grade(parent,ctx) {
     }
     drag(wheel,e=>{
       update(e)
-      return {move:update,end:()=>ctx.commit('Gradación · '+ranges[i])}
+      return {move:update,end:()=>ctx.commit('Color grading · '+ranges[i])}
     })
-    wheel.ondblclick=()=>{values.fill(0);point();sync.forEach(f=>f());ctx.commit('Restablecer gradación · '+ranges[i])}
+    wheel.ondblclick=()=>{values.fill(0);point();sync.forEach(f=>f());ctx.commit('Reset grading · '+ranges[i])}
     point()
   }
   tabs(parent,ranges,ctx.zone,select)
   parent.append(area)
   slider(parent,ctx,ctx.s,'balance')
+  parent.insertAdjacentHTML('beforeend','<p class="hint">Increase saturation to see hue shifts. Balance changes the weight of the three zones.</p>')
   select(ctx.zone)
+}
+
+export function calibration(parent,ctx) {
+  const labels=['Red primary','Green primary','Blue primary']
+  const tracks=['#fc3285,#f33,#ffa62c','#badd37,#28c55c,#09b3b5','#3fb9ef,#3966eb,#af46fa']
+  ctx.s.calibration.forEach((pair,i)=>{
+    parent.insertAdjacentHTML('beforeend','<h3 class="primary-label">'+labels[i]+'</h3>')
+    slider(parent,ctx,pair,0,{name:'Hue',label:labels[i]+' hue',track:'linear-gradient(90deg,'+tracks[i]+')'})
+    slider(parent,ctx,pair,1,{name:'Saturation',label:labels[i]+' saturation',track:'linear-gradient(90deg,#777,'+primaries[i+1][1]+')'})
+  })
+  parent.insertAdjacentHTML('beforeend','<p class="hint">Adjust the RGB primaries before the tone curve. Neutral grays stay neutral.</p>')
 }

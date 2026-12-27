@@ -1,22 +1,22 @@
 import {$,modes} from './shell.js'
 import {button,icon} from './icons.js'
-import {profiles} from './profiles.js'
 import {slider} from './controls.js'
-import {toneCurve,mixer,grade} from './color.js'
+import {profiles} from './profiles.js'
+import {toneCurve,mixer,grade,calibration} from './color.js'
 import {stylesPanel,historyPanel} from './styles.js'
 import {graph,plot} from './histogram.js'
 import {buildGeometry} from './geometry.js'
 import {defaults,autoTone,light,color,detail,effects} from '../lib/settings.js'
 
 const sections=[
-  ['sun','Luz',light],
+  ['sun','Light',light],
   ['color','Color',color],
-  ['curves','Curva de tonos',['curves'],toneCurve],
-  ['mix','Mezclador de color',['hsl'],mixer],
-  ['grade','Gradación de color',['grading','balance'],grade],
-  ['cube','Perfiles LUT',['lutId','lutAmount'],profiles],
-  ['detail','Detalle',detail],
-  ['effects','Efectos',effects],
+  ['curves','Tone curve',['curves'],toneCurve],
+  ['mix','Color mixer',['hsl'],mixer],
+  ['grade','Color grading',['grading','balance'],grade],
+  ['detail','Detail',detail],
+  ['effects','Effects',effects],
+  ['edit','Calibration',['calibration'],calibration],
 ]
 const open=new Set(['sun','color'])
 
@@ -26,10 +26,10 @@ function adjustments(panel,ctx) {
   sections.forEach(([name,label,keys,custom])=>{
     const section=document.createElement('section')
     section.innerHTML=`<div class="section-title">
-      <button class="toggle">${icon(name,19)}${label}</button>
-      ${name==='color'?button('picker','Balance de blancos · Elegir un gris neutro','picker'):''}
-      ${button('reset-'+name,'Restablecer '+label,'reset','','mini',15)}
-      ${button('fold-'+name,'Mostrar u ocultar '+label,'down','','fold',16)}
+      <button class="toggle">${icon(name,18)}${label}</button>
+      ${name==='color'?button('picker','White balance · Pick a neutral gray','picker'):''}
+      ${button('reset-'+name,'Reset '+label.toLowerCase(),'reset','','mini',15)}
+      ${button('fold-'+name,'Toggle '+label.toLowerCase(),'down','','fold',16)}
       </div>
       <div class="section-body"></div>`
     const body=section.lastElementChild
@@ -39,20 +39,39 @@ function adjustments(panel,ctx) {
       body.hidden=!visible
       section.classList.toggle('open',visible)
       toggle.setAttribute('aria-expanded',visible)
+      if(!visible||body.childElementCount) return
+      if(custom) custom(body,ctx)
+      else keys.forEach(key=>slider(body,ctx,ctx.s,key))
+      if(name==='detail'){
+        const sync=()=>{
+          for(const key of ['radius','masking']){
+            const row=body.querySelector('.'+key)
+            row.classList.toggle('inactive',!ctx.s.sharpen)
+            row.title=ctx.s.sharpen?'':'Increase Sharpening to see this adjustment.'
+          }
+        }
+        body.querySelector('.sharpen input[type=range]').addEventListener('input',sync)
+        body.addEventListener('focusout',sync)
+        body.addEventListener('dblclick',sync)
+        sync()
+      }
     }
     toggle.onclick=section.querySelector('.fold').onclick=()=>{
       if(open.has(name)) open.delete(name)
       else open.add(name)
       update()
+      if(open.has(name)){
+        const top=section.getBoundingClientRect().top-panel.getBoundingClientRect().top
+        const overflow=top+section.offsetHeight-panel.clientHeight
+        if(overflow>0) panel.scrollTop+=Math.max(0,Math.min(overflow,top))
+      }
     }
     section.querySelector('.mini').onclick=()=>{
       const base=defaults()
       keys.forEach(key=>ctx.s[key]=base[key])
-      ctx.commit('Restablecer '+label)
+      ctx.commit('Reset '+label.toLowerCase())
       ctx.refresh()
     }
-    if(custom) custom(body,ctx)
-    else keys.forEach(key=>slider(body,ctx,ctx.s,key))
     panel.append(section)
     update()
   })
@@ -60,7 +79,7 @@ function adjustments(panel,ctx) {
   $('picker').classList.toggle('active',!!ctx.picking)
   $('auto').onclick=()=>{
     Object.assign(ctx.s,autoTone(ctx.originalBins))
-    ctx.commit('Luz automática')
+    ctx.commit('Auto light')
     ctx.refresh()
   }
 }
@@ -72,17 +91,18 @@ export function buildPanel(ctx,resetScroll=false) {
   panel.replaceChildren()
   const done=mode==='crop'||mode==='masks'
   $('panel-title').innerHTML=`<h2>${modes[mode]}</h2><div class="flex"></div>
-    ${mode==='edit'?button('auto','Luz automática','spark','Auto','outline',15):''}
-    ${done?button('done','Listo','check','Listo','primary',16):button('reset','Restablecer todos los ajustes','reset','','',17)}`
+    ${mode==='edit'?button('auto','Auto light','spark','Auto','outline',15):''}
+    ${done?button('done','Done','check','Done','primary',16):button('reset','Reset all edits','reset','','',17)}`
   if(done) $('done').onclick=()=>ctx.switchMode('edit')
   else $('reset').onclick=()=>{
     ctx.s=defaults()
-    ctx.commit('Restablecer todos los ajustes')
+    ctx.commit('Reset all edits')
     ctx.refresh()
   }
   if(mode==='edit') adjustments(panel,ctx)
   if(done) buildGeometry(panel,ctx)
   if(mode==='presets') stylesPanel(panel,ctx)
+  if(mode==='cube') profiles(panel,ctx)
   if(mode==='history') historyPanel(panel,ctx)
   panel.scrollTop=y
 }

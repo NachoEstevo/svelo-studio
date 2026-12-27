@@ -88,8 +88,25 @@ async function verify() {
   check('User filename and selection retained', last.name === file.name && library.activeId === photo.id)
   check('Rating and history restored', last.rating === 5 && last.data.history[last.data.cursor].settings.exposure === 1)
   check('Original retained', (await library.original(last.id)).size === source.size)
-  check('Newest thumbnail restored', (await (await fetch(last.thumb)).blob()).size === current.size)
+  check('Newest thumbnail restored', !last.thumbDirty && (await (await fetch(last.thumb)).blob()).size === current.size)
   check('LUT changes retained', cubes.get(a)?.name === 'Warm' && cubes.get(a).data.length === 24 && !cubes.has(b))
+  // Leave immediately after undo, before the editor's delayed preview render.
+  last.data.cursor = 0
+  library.save(last)
+  await reopen()
+  const undone = library.photos.at(-1)
+  check('Interrupted undo retains the original and marks the old preview', undone.data.cursor === 0 && undone.thumbDirty)
+  await library.updateThumb(undone, source)
+  await reopen()
+  const clean = library.photos.at(-1)
+  check('Repaired original stays clean on reopen', !clean.thumbDirty)
+  clean.data.cursor = 1
+  await library.save(clean)
+  await library.updateThumb(clean, current)
+  clean.data.history[1].settings.exposure = 2
+  await library.save(clean)
+  await reopen()
+  check('Branched edits at the same cursor invalidate the old preview', library.photos.at(-1).thumbDirty)
   await library.remove(last.id)
   await reopen()
   check('Removal persisted', library.photos.length === 8 && library.activeId !== last.id && library.photos.every(p => p.id !== last.id))
