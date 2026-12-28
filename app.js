@@ -323,7 +323,7 @@ async function boot() {
   if(example){
     url.searchParams.delete('example')
     history.replaceState(null,'',url)
-    if(example==='compose')return composeExample(ctx)
+    if(example==='compose'||example==='type')return composeExample(ctx,example)
     const {openExample}=await import('./ui/project.js')
     await openExample(ctx,example)
   }

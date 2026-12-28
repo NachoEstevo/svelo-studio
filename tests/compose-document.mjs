@@ -10,7 +10,9 @@ const stress=process.argv.includes('--stress')
 async function exercise(big) {
   const {openComposition,hasComposition,removeComposition,compositionIds,createDocument,createLayer,
     updateLayer,duplicateLayer,removeLayer,createHistory,packComposition,readComposition}=await import('/lib/compose/document.js')
-  const {prepare,discardUnused}=await import('/ui/compose/media.js')
+  const {prepare,discardUnused,newImage}=await import('/ui/compose/media.js')
+  const {pngChunk}=await import('/lib/png16.js')
+  const {exifBlock}=await import('/lib/exif.js')
   const {assetSize}=await import('/lib/compose/archive.js')
   const {signal}=new AbortController()
   const assert=(ok,message)=>{if(!ok)throw Error(message)}
@@ -35,10 +37,26 @@ async function exercise(big) {
   const mask=await encode('image/png')
   const webp=await encode('image/webp')
   if(webp.type==='image/webp')assert((await assetSize(webp)).height===64,'WebP dimensions')
+  canvas.width=128
+  canvas.height=40
+  const png=await encode('image/png')
+  const rotate=pngChunk('eXIf',Uint8Array.of(73,73,42,0,8,0,0,0,1,0,18,1,3,0,1,0,0,0,6,0,0,0,0,0,0,0))
   canvas.width=canvas.height=0
   let reads=0,writes=0,decodes=0,commits=0,interrupt=false
   const bitmap=window.createImageBitmap
   window.createImageBitmap=function(...args){decodes++;return bitmap(...args)}
+  const plain=await newImage(new File([png],'plain.png',{type:png.type}),'Plain')
+  assert(!decodes&&plain.width===128&&plain.height===40,'plain PNG should skip extra decode')
+  // WebKit already emits color metadata in its own eXIf chunk.
+  const old=exifBlock(new DataView(await png.arrayBuffer()))
+  const parts=old?[png.slice(0,old[0]-8),rotate,png.slice(old[0]+old[1]+4)]:[png.slice(0,33),rotate,png.slice(33)]
+  const portrait=new File(parts,'vertical.png',{type:png.type})
+  const rotated=await newImage(portrait,portrait.name)
+  const decodedPortrait=new Map()
+  await prepare(decodedPortrait,createDocument(rotated),signal)
+  const raster=decodedPortrait.get(rotated.asset)
+  assert(rotated.width===40&&rotated.height===128&&raster.width===40&&raster.height===128,'PNG eXIf aspect ratio')
+  discardUnused(decodedPortrait)
   const read=Blob.prototype.arrayBuffer
   Blob.prototype.arrayBuffer=function(){
     if(this===jpeg)reads++

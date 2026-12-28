@@ -58,10 +58,13 @@ export function connectCompose(ctx){
   $('compose-open').onclick=()=>ctx.compose()
 }
 
-export function composeExample(ctx){
+export function composeExample(ctx,example){
   if($('dialog').open)return
-  modal('A title behind Fitz Roy',`<img src="/assets/photos/1-small.jpg" alt="Fitz Roy at sunrise">
-    <p>Place a title behind the peaks. Svelo will separate the mountains from the sky on your device and add three editable layers to a new copy.</p>
+  const type=example==='type'
+  const description=type?'Use the peaks of Fitz Roy to fill a word. Edit the letters and move the photo inside them independently.':
+    'Place a title behind the peaks. Svelo will separate the mountains from the sky on your device and add three editable layers to a new copy.'
+  modal(type?'A mountain inside a word':'A title behind Fitz Roy',`<img src="/assets/photos/1-small.jpg" alt="Fitz Roy at sunrise">
+    <p>${description}</p>
     <p class="hint">Photo by Andrew Svk. Your current photo and any earlier composition stay untouched.</p>
     <button id="cp-demo" class="primary">Open a copy in Compose</button>`)
   const button=$('cp-demo')
@@ -71,13 +74,13 @@ export function composeExample(ctx){
     try{
       const response=await fetch('/assets/photos/1.jpg')
       if(!response.ok)throw Error('Could not load the sample photo.')
-      const file=new File([await response.blob()],'Fitz Roy · Layers.jpg',{type:'image/jpeg'})
+      const file=new File([await response.blob()],type?'Fitz Roy · Type.jpg':'Fitz Roy · Layers.jpg',{type:'image/jpeg'})
       if(!button.isConnected||!$('dialog').open)return
       const photo=await ctx.library.add(file,true,{data:newEdits('demo-1'),source:{width:2560,height:1707}})
       if(!button.isConnected||!$('dialog').open)return ctx.gallery()
       $('dialog').close()
       await ctx.select(photo)
-      if(ctx.photo===photo)await ctx.compose('title')
+      if(ctx.photo===photo)await ctx.compose(type?'type':'title')
     }catch(error){
       button.disabled=false
       button.textContent='Try again'

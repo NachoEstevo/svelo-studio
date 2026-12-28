@@ -4,6 +4,7 @@ import {paintStroke} from './paint.js'
 import {isSelection} from './shell.js'
 import {pick} from './layers.js'
 import {layerBounds} from '../../render/compose/index.js'
+import {layout as contentLayout,paint} from '../../render/compose/content.js'
 import {updateLayer} from '../../lib/compose/document.js'
 import {createMask,gradient} from '../../lib/compose/selection.js'
 
@@ -99,10 +100,21 @@ export function gestures(s,api,board,localPoint){
   const alpha=sample.getContext('2d',{willReadFrequently:true})
   const fingers=new Map()
   let drag,pinch,hand=false
-  function hit(layer,docPoint){
-    if(!layer.visible||layer.opacity===0||layer.locked||layer.type==='adjustment')return false
+  function hit(layer,docPoint,asMask=false){
+    if(!layer.visible||layer.opacity===0||layer.locked&&!asMask||layer.type==='adjustment')return false
     const p=localPoint(layer,docPoint)
     if(!inside(p))return false
+    if(layer.clipTo){
+      const base=s.doc.layers.find(l=>l.id===layer.clipTo)
+      if(!hit(base,docPoint,true))return false
+    }
+    if(asMask&&layer.type==='text'){
+      alpha.clearRect(0,0,1,1)
+      alpha.save()
+      paint(alpha,layer,contentLayout(layer),null,{sx:1,sy:1,x:docPoint.x-.5,y:docPoint.y-.5})
+      alpha.restore()
+      if(alpha.getImageData(0,0,1,1).data[3]<16)return false
+    }
     for(const asset of [layer.mask,layer.asset]){
       if(!asset)continue
       const src=s.sources.get(asset)
@@ -166,7 +178,8 @@ export function gestures(s,api,board,localPoint){
     }
     const handle=e.target.dataset.grip
     if(!handle){
-      const target=s.doc.layers.findLast(l=>hit(l,origin))
+      const clipped=s.doc.layers.some(l=>l.clipTo===s.layer.id)
+      const target=clipped&&hit(s.layer,origin)?s.layer:s.doc.layers.findLast(l=>hit(l,origin))
       if(!target)return
       pick(s,target.id)
     }

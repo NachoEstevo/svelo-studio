@@ -4,6 +4,8 @@ import {loadPhoto} from '../../lib/library.js'
 import {releaseRawFrame} from '../../lib/raw.js'
 import {exportSource} from '../../lib/wide-raw.js'
 import {copySettings} from '../../lib/edit-media.js'
+import {exifBlock} from '../../lib/exif.js'
+import {tiffOrientation} from '../../lib/tiff-input.js'
 import {defaults} from '../../lib/settings.js'
 import {layerBounds} from '../../render/compose/index.js'
 import {outputSize} from '../../render/compose/output.js'
@@ -99,7 +101,8 @@ async function preflight(sizes,signal,full) {
 }
 
 export async function prepare(sources,doc,signal,full=false,maxEdge=0) {
-  const layers=doc.layers.filter(l=>!full||l.visible&&l.opacity>0)
+  const layers=doc.layers.filter((l,i,all)=>!full||l.visible&&l.opacity>0&&
+    (!l.clipTo||all[i-1].visible&&all[i-1].opacity>0))
   const {ratio}=outputSize(doc,maxEdge)
   const sizes=new Map()
   for(const layer of layers){
@@ -152,8 +155,20 @@ export async function developedAsset(ctx,photo,signal,onProgress) {
 export async function newImage(asset,name,doc) {
   if(!imageTypes.split(',').includes(asset.type))throw Error('Choose JPEG, PNG, WebP or AVIF. Develop a RAW in the library first.')
   const encoded=await assetSize(asset)
-  if(asset instanceof File)asset=new Blob([await asset.arrayBuffer()],{type:asset.type})
-  const src=asset.type==='image/png'?encoded:await readImage(asset)
+  let decodeSize=asset.type!=='image/png'
+  if(asset instanceof File){
+    const bytes=await asset.arrayBuffer()
+    // An eXIf chunk can transpose PNG pixels. Walk the chunk headers in
+    // the existing file buffer and let the renderer's decoder apply it.
+    const exif=!decodeSize&&exifBlock(new DataView(bytes))
+    if(exif){
+      try{decodeSize=tiffOrientation(new Uint8Array(bytes,...exif))>=5}
+      catch{decodeSize=true}
+    }
+    asset=new Blob([bytes],{type:asset.type})
+    bytes.transfer?.(0)
+  }
+  const src=decodeSize?await readImage(asset):encoded
   const {width,height}=src
   release(src)
   const scale=doc?Math.min(doc.width/width,doc.height/height):1

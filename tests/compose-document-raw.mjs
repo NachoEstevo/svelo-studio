@@ -46,6 +46,7 @@ async function compose(){
   await page.click('#compose-open')
   await page.waitForSelector('#cp-board')
   await ready()
+  await page.waitForFunction(()=>/^[0-9]+ × [0-9]+$/.test(document.querySelector('#cp-size')?.textContent))
   return page.textContent('#cp-size')
 }
 async function download(button,path){

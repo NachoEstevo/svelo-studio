@@ -1,6 +1,7 @@
 import {createCompositor,layerBounds,blendModes} from '../render/compose/index.js'
 import {createLayer} from '../lib/compose/document-layer.js'
 import {styles} from './compose-render-styles.js'
+import {clipping} from './compose-render-clip.js'
 import {repeatability} from './compose-render-repeat.js'
 
 const canvas=document.querySelector('canvas'),out=document.querySelector('pre')
@@ -173,6 +174,7 @@ try{
   blurBoundaries()
   await adjustments()
   await styles(check)
+  await clipping(check)
   await repeatability(check,log)
   await outputs(cutout)
   if(location.search.includes('stress')){

@@ -1,6 +1,6 @@
 import {$,modal,escape,notify,modKey} from '../shell.js'
 import {action,isSelection,toolNames,supportsMask} from './shell.js'
-import {addLayer,createLayer,removeLayer,duplicateLayer,moveLayer} from '../../lib/compose/document.js'
+import {addLayer,createLayer,removeLayer,duplicateLayer,moveLayer,clipping,toggleClip,clipToNewBase} from '../../lib/compose/document.js'
 import {layerBounds} from '../../render/compose/index.js'
 import {developedAsset,newImage} from './media.js'
 import {behindDialog,maskCommand,textLayer} from './masks.js'
@@ -40,6 +40,37 @@ function place(s,all){
   }
 }
 
+function photoType(s,example=false){
+  const {doc}=s
+  modal('Photo in text',`<form id="cp-photo-type">
+    <p class="hint">The photo will show through the letters. You can move the photo and edit the text separately.</p>
+    <label>Text<input id="cp-type-label" required maxlength="100" value="WILD"></label>
+    <label>Background<select id="cp-type-bg">
+      <option value="">${doc.layers.length===1?'Transparent':'Keep layers below'}</option>
+      <option value="#f5f1e8">Paper</option><option value="#16171a">Charcoal</option>
+    </select></label>
+    <button class="primary">Create clipping mask</button></form>`,'cp-modal')
+  if(doc.layers.length===1)$('cp-type-bg').value='#f5f1e8'
+  $('cp-type-label').select()
+  $('cp-photo-type').onsubmit=e=>{
+    e.preventDefault()
+    const value=$('cp-type-label').value.trim(),color=$('cp-type-bg').value
+    if(!value)return
+    try{
+      const {width,height}=doc
+      const type=textLayer(doc,value,{weight:950,tracking:-width*.003,inkBounds:true})
+      const bounds=layerBounds(type)
+      const scale=Math.max(.001,Math.min(1024,width*.9/bounds.width,height*.8/bounds.height))
+      const background=color?createLayer('fill',{name:'Background',width,height,color}):null
+      const next=clipToNewBase(doc,createLayer('text',{...type,scale}),background)
+      $('dialog').close()
+      s.tool='move'
+      s.change(next,'Photo in text')
+    }catch(error){notify(error.message)}
+  }
+  if(example)$('cp-photo-type').requestSubmit()
+}
+
 function help(){
   const shortcuts=[
     ['Develop / Compose','Shift C'],['Move / Pan','V / H'],['Pan temporarily','Hold Space'],
@@ -56,7 +87,6 @@ function help(){
 
 export function command(s,cmd){
   const {doc,layer:l}=s
-  const i=doc.layers.indexOf(l)
   if(s.focus&&(['text','paint','brush','shape','subject','wand','fill','adjustment','new-paint'].includes(cmd)))s.command('focus')
   if(Object.hasOwn(toolNames,cmd)){
     if(isSelection(cmd)&&!supportsMask(l,cmd))return notify('Select a photo layer first.')
@@ -81,10 +111,13 @@ export function command(s,cmd){
     case 'library':return library(s)
     case 'developed':return placePhoto(s,s.ctx.photo)
     case 'behind':return behindDialog(s)
+    case 'photo-type':return photoType(s)
+    case 'type-example':return photoType(s,true)
+    case 'clip':return s.change(toggleClip(doc),clipping(doc).linked?'Release clipping mask':'Clip to layer below')
     case 'title-example':return behindDialog(s,true)
     case 'text':
       s.tool='move'
-      s.change(addLayer(doc,textLayer(doc)),'Add text')
+      s.change(addLayer(doc,textLayer(doc,'Text',{inkBounds:true})),'Add text')
       $('cp-text').focus({preventScroll:true})
       return $('cp-text').select()
     case 'fill':
@@ -102,8 +135,13 @@ export function command(s,cmd){
     case 'mask':return s.setTool(l.mask?'brush':l.type==='fill'?'shape':'subject')
     case 'gradient':s.prefs.shape='linear';return s.setTool('shape')
     case 'copy':return s.change(duplicateLayer(doc,l.id),'Duplicate layer')
-    case 'delete':return s.change(removeLayer(doc,l.id),'Delete layer')
-    case 'up':case 'down':return s.change(moveLayer(doc,l.id,i+(cmd==='up'?1:-1)),'Reorder layers')
+    case 'delete':
+      if(clipping(doc).anchor)return notify('Release the clipping mask first.')
+      return s.change(removeLayer(doc,l.id),'Delete layer')
+    case 'up':case 'down':{
+      const {first,last}=clipping(doc)
+      return s.change(moveLayer(doc,l.id,cmd==='up'?last+1:first-1),'Reorder layers')
+    }
     case 'center':return s.patch({x:doc.width/2,y:doc.height/2},'Center layer')
     case 'fit-layer':case 'cover':{
       const box=layerBounds(l)

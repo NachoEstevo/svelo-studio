@@ -23,7 +23,9 @@ export async function saveProject(s) {
     const blob=await packComposition(doc,{signal,onProgress})
     signal.throwIfAborted()
     download(blob,name)
-    s.backup=doc
+    // A download link cannot report cancellation or a blocked download.
+    // Remember which revision was requested, never treat it as saved.
+    s.downloadAttempt=doc
     started=true
     notify(name+' · '+(blob.size/1048576).toFixed(2)+' MiB')
   })

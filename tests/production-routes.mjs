@@ -20,7 +20,7 @@ async function redirect(url,destination) {
   assert.equal(new URL(result.headers.get('location'),url).href,destination)
 }
 
-for(const path of [...html,'/?example=patch','/?example=compose','/llms.txt']){
+for(const path of [...html,'/?example=patch','/?example=compose','/?example=type','/llms.txt']){
   await redirect(alias+path,origin+path)
   if(path!=='/'&&path.endsWith('/'))await redirect(origin+path.slice(0,-1),origin+path)
 }

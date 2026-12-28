@@ -1,4 +1,5 @@
 const paths = {
+  clipTo:'M5 3v10h14m-5-5 5 5-5 5M4 21h16',
   paint:'m4 15 12-12a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20l-7 2Z M14 5l5 5M4 15l5 5',
   marquee:'M3 7V4h4m3 0h4m3 0h4v3m0 3v4m0 3v3h-4m-3 0h-4m-3 0H3v-3m0-3v-4',
   layers:'M2 7 12 2l10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5',

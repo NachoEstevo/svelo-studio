@@ -1,0 +1,94 @@
+// Verify clipping through the real editor, including typing and stack changes.
+import assert from 'node:assert/strict'
+import {createRequire} from 'node:module'
+import {readFile} from 'node:fs/promises'
+
+const {chromium,webkit}=createRequire(import.meta.url)(process.env.PLAYWRIGHT||'playwright')
+const base=process.env.SVELO_ORIGIN||'http://127.0.0.1:'+Number(process.env.PORT||4173)+'/'
+
+async function check(page,mobile){
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  page.setDefaultTimeout(15000)
+  const el=s=>page.locator(s)
+  const run=k=>el('#compose [data-cmd="'+k+'"]').first().click()
+  const select=async name=>{
+    if(mobile)await run('layers')
+    await el('.cp-pick').filter({hasText:name}).first().click()
+    if(mobile)await run('properties')
+  }
+  const settle=async()=>{
+    await el('#cp-busy').waitFor({state:'hidden'})
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))))
+  }
+  const names=()=>el('.cp-pick span').allTextContents()
+  const sample=()=>page.evaluate(()=>{
+    const c=document.querySelector('#cp-canvas'),ctx=c.getContext('2d')
+    return Array.from(ctx.getImageData(5,5,1,1).data)
+  })
+  await page.goto(base+'?example=type')
+  await el('#cp-demo').click()
+  await el('#cp-text').waitFor()
+  await settle()
+  assert.deepEqual(await names(),['Fitz Roy · Type','WILD','Background'])
+  assert.deepEqual(await sample(),[245,241,232,255])
+  const clip=el('[data-cmd=clip]')
+  assert.equal(await clip.getAttribute('aria-pressed'),'true')
+  assert.ok(await el('[data-cmd=delete]').isDisabled())
+  await el('#cp-text').fill('CLOUD')
+  await el('#cp-text').press('Escape')
+  if(mobile)await run('layers')
+  await run('clip')
+  await settle()
+  assert.notDeepEqual(await sample(),[245,241,232,255])
+  await select('Fitz Roy')
+  if(mobile)await run('layers')
+  await run('clip')
+  await run('copy')
+  await settle()
+  assert.deepEqual(await names(),['Fitz Roy · Type copy','CLOUD copy','Fitz Roy · Type','CLOUD','Background'])
+  await run('undo')
+  await settle()
+  if(mobile)await run('layers')
+  await run('down')
+  assert.deepEqual(await names(),['Background','Fitz Roy · Type','CLOUD'])
+  await run('up')
+  await select('CLOUD')
+  const [download]=await Promise.all([page.waitForEvent('download'),page.keyboard.press('Control+s')])
+  const file={name:download.suggestedFilename(),mimeType:'application/octet-stream',buffer:await readFile(await download.path())}
+  await settle()
+  await run('text')
+  await el('#cp-archive').setInputFiles(file)
+  await el('#cp-replace').click()
+  await settle()
+  assert.equal(await el('#cp-text').inputValue(),'CLOUD')
+  assert.equal(await clip.getAttribute('aria-pressed'),'true')
+  await select('Background')
+  if(mobile)await run('layers')
+  await el('.cp-current [data-op=visible]').click()
+  await settle()
+  assert.equal((await sample())[3],0)
+  await run('develop')
+  await el('#compose').waitFor({state:'detached'})
+  await el('#compose-open').click()
+  await el('.cp-layer').first().waitFor({state:'attached'})
+  await settle()
+  assert.deepEqual(await names(),['Fitz Roy · Type','CLOUD','Background'])
+  assert.equal((await sample())[3],0)
+  await select('CLOUD')
+  assert.equal(await clip.getAttribute('aria-pressed'),'true')
+  assert.deepEqual(errors,[])
+}
+
+for(const engine of ['chrome','webkit']){
+  const browser=engine==='chrome'?await chromium.launch({channel:'chrome'}):await webkit.launch()
+  try{
+    for(const mobile of [false,true]){
+      const viewport=mobile?{width:390,height:844}:{width:1440,height:900}
+      const page=await browser.newPage({viewport,isMobile:mobile,hasTouch:mobile})
+      await check(page,mobile)
+      console.log('PASS',engine,viewport.width,'clipping, reorder, alpha, undo, archive and local restore')
+      await page.close()
+    }
+  }finally{await browser.close()}
+}

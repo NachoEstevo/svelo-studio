@@ -10,9 +10,19 @@ Use **Export** in Compose to create a flattened copy. Keep the layered project i
 
 Compose renders in 8-bit sRGB. Develop the RAW and adjust highlight recovery, camera profile and white balance before placing a photo. The flattened files carry sRGB color tags. Scene-linear RAW data, Develop history and editable layers stay outside the exported image.
 
+## Photo in text
+
+Select a photo and choose **Photo in text**. Enter a title and choose a background. Select the photo to move it inside the letters, or select the text layer beneath it to change the title. A transparent background carries through to PNG. Paper or Charcoal adds an editable fill.
+
+To make a clipping mask manually, place the layer you want to show directly above the shape that should contain it. Choose **Clip to layer below**. The lower layer supplies the silhouette, including soft edges, mask, outline and shadow. The upper layer supplies color. Lowering its opacity reveals the base. Hiding the base hides both layers. **Release clipping mask** separates the pair.
+
+A clipping mask links two adjacent layers. Nested pairs and adjustment layers are excluded. All 16 blend modes work inside the pair. With white text, a dark outline and a photo above it, try Multiply to keep the outline dark. The renderer applies the base layer's opacity and blend mode once to the combined pair. Normal uses a single additional tile. Other upper blend modes use a second tile and WebGL 2 to preserve partial coverage.
+
 ## Rendering path
 
 The layer stack runs from bottom to top. Positions are measured in document pixels at the center of each layer. Clockwise rotation, uniform scaling and horizontal or vertical flips use that center. The preview and export use the same transforms, text layout and native Canvas 2D blend operations. Multi-line text uses the browser's font metrics, including overhangs and descenders. Fonts available on the device affect the result.
+
+New text and **Photo in text** use the visible letterforms for alignment. A title in capitals stays vertically centered without reserving room for descenders. Empty lines and intentional spaces keep their layout. Existing titles and **Text behind foreground** retain their earlier positioning. When the browser reports only the advance width, Svelo estimates visible side bearings on a small cached canvas for text up to 16 lines. Longer text uses the browser's reported widths. Changing the font, weight or text can move the edges of the box.
 
 **Outline & shadow** stays editable on text layers. Outline width extends outside the letterforms. Its color and opacity can change independently of the fill. The shadow uses the text silhouette including any outline, with its own color, opacity, horizontal and vertical offset and blur. Distances scale with the layer, and the shadow rotates and flips with the type. The fill, outline and shadow combine before applying layer opacity, so overlapping edges stay at the requested opacity.
 
@@ -41,7 +51,7 @@ node tests/compose-render.mjs --stress --limits
 node tests/compose-output.mjs
 ```
 
-The full render suite runs 110 checks per browser. It checks actual pixels, all 16 blend modes, transforms, live mask edits, cache invalidation, multi-line type, transparency, color tags, blurred tile seams, cancellation and a 24 MP PNG round trip. It compares 135,168 pixels along tile and strip boundaries in a photographic PNG against a full-size preview. The optional `--limits` run decompresses and inspects exports up to 100 MP, including very tall and wide canvases.
+The full render suite runs 152 checks per browser. It checks actual pixels, all 16 blend modes, transforms, live mask edits, cache invalidation, multi-line type, transparency, color tags, blurred tile seams, cancellation and a 24 MP PNG round trip. It compares 135,168 pixels along tile and strip boundaries in a photographic PNG against a full-size preview. The optional `--limits` run decompresses and inspects exports up to 100 MP, including very tall and wide canvases.
 
 A separate 18-layer fixture compares the renderer with a full-frame Canvas 2D reference using independently derived transform matrices. It also rerenders the same file after switching the active layer, resizing the preview and changing the cached backdrop. Small differences can occur at antialiased edges. The repeatability test allows a mean difference below 0.01 and a peak of five channel levels on a 0–255 scale.
 
@@ -53,15 +63,16 @@ One local run on Apple M4 Pro with a 1,536 × 1,024 preview. The moving text sit
 
 | Operation | Chrome 159 | WebKit 26 |
 | --- | ---: | ---: |
-| Move and rotate text, median / p95 | 1.2 / 1.7 ms | 1 / 3 ms |
-| Move outlined text and shadow, median / p95 | 3.3 / 6.7 ms | 4 / 9 ms |
-| Move and rotate image, median / p95 | 5.3 / 8.6 ms | 15 / 22 ms |
-| Move and rotate small masked image, median / p95 | 2.2 / 3.4 ms | 3 / 6 ms |
-| Change adjustment layer brightness, median / p95 | 2.2 / 2.8 ms | 10 / 37 ms |
-| 2,560 × 1,707 photographic JPEG | 64 ms | 188 ms |
-| Queued cancellation of a 25-layer JPEG | 23 ms | 40 ms |
-| 6,000 × 4,000 synthetic PNG, 13 strips | 429 ms | 698 ms |
-| 4,608 × 3,072 photographic PNG, 7 strips | 2,094 ms | 2,578 ms |
-| 10,000 × 10,000 PNG, 53 strips | 4,876 ms | 6,471 ms |
+| Move and rotate text, median / p95 | 1.6 / 1.8 ms | 1 / 2 ms |
+| Move outlined text and shadow, median / p95 | 3.1 / 9.4 ms | 4 / 6 ms |
+| Move photo inside text, median / p95 | 1 / 2.5 ms | 1 / 2 ms |
+| Move and rotate image, median / p95 | 7 / 8.5 ms | 9 / 12 ms |
+| Move and rotate small masked image, median / p95 | 2.1 / 3.1 ms | 3 / 4 ms |
+| Change adjustment layer brightness, median / p95 | 1.8 / 2 ms | 7 / 9 ms |
+| 2,560 × 1,707 photographic JPEG | 58 ms | 153 ms |
+| Queued cancellation of a 25-layer JPEG | 27 ms | 43 ms |
+| 6,000 × 4,000 synthetic PNG, 13 strips | 426 ms | 540 ms |
+| 4,608 × 3,072 photographic PNG, 7 strips | 2,089 ms | 2,444 ms |
+| 10,000 × 10,000 PNG, 53 strips | 4,645 ms | 5,056 ms |
 
-These export times start with decoded sources and include encoding and color tagging. The synthetic PNG uses flat fills, blur and rotated text. The 100 MP fixture enlarges a 2,560 px photo over a fill and applies a brightness adjustment. The 14 MP photographic PNG combines three images, a mask, blur, an adjustment and rotated text with outline and shadow. Its average per-channel deviation at strip and tile boundaries was 0.002 levels in Chrome and 0.045 in WebKit on a 0–255 scale. Browser versions, graphics hardware, available memory, fonts and image content all affect the measurements.
+These export times start with decoded sources and include encoding and color tagging. The synthetic PNG uses flat fills, blur and rotated text. The 100 MP fixture enlarges a 2,560 px photo over a fill and applies a brightness adjustment. The 14 MP photographic PNG combines three images, a mask, blur, an adjustment and a photo clipped to rotated text with outline and shadow. Its average per-channel deviation at strip and tile boundaries was 0.002 levels in Chrome and 0.045 in WebKit on a 0–255 scale. Browser versions, graphics hardware, available memory, fonts and image content all affect the measurements.

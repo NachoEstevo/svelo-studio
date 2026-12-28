@@ -87,7 +87,7 @@ export function shell(name){
       </div>
       <div id="cp-layers" role="list" aria-label="Layer stack"></div>
       <div class="cp-layer-actions">
-        ${action('up','Move up','up')+action('down','Move down','down')+action('rename','Rename layer','rename')}
+        ${action('up','Move up','up')+action('down','Move down','down')+action('rename','Rename layer','rename')+action('clip','Clip to layer below','clipTo')}
         <div class="flex"></div>
         ${action('mask','Edit layer mask','mask')+action('lock','Lock layer','unlock')+action('delete','Delete layer','trash')}
       </div>

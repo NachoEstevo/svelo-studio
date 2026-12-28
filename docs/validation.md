@@ -44,7 +44,7 @@ node tests/storage-leave.mjs
 node tests/examples.mjs
 ```
 
-The stress run passed 31 pages in both Chrome and WebKit, including a 24 MP render, 16 overlapping 128-point repairs, color checks, ZIP delivery and project storage. The input checks drive selection boxes, long brush histories, Patch, interrupted gestures and a reload during an outstanding IndexedDB transaction. The [example check](examples/README.md) compares every exported pixel of each of five photos opened two ways in each browser. All 20 comparisons matched within their browser.
+The stress run passed 32 pages in both Chrome and WebKit, including the [layer compositor](compose-render.md), a 24 MP render, 16 overlapping 128-point repairs, color checks, ZIP delivery and project storage. The input checks drive selection boxes, long brush histories, Patch, interrupted gestures and a reload during an outstanding IndexedDB transaction. The [example check](examples/README.md) compares every exported pixel of each of five photos opened two ways in each browser. All 20 comparisons matched within their browser.
 
 ## RAW performance
 

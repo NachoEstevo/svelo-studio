@@ -12,10 +12,10 @@ const pages=[
   'renderer','display','scene','raw','raw-detail','multiscale','reconstruct','huesat',
   'profile-look','points','cube-space','raster','resize','proof','subject','mask-links',
   'mask-history','mask-space','brush-performance','optics','patch','sky','library',
-  'storage','storage-interrupt','storage-luts','storage-scale','shoot','shoot-scale','batch-stream',
+  'storage','storage-interrupt','storage-luts','storage-scale','shoot','shoot-scale','batch-stream','compose-render',
 ]
 if(stress)pages.push('patch-stress')
-const scale=['renderer','resize','storage-scale','storage-luts','shoot-scale']
+const scale=['renderer','resize','storage-scale','storage-luts','shoot-scale','compose-render']
 
 async function check(browser,name) {
   const page=await browser.newPage({viewport:{width:1400,height:920}})

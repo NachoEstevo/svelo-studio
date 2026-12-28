@@ -14,6 +14,18 @@ function sample(rgba,width,filter){
   return {x:x/count,y:y/count,count,peak}
 }
 
+function inkBox(rgba,width,from,to){
+  let left=width,right=0,top=to,bottom=0
+  for(let y=from;y<to;y++)for(let x=0;x<width;x++){
+    if(rgba[4*(y*width+x)+3]<16)continue
+    left=Math.min(left,x)
+    top=Math.min(top,y)
+    right=Math.max(right,x+1)
+    bottom=Math.max(bottom,y+1)
+  }
+  return {left,right,top,bottom}
+}
+
 export async function styles(check){
   const width=512,height=448
   const canvas=document.createElement('canvas')
@@ -33,6 +45,23 @@ export async function styles(check){
   const outline={strokeWidth:6,strokeOpacity:.5,strokeColor:'#00ff00'}
   const shade={shadowX:120,shadowY:0,shadowColor:'#0000ff',shadowBlur:0,shadowOpacity:.5}
   try{
+    const caps=text(null,{text:'WILD',x:256,y:224,tracking:-3,inkBounds:true})
+    const box=inkBox(draw(caps),width,0,height)
+    const legacy=layerBounds({...caps,inkBounds:false})
+    const tight=layerBounds(caps)
+    check('Capitals center on actual ink',near((box.left+box.right)/2,caps.x)&&near((box.top+box.bottom)/2,caps.y))
+    check('Ink box fits letters without reserving descenders',near(tight.height,box.bottom-box.top)&&tight.height<legacy.height*.95)
+    const old=draw({...caps,inkBounds:undefined})
+    check('Absent placement flag keeps the previous layout',near(legacy.height,layerBounds({...caps,inkBounds:undefined}).height)&&
+      inkBox(old,width,0,height).bottom<box.bottom-3)
+    for(const align of ['left','center','right']){
+      const rgba=draw({...caps,text:'WIDE\nI',align,lineHeight:1.3})
+      const a=inkBox(rgba,width,0,height/2),b=inkBox(rgba,width,height/2,height)
+      const anchor=box=>align==='center'?(box.left+box.right)/2:box[align]
+      check('Ink alignment · '+align,near(anchor(a),anchor(b)))
+    }
+    check('Empty line keeps its leading',layerBounds({...caps,text:'A\n\nA'}).height>layerBounds({...caps,text:'A\nA'}).height+caps.size)
+    check('Blank text can still be selected',layerBounds({...caps,text:''}).height>0)
     const before=layerBounds(text()),after=layerBounds(text(outline))
     check('Stroke increases bounds on all sides',after.width-before.width===12&&after.height-before.height===12)
     const plain=sample(draw(text()),width,body)

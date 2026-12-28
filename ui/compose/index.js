@@ -147,22 +147,34 @@ function workspace(ctx,root,signal){
 }
 
 function handleExit(s,resolve){
+  function recover(){
+    const attempted=s.downloadAttempt===s.doc
+    const message=attempted?'Check that your .svelo-compose file finished downloading before leaving.':
+      'Download your composition to keep these changes. Your original photo stays in Develop.'
+    modal(attempted?'Check your downloads':'Save your composition',`
+      <p class="error">${escape(s.saver.failed?.message||'Could not save these layers locally.')}</p>
+      <p>${message}</p>
+      <div class="cp-project-actions">
+        <button class="outline" id="cp-keep-editing" autofocus>Keep editing</button>
+        <button class="${attempted?'outline':'primary'}" id="cp-keep-copy">${attempted?'Download again':'Save composition'}</button>
+        ${attempted?'<button class="primary" id="cp-confirm-copy">I have my copy. Leave</button>':
+          '<button class="danger" id="cp-discard">Leave without saving</button>'}
+      </div>`,'cp-modal')
+    $('cp-keep-editing').onclick=()=>$('dialog').close()
+    $('cp-keep-copy').onclick=async()=>{
+      $('dialog').close()
+      if(await saveProject(s))recover()
+    }
+    $(attempted?'cp-confirm-copy':'cp-discard').onclick=()=>{$('dialog').close();resolve()}
+  }
   s.leave=async()=>{
     if(s.leaving)return
     s.leaving=true
     s.root.inert=true
-    if(await s.saver.flush()||s.backup===s.doc)return resolve()
+    if(await s.saver.flush())return resolve()
     s.root.inert=false
     s.leaving=false
-    modal('Save your composition',`<p class="error">${escape(s.saver.failed?.message||'Could not save these layers locally.')}</p>
-      <p>Download your composition to keep these changes. Your original photo stays in Develop.</p>
-      <button class="primary" id="cp-keep-copy">Save composition</button>
-      <button class="danger" id="cp-discard">Leave without saving</button>`,'cp-modal')
-    $('cp-keep-copy').onclick=async()=>{
-      $('dialog').close()
-      if(await saveProject(s))resolve()
-    }
-    $('cp-discard').onclick=()=>{$('dialog').close();resolve()}
+    recover()
   }
 }
 
@@ -209,6 +221,7 @@ export async function openCompose(ctx,file){
     $('cp-board').focus({preventScroll:true})
     if(file instanceof Blob)openProject(s,file)
     if(file==='title')s.command('title-example')
+    if(file==='type')s.command('type-example')
     await closed
   }finally{
     lifecycle.abort()

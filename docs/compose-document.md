@@ -41,6 +41,8 @@ Each library photo has an independent autosave in IndexedDB. The first edit crea
 
 If another tab saves first, Compose stops before overwriting it. Download your own revision as a separate composition, reopen the photo, then decide which file to use. If local storage is unavailable or full, save a portable file before leaving. Removing the photo from the library also removes its saved composition. Clearing site data or changing browser profiles can make local work unavailable.
 
+If saving locally fails, check that the download actually finished before choosing **I have my copy. Leave**. A browser can decline the download or show a separate prompt. You can stay in the editor and download again. If you edit the composition after requesting a download, save the new revision too.
+
 ## Limits and format
 
 | Resource | Limit |
@@ -81,3 +83,5 @@ On one desktop run in Chrome 159 and WebKit 26, a synthetic 6,000 × 4,000 JPEG,
 A separate test added 32 independent photo assets from eight bundled samples and one mask. The final cached preview area fell from 62.50 MP to 25.30 MP after rebalancing. It peaked at 35.50 MP during incremental additions and returned to 25.30 MP on reopen. A one-pixel line in a 2,048 px mask survived four brush strokes with a 1,080 px preview. These counts describe cached pixels only. Decoding, compositing, browser overhead and GPU memory are additional.
 
 A Nikon D810 NEF at 7,380 × 4,928 and ISO 6400 completed the Develop project, layer archive, undo and reload checks in both browsers. Estimated site usage settled at 134 MiB after editing and remained there through reopening and undo. The measurement includes the original RAW and the saved composition. Performance, storage estimates and available export sizes vary by browser and device. See [rendering and export](compose-render.md).
+
+The [Fujifilm X-T4 reference file](fuji-pressure.md) produced a 6,246 × 4,170 canvas. One local run from a restored RAW project to a visible canvas took 2.91 s in Chrome 159 and 3.35 s in WebKit 26. Timing begins at the Compose button, after opening the Develop project. This measures the workspace transition, including the full-resolution PNG snapshot. It excludes the initial RAF import. After adding text, browser storage estimates stayed at 71 MiB and 66 MiB respectively through archive import, undo and reload.

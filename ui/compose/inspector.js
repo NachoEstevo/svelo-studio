@@ -1,6 +1,6 @@
 import {$,escape} from '../shell.js'
 import {action,isSelection,options,toolNames} from './shell.js'
-import {textStyleDefaults} from '../../lib/compose/document.js'
+import {textStyleDefaults,clipping} from '../../lib/compose/document.js'
 
 const labels={
   brightness:'Brightness',contrast:'Contrast',saturation:'Saturation',blur:'Blur',
@@ -80,6 +80,9 @@ function properties(s){
   const grade=range(l,'brightness',-100,100)+range(l,'contrast',-100,100)+range(l,'saturation',-100,100)
   const reset=action('neutral','Reset adjustments','reset','Reset adjustments')
   if(l.type==='adjustment')return `<p>Adjust the visible layers below this one. Use Opacity to fade the effect.</p>${grade+reset}`
+  const pair=clipping(s.doc)
+  const titleTools=pair.linked?'':action('behind','Place a title behind the foreground','layers','Text behind foreground','cp-behind')+
+    action('photo-type','Fill editable text with the photo','type','Photo in text','cp-behind')
   return `${l.type==='text'?typography(l)+effects(l,s):l.type==='fill'?color(l)+action('gradient','Create gradient mask','mask','Gradient mask','outline'):''}
     <details data-section="transform" ${l.type!=='text'||s.sections.transform?'open':''}>
       <summary>Transform</summary>${transform(l)}
@@ -88,9 +91,10 @@ function properties(s){
       <summary>Adjustments</summary>
       ${grade+range(l,'blur',0,64,' px',.5)+reset}
     </details>
+    ${pair.linked?`<p>${pair.anchor?'This layer shapes the layer above.':'Clipped to the layer below.'} Move each layer separately. Use Release clipping mask to separate the pair.</p>`:''}
     ${l.paint?action('paint','Edit paint layer','paint','Edit paint','outline'):l.type==='image'?`<div class="cp-row cp-quick">
       ${action('subject','Select a subject','subject','Select object','outline')+action('sky','Select sky','sky','Sky','outline')}</div>
-      ${action('behind','Place a title behind the foreground','layers','Text behind foreground','cp-behind')}`:''}`
+      ${titleTools}`:''}`
 }
 
 function selectionOptions(s){
@@ -120,7 +124,7 @@ function selection(s){
       <div class="cp-row cp-fit">
         ${action('grow','Expand mask','','Grow')+action('shrink','Contract mask','','Shrink')+action('feather','Soften mask edges','','Feather')+action('invert','Invert mask','swap','Invert')}
       </div>
-      <div class="cp-row cp-quick">${action('brush','Refine mask','brush','Refine','outline')}${l.type==='image'?action('cutout','Copy visible area onto a new layer','layers','Lift selection','outline'):''}</div>`:
+      <div class="cp-row cp-quick">${action('brush','Refine mask','brush','Refine','outline')}${l.type==='image'&&!clipping(s.doc).linked?action('cutout','Copy visible area onto a new layer','layers','Lift selection','outline'):''}</div>`:
       '<p>Selections become editable masks. Hidden pixels stay in the original.</p>'}`
 }
 

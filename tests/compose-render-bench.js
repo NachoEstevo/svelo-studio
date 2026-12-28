@@ -33,7 +33,7 @@ async function timings(check,log){
   matte.fillRect(0,0,640,427)
   const mask=await new Promise(resolve=>matte.canvas.toBlob(resolve))
   sources.set(mask,await createImageBitmap(mask))
-  const type=createLayer('text',{text:'Patagonia',font:'DM Sans',weight:690,size:160,x:1280,y:1200})
+  const type=createLayer('text',{text:'Patagonia',font:'DM Sans',weight:690,size:160,x:1280,y:1200,inkBounds:true})
   const background=[mountain,
     createLayer('image',{...forest,blend:'soft-light',opacity:.4,brightness:-12}),
     createLayer('fill',{width:2560,height:1707,opacity:.2,color:'#4499bb',blend:'overlay'}),
@@ -43,8 +43,10 @@ async function timings(check,log){
   const detail=createLayer('image',{...selected,scale:.24,blur:15,brightness:10})
   const adjustment=createLayer('adjustment',{saturation:-60})
   const styled=createLayer('text',{...type,style:{strokeWidth:5,shadowOpacity:.75,shadowBlur:11}})
-  for(const active of [type,selected,detail,adjustment,styled]){
-    const below=active===type||active===adjustment||active===styled?[...background,selected]:background
+  const clipped=createLayer('image',{...forest,id:'photo-title',clipTo:type.id})
+  for(const active of [type,selected,detail,adjustment,styled,clipped]){
+    const below=active===clipped?[...background,type]:
+      active===type||active===adjustment||active===styled?[...background,selected]:background
     const draw=[],read=[],period=[]
     let last
     for(let n=0;n<25;n++){
@@ -63,7 +65,8 @@ async function timings(check,log){
       }
       last=start
     }
-    const label=active===adjustment?'Adjust brightness':active===detail?'Move detail':active===styled?'Move styled text':'Move '+active.type
+    const label=active===adjustment?'Adjust brightness':active===detail?'Move detail':
+      active===styled?'Move styled text':active===clipped?'Move photo inside type':'Move '+active.type
     log(label+' · 1536×1024 · JS median '+percentile(draw,.5)+' ms · incl. readback median '+
       percentile(read,.5)+' ms p95 '+percentile(read,.95)+' ms · frame interval median '+percentile(period,.5)+' ms')
   }
@@ -142,14 +145,15 @@ async function largePhoto(api,check,log){
   const mask=await new Promise(resolve=>matte.canvas.toBlob(resolve))
   sources.set(mask,await createImageBitmap(mask))
   const title=createLayer('text',{
-    text:'Patagonia',size:330,x:2304,y:1792,rotation:-5,
+    text:'Patagonia',size:330,x:2304,y:1792,rotation:-5,inkBounds:true,
     style:{shadowOpacity:.72,shadowBlur:31,shadowX:13,shadowY:33,strokeWidth:7}
   })
   const doc={width,height,activeId:mountain.id,layers:[
     image(mountain,{scale:1.82}),
     image(forest,{opacity:.35,blend:'overlay',contrast:18}),
     image(lake,{opacity:.73,mask,blur:12,rotation:9}),
-    createLayer('adjustment',{brightness:-5,saturation:25,opacity:.8}),title
+    createLayer('adjustment',{brightness:-5,saturation:25,opacity:.8}),title,
+    image(mountain,{id:'photo-title',clipTo:title.id,blend:'multiply',brightness:8,rotation:-7})
   ]}
   const preview=sheet(width,height),reference=createCompositor(preview.canvas)
   try{

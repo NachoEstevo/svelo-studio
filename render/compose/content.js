@@ -1,4 +1,5 @@
-let ruler
+let ruler,probe
+const edgeCache=new Map()
 
 function typeface(ctx,layer){
   const name=layer.font||'DM Sans'
@@ -7,6 +8,42 @@ function typeface(ctx,layer){
   ctx.letterSpacing=(layer.tracking||0)+'px'
   ctx.textAlign='left'
   ctx.textBaseline='alphabetic'
+}
+
+// WebKit may return the advance width for every glyph, even "I". Estimate
+// its actual outside edges once, using a single bounded measurement surface.
+function edges(layer,line,m){
+  if(m.actualBoundingBoxLeft!==0||m.actualBoundingBoxRight!==m.width)return
+  const key=ruler.font+'\n'+ruler.letterSpacing+'\n'+line
+  if(edgeCache.has(key))return edgeCache.get(key)
+  if(!probe){
+    const sheet=document.createElement('canvas')
+    sheet.width=1024
+    sheet.height=192
+    probe=sheet.getContext('2d',{willReadFrequently:true})
+    document.fonts.addEventListener('loadingdone',()=>edgeCache.clear())
+  }
+  const width=m.width+Math.max(0,-(layer.tracking||0))
+  const height=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent
+  const k=Math.min(2,1016/width,184/height)
+  const w=Math.ceil(width*k)+8,h=Math.ceil(height*k)+8
+  probe.resetTransform()
+  probe.clearRect(0,0,w,h)
+  typeface(probe,layer)
+  probe.setTransform(k,0,0,k,4,4+m.actualBoundingBoxAscent*k)
+  probe.fillText(line,0,0)
+  const d=probe.getImageData(0,0,w,h).data
+  let left=w,right=0
+  for(let y=0;y<h;y++){
+    const offset=4*w*y+3
+    for(let x=0;x<left;x++)if(d[offset+4*x]>=128){left=x;break}
+    for(let x=w-1;x>=right;x--)if(d[offset+4*x]>=128){right=x+1;break}
+  }
+  if(right<=left)return
+  const result={left:(4-left)/k,span:(right-left)/k}
+  if(edgeCache.size>=64)edgeCache.delete(edgeCache.keys().next().value)
+  edgeCache.set(key,result)
+  return result
 }
 
 // Work in document pixels. Count ink overhang as well as the advance so
@@ -19,14 +56,26 @@ export function layout(layer){
   const sample=ruler.measureText('Hg')
   const ascent=sample.actualBoundingBoxAscent||layer.size*.75
   const descent=sample.actualBoundingBoxDescent||layer.size*.2
-  let width=1,top=-ascent,bottom=descent
-  const lines=String(layer.text||'').split(/\r\n?|\n/).map((line,i)=>{
+  // Existing documents use the original line box. Opt in on new text so
+  // a capital-only title can sit on its visual center without shifting
+  // older projects. Preserve deliberate indentation and empty lines.
+  const tight=layer.inkBounds===true
+  let width=1,top=tight?Infinity:-ascent,bottom=tight?-Infinity:descent
+  const lines=String(layer.text||'').split(/\r\n?|\n/).map((line,i,all)=>{
     const m=ruler.measureText(line)
-    const left=Math.max(0,m.actualBoundingBoxLeft)
-    const span=left+Math.max(m.actualBoundingBoxRight,m.width)
+    const ink=tight&&m.actualBoundingBoxAscent+m.actualBoundingBoxDescent>0
+    let left=Math.max(0,m.actualBoundingBoxLeft||0)
+    let span=left+Math.max(m.actualBoundingBoxRight||0,m.width)
+    if(ink&&line.trim()===line&&m.actualBoundingBoxLeft+m.actualBoundingBoxRight>0){
+      const measured=all.length<=16?edges(layer,line,m):null
+      left=measured?.left??m.actualBoundingBoxLeft
+      span=measured?.span??left+m.actualBoundingBoxRight
+    }
     width=Math.max(width,span)
-    top=Math.min(top,i*step-m.actualBoundingBoxAscent)
-    bottom=Math.max(bottom,i*step+Math.max(descent,m.actualBoundingBoxDescent))
+    const above=ink?m.actualBoundingBoxAscent:tight?ascent:m.actualBoundingBoxAscent||0
+    const below=ink?m.actualBoundingBoxDescent:Math.max(descent,m.actualBoundingBoxDescent||0)
+    top=Math.min(top,i*step-above)
+    bottom=Math.max(bottom,i*step+below)
     return {line,span,left,y:i*step}
   })
   const style=layer.style

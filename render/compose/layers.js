@@ -15,13 +15,28 @@ export function surface(canvas,width,height,read=false){
 }
 
 export function visible(doc,sources){
-  return doc.layers.flatMap(layer=>{
-    if(layer.visible===false||layer.opacity===0)return []
+  function resolve(layer){
     const image=layer.type==='image'?sources.get(layer.asset):null
     const mask=layer.mask?sources.get(layer.mask):null
     if(layer.type==='image'&&!image||layer.mask&&!mask)throw Error('An image or mask is missing. Reload the composition.')
-    return [{layer,image,mask,box:layout(layer)}]
-  })
+    return {layer,image,mask,box:layout(layer)}
+  }
+  const shown=layer=>layer.visible!==false&&layer.opacity!==0
+  const entries=[]
+  // Pair before excluding hidden layers. Hiding a base must never make
+  // the clipped photo appear unmasked or move it to the next lower layer.
+  for(let i=0;i<doc.layers.length;i++){
+    const layer=doc.layers[i],next=doc.layers[i+1]
+    const clip=next?.clipTo&&next.clipTo===layer.id?doc.layers[++i]:null
+    if(layer.clipTo||clip&&(layer.type==='adjustment'||clip.type==='adjustment')){
+      throw Error('A clipping mask needs its original layer directly below it.')
+    }
+    if(!shown(layer))continue
+    const entry=resolve(layer)
+    if(clip&&shown(clip))entry.clip=resolve(clip)
+    entries.push(entry)
+  }
+  return entries
 }
 
 // Bound the expensive passes to the transformed layer. Round outwards in
@@ -68,7 +83,7 @@ function blurGrid(sigma){
 // of the layers. Every band uses the same sample grid, including blur margins.
 export function layerPainter(){
   const temp=document.createElement('canvas'),isolated=document.createElement('canvas')
-  let gpu
+  let gpu,group,blended
 
   function filter(canvas,layer,sigma){
     gpu??=effects()
@@ -139,6 +154,31 @@ export function layerPainter(){
     }
   }
 
+  function clippedTile(target,entry,view,x,y,w,h){
+    const local={...view,x,y}
+    const base={...entry,clip:null,layer:{...entry.layer,opacity:1,blend:'source-over'}}
+    const top=entry.clip
+    group??=document.createElement('canvas')
+    const plane=surface(group,w,h)
+    if(!top.layer.blend||top.layer.blend==='source-over'){
+      // Evaluate the child inside the original alpha, then apply the
+      // base opacity and stack blend just once to the finished group.
+      draw(plane,[base,{...top,layer:{...top.layer,blend:'source-atop'}}],local)
+    }else{
+      // Canvas cannot combine source-atop with a blend mode. Unassociate
+      // the base RGB, blend against it at full coverage, then restore its
+      // original coverage. This avoids darkening soft edges twice.
+      draw(plane,[base],local)
+      blended??=document.createElement('canvas')
+      const colors=surface(blended,w,h)
+      colors.drawImage(filter(group,{type:'adjustment'},0),0,0)
+      draw(colors,[top],local)
+      plane.globalCompositeOperation='source-atop'
+      plane.drawImage(blended,0,0)
+    }
+    target.drawImage(group,x-view.x,y-view.y)
+  }
+
   function draw(ctx,layers,view){
     for(const entry of layers){
       const {layer,image,mask,box}=entry
@@ -149,14 +189,15 @@ export function layerPainter(){
       ctx.globalCompositeOperation=adjustment?'source-atop':layer.blend||'source-over'
       const groupedText=box.stroke||box.style?.shadowOpacity||
         box.lines?.length>1&&(layer.opacity<1||layer.blend!=='source-over')
-      if(!groupedText&&!mask&&!layer.blur&&!layer.brightness&&!layer.contrast&&!layer.saturation){
+      if(!entry.clip&&!groupedText&&!mask&&!layer.blur&&!layer.brightness&&!layer.contrast&&!layer.saturation){
         if(!adjustment)paint(ctx,layer,box,image,view)
         continue
       }
       ctx.resetTransform()
       const {left,top,right,bottom}=affected(entry,view,ctx)
+      const render=entry.clip?clippedTile:tile
       for(let y=top;y<bottom;y+=2048)for(let x=left;x<right;x+=2048){
-        tile(ctx,entry,view,x,y,Math.min(2048,right-x),Math.min(2048,bottom-y))
+        render(ctx,entry,view,x,y,Math.min(2048,right-x),Math.min(2048,bottom-y))
       }
     }
     ctx.resetTransform()
@@ -168,6 +209,8 @@ export function layerPainter(){
     gpu?.dispose()
     gpu=null
     temp.width=isolated.width=0
+    if(group)group.width=0
+    if(blended)blended.width=0
   }
   return {draw,dispose}
 }

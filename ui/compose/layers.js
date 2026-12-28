@@ -1,6 +1,6 @@
 import {$,escape} from '../shell.js'
 import {icon} from '../icons.js'
-import {moveLayer,selectLayer,updateLayer} from '../../lib/compose/document.js'
+import {moveLayer,selectLayer,updateLayer,clipping} from '../../lib/compose/document.js'
 import {isSelection,supportsMask} from './shell.js'
 
 function thumbnail(src,mask=false){
@@ -28,6 +28,7 @@ function row(layer,s){
   item.setAttribute('role','listitem')
   item.innerHTML=`<button data-op="visible" aria-label="${layer.visible?'Hide':'Show'} ${name}">${icon(layer.visible?'eye':'hide',16)}</button>
     <button class="cp-pick" data-op="pick" aria-pressed="${layer===s.layer}" aria-label="Select ${name}" title="${name}">
+      ${layer.clipTo?icon('clipTo',15):''}
       <i>${layer.type==='text'?icon('type'):''}</i><span>${name}</span></button>
     ${layer.mask?'<button class="cp-matte" title="Edit mask" data-op="mask" aria-label="Edit mask"></button>':''}
     ${layer.locked?'<button data-op="unlock" title="Unlock layer" aria-label="Unlock layer">'+icon('lock',15)+'</button>':''}`
@@ -60,13 +61,19 @@ export function stack(s){
   $('cp-blend').disabled=layer.locked||layer.type==='adjustment'
   $('cp-opacity').disabled=layer.locked
   const cmd=name=>$('cp-stack').querySelector('[data-cmd="'+name+'"]')
+  const clip=clipping(doc)
+  cmd('clip').disabled=!clip.allowed
+  cmd('clip').classList.toggle('active',clip.linked)
+  cmd('clip').setAttribute('aria-pressed',clip.linked)
+  cmd('clip').setAttribute('aria-label',cmd('clip').title=clip.linked?'Release clipping mask':'Clip to layer below')
   cmd('lock').innerHTML=icon(layer.locked?'lock':'unlock',17)
   cmd('lock').setAttribute('aria-label',cmd('lock').title=layer.locked?'Unlock layer':'Lock layer')
   cmd('mask').disabled=layer.locked||!supportsMask(layer,'brush')
   cmd('mask').classList.toggle('active',!!layer.mask)
-  cmd('delete').disabled=layer.locked||doc.layers.length<=1
-  cmd('up').disabled=layer.locked||layer===doc.layers.at(-1)
-  cmd('down').disabled=layer.locked||layer===doc.layers[0]
+  cmd('delete').disabled=layer.locked||doc.layers.length<=1||clip.anchor
+  cmd('delete').title=clip.anchor?'Release clipping mask before deleting the base':'Delete layer'
+  cmd('up').disabled=clip.fixed||clip.last===doc.layers.length-1
+  cmd('down').disabled=clip.fixed||clip.first===0
 }
 
 export function pick(s,id,mask=false){
