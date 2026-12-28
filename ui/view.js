@@ -8,6 +8,19 @@ import {pinSample} from './inspector.js'
 import {icon} from './icons.js'
 import {dimensions} from '../render/geometry.js'
 
+// Wheel and step zoom can land between presets. Keep one matching option so
+// the picker and assistive technology announce the same value as the canvas.
+function syncZoomMenu(value){
+  const menu=$('zoom')
+  menu.querySelector('[data-custom]')?.remove()
+  menu.value=value
+  if(menu.selectedIndex!==-1)return
+  const custom=new Option(value+'%',String(value))
+  custom.dataset.custom=''
+  menu.add(custom,[...menu.options].find(option=>Number(option.value)>value)??null)
+  custom.selected=true
+}
+
 export function viewport(ctx,renderer) {
   const stage=$('stage'),surface=$('surface'),overlay=$('overlay')
   let zoom=0,panX=0,panY=0,fit=1,align
@@ -44,7 +57,6 @@ export function viewport(ctx,renderer) {
       cursor:locked()?'default':ctx.sampling||ctx.picking||ctx.inspecting?'crosshair':zoom?'grab':'zoom-in',
     })
     $('zoom-label').firstElementChild.textContent=zoom?zoom+'%':'Fit'
-    $('zoom').value=zoom
     $('detail-zoom')?.setAttribute('aria-pressed',zoom===100)
     $('zoom').title=zoom?zoom+'%'+(canPan()?' · Hold Space and drag to pan':''):'Fit · '+Math.round(fit*100)+'%'
     $('compare').classList.toggle('active',ctx.compare)
@@ -63,6 +75,7 @@ export function viewport(ctx,renderer) {
     const factor=z/(zoom||fit*100)
     panX=z?panX*factor+x*(1-factor):0
     panY=z?panY*factor+y*(1-factor):0
+    if(z!==zoom)syncZoomMenu(z)
     zoom=z
     layout()
   }
@@ -192,7 +205,10 @@ export function viewport(ctx,renderer) {
     const target=current*Math.exp(-clamp(e.deltaY*(e.ctrlKey ? .018 : .003),-.35,.35))
     setZoom(target<=fit*100?0:target,e.clientX-rect.x-rect.width/2,e.clientY-rect.y-rect.height/2)
   }
-  $('zoom').onchange=e=>{setZoom(+e.target.value);e.target.blur()}
+  $('zoom').onchange=e=>{
+    setZoom(+e.target.value)
+    if(!e.target.matches(':focus-visible'))e.target.blur()
+  }
   $('plus').onclick=()=>step(true)
   $('minus').onclick=()=>step(false)
   $('full').onclick=()=>{

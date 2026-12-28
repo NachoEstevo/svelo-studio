@@ -9,7 +9,10 @@ export function bindInputs(s){
   let arrow
   function files(list){
     const files=Array.from(list)
-    if(!files.length||s.busy)return
+    if(!files.length||s.busy||s.leaving)return
+    // A pending transform owns a preview document. Import only after returning
+    // to the committed stack so pointerup cannot overwrite the new layers.
+    if(s.dragging)s.board.cancel()
     if(files.length===1&&/\.svelo-compose$/i.test(files[0].name))return openProject(s,files[0])
     return s.run('Placing photos',signal=>placeImages(s,files,signal))
   }
@@ -63,7 +66,8 @@ export function bindInputs(s){
         e.preventDefault()
         $('cp-board').focus({preventScroll:true})
       }
-      if(!mod||!['s','e','o'].includes(key))return
+      const history=(key==='z'||key==='y')&&e.target.matches('select,input:is([type=range],[type=color],[type=checkbox])')
+      if(!mod||(!history&&!['s','e','o'].includes(key)))return
     }
     if(!mod&&!e.altKey&&key===' '){
       if(e.target.matches('button,summary'))return

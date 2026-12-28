@@ -32,6 +32,14 @@ function alignment(){
     const id=select.id||select.name||select.ariaLabel
     if(parseFloat(style.paddingRight)<30||style.backgroundImage==='none')errors.push(id+' chevron spacing')
     if(select.getBoundingClientRect().right>innerWidth+1)errors.push(id+' overflow')
+    if(select.matches('#cp-out select[name=edge], [data-field=font]')){
+      const available=select.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)
+      const ctx=document.createElement('canvas').getContext('2d')
+      ctx.font=[style.fontWeight,style.fontSize,style.fontFamily].join(' ')
+      for(const option of select.options){
+        if(ctx.measureText(option.text).width>available)errors.push(id+' truncates '+option.text)
+      }
+    }
   }
   return errors
 }
@@ -77,6 +85,27 @@ async function check(page,width){
   await click('#file-menu')
   await choose('#zoom',false)
   await choose('#preview-space',false)
+  if(width===1440){
+    await click('#plus')
+    const zoom=el('#zoom')
+    const percent=await el('#zoom-label span').textContent()
+    assert.equal(await zoom.inputValue(),percent.slice(0,-1))
+    const steps=await zoom.evaluate(s=>[...s.options].map(o=>Number(o.value)))
+    assert.deepEqual(steps,[...new Set(steps)].sort((a,b)=>a-b))
+    await zoom.focus()
+    await key('f')
+    assert.equal(await page.locator('#studio.expanded').count(),0,'Typing Fit toggled Focus')
+    assert.equal(await zoom.inputValue(),'0')
+    assert.ok(await zoom.evaluate(s=>s.matches(':focus')),'Zoom lost keyboard focus')
+    assert.equal(await zoom.locator('[data-custom]').count(),0)
+    await el('#preview-space').focus()
+    await key('d')
+    assert.ok(await el('#edit').evaluate(b=>b.classList.contains('active')),'Typing Display P3 left Develop')
+    if(await el('#preview-space option[value=display-p3]').isEnabled()){
+      assert.equal(await el('#preview-space').inputValue(),'display-p3')
+      await el('#preview-space').selectOption('auto')
+    }
+  }
   await click('#masks')
   await audit()
   await click('#crop')
@@ -102,6 +131,17 @@ async function check(page,width){
   await audit()
   await choose('#cp-blend')
   assert.equal(await el('[data-field=y]').inputValue(),y,'Arrow inside a picker moved the layer')
+  const undo=async selector=>{
+    await el(selector).focus()
+    await key('Control+z')
+    await el('#cp-busy').waitFor({state:'hidden'})
+  }
+  await undo('#cp-blend')
+  assert.equal(await el('#cp-blend').inputValue(),'source-over')
+  await el('#cp-opacity').press('ArrowLeft')
+  assert.equal(await el('#cp-opacity').inputValue(),'99')
+  await undo('#cp-opacity')
+  assert.equal(await el('#cp-opacity').inputValue(),'100')
   await click('.cp-rail [data-cmd=subject]')
   await audit()
   await choose('#cp-kind',false)
@@ -112,6 +152,9 @@ async function check(page,width){
   await audit()
   await choose('#cp-foreground')
   await click('#close')
+  await click('.cp-rail [data-cmd=text]')
+  await el('[data-field=font]').selectOption('Times New Roman')
+  await audit()
   await click('.cp-export')
   await audit()
 }

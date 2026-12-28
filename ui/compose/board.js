@@ -23,6 +23,7 @@ export function createBoard(s){
   const view={x:0,y:0,k:1,fit:true}
   let raf=0,tinted,lastError
   const paint=()=>{if(!raf)raf=requestAnimationFrame(draw)}
+  const showOverlay=()=>s.overlay&&!s.focus&&isSelection(s.tool)
 
   function sync(){
     const {doc,layer:l}=s
@@ -33,7 +34,7 @@ export function createBoard(s){
       transform:'translate(-50%,-50%) rotate('+l.rotation+'deg)'}
     frame.hidden=s.tool!=='move'||l.type==='adjustment'||l.locked||!l.visible||s.focus
     Object.assign(frame.style,pos)
-    tint.hidden=!s.overlay||!(s.stroke||l.mask)||!l.visible||!isSelection(s.tool)||s.focus
+    tint.hidden=!showOverlay()||!(s.stroke||l.mask)||!l.visible
     if(!tint.hidden){
       if(tinted!==l.mask||s.stroke){
         tinted=s.stroke?null:l.mask
@@ -65,8 +66,8 @@ export function createBoard(s){
     if(s.painting){
       s.sources.set(s.painting,s.painting)
       doc={...doc,layers:doc.layers.map(v=>v===l?{...v,asset:s.painting}:v)}
-    }else if(s.overlay&&isSelection(s.tool)||s.stroke){
-      const mask=s.overlay?null:s.stroke
+    }else if(showOverlay()||s.stroke){
+      const mask=showOverlay()?null:s.stroke
       if(mask)s.sources.set(mask,mask)
       doc={...doc,layers:doc.layers.map(v=>v===l?{...v,mask}:v)}
     }

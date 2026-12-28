@@ -49,9 +49,11 @@ function effects(l,s){
 }
 function typography(l){
   return `<textarea data-field="text" id="cp-text" rows="2" maxlength="4096" spellcheck="false" aria-label="Layer text">${escape(l.text)}</textarea>
-    <div class="cp-duo">
+    <div class="cp-font">
       <select aria-label="Typeface" data-field="font">${options([...new Set([...fonts,l.font])],l.font)}</select>
       ${color(l)}
+    </div>
+    <div class="cp-duo">
       ${numeric(l,'size',1,8192)+numeric(l,'weight',100,1000,50)}
       ${numeric(l,'tracking',-1024,1024,.5)+numeric(l,'lineHeight',.5,10,.05)}
     </div>

@@ -87,6 +87,13 @@ function help(){
 
 export function command(s,cmd){
   const {doc,layer:l}=s
+  if(cmd==='overlay'&&l.mask&&l.visible&&!l.locked){
+    if(s.focus){
+      s.command('focus')
+      if(s.overlay)return
+    }
+    if(!isSelection(s.tool))s.setTool('brush')
+  }
   if(s.focus&&(['text','paint','brush','shape','subject','wand','fill','adjustment','new-paint'].includes(cmd)))s.command('focus')
   if(Object.hasOwn(toolNames,cmd)){
     if(isSelection(cmd)&&!supportsMask(l,cmd))return notify('Select a photo layer first.')

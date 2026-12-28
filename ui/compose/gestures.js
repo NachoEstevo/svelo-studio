@@ -99,7 +99,7 @@ export function gestures(s,api,board,localPoint){
   sample.width=sample.height=1
   const alpha=sample.getContext('2d',{willReadFrequently:true})
   const fingers=new Map()
-  let drag,pinch,hand=false
+  let drag,pinch,initialLayer,hand=false
   function hit(layer,docPoint,asMask=false){
     if(!layer.visible||layer.opacity===0||layer.locked&&!asMask||layer.type==='adjustment')return false
     const p=localPoint(layer,docPoint)
@@ -202,9 +202,12 @@ export function gestures(s,api,board,localPoint){
     board.focus({preventScroll:true})
     board.setPointerCapture(e.pointerId)
     const p=position(e)
+    if(!fingers.size)initialLayer=s.layer.id
     fingers.set(e.pointerId,p)
     if(fingers.size===2){
       end(true)
+      // The first touch might have picked the photo underneath a text layer.
+      if(s.layer.id!==initialLayer)pick(s,initialLayer)
       const [a,b]=fingers.values()
       pinch={anchor:point(mean(a,b)),distance:distance(a,b)||1,k:view.k}
       return

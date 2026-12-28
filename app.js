@@ -245,7 +245,7 @@ function keyDown(e) {
   const key=e.key.toLowerCase()
   const mod=e.metaKey||e.ctrlKey
   if(e.target.matches('select,input[type=range]')&&key.startsWith('arrow')) return
-  if(e.target.matches('select')&&/^[0-9]$/.test(key)) return
+  if(e.target.matches('select')&&!mod&&!e.altKey&&key.length===1) return
   if((key==='escape'||mod&&['y','z'].includes(key))&&cancelDrag()){
     e.preventDefault()
     return
