@@ -58,8 +58,7 @@ async function saveStroke(s,layer,path,erase,signal) {
   catch(error){s.sources.delete(asset);throw error}
 }
 
-export function paintStroke(s,point,zoom,erase) {
-  if(!canPaint(s))throw Error('Select a visible, unlocked paint layer.')
+function begin(s,point,zoom,erase) {
   const layer=s.layer,p=s.prefs
   const path=paintPath(s.sources.get(layer.asset),layer,point,{
     color:p.paintColor,diameter:p.paintSize/(layer.scale*zoom),opacity:p.paintOpacity/100,erase
@@ -71,13 +70,69 @@ export function paintStroke(s,point,zoom,erase) {
       path.draw(to)
       s.board.paint()
     },
+    save:signal=>saveStroke(s,layer,path,erase,signal),
+    dispose(){
+      s.painting=null
+      if(s.sources.get(s.layer.asset)!==path.canvas)release(path.canvas)
+      s.board.paint()
+    }
+  }
+}
+
+// While the previous PNG encodes, retain just the incoming points. Once its
+// revision commits, the new path can be drawn over that exact layer. A long
+// gesture can switch from buffered points to live drawing before pointerup.
+function buffer(s,point,zoom,erase){
+  const points=[]
+  let active,finish,cancelled=false
+  const ended=new Promise(resolve=>{finish=resolve})
+  s.paintQueue.push(async signal=>{
+    if(cancelled)return
+    active=begin(s,point,zoom,erase)
+    try{
+      for(const p of points)active.draw(p)
+      points.length=0
+      await ended
+      if(!cancelled)await active.save(signal)
+    }finally{active.dispose()}
+  })
+  return {
+    draw:p=>active?active.draw(p):points.push(p),
+    finish(cancel){cancelled=cancel;finish()}
+  }
+}
+
+async function saveBatch(s,path,signal){
+  const stop=()=>s.board.cancel?.()
+  signal.addEventListener('abort',stop,{once:true})
+  try{
+    try{await path.save(signal)}finally{path.dispose()}
+    while(s.paintQueue.length){
+      signal.throwIfAborted()
+      await s.paintQueue.shift()(signal)
+    }
+    return !signal.aborted
+  }finally{signal.removeEventListener('abort',stop)}
+}
+
+export function paintStroke(s,point,zoom,erase) {
+  if(!canPaint(s))throw Error('Select a visible, unlocked paint layer.')
+  if(s.paintQueue)return buffer(s,point,zoom,erase)
+  const path=begin(s,point,zoom,erase)
+  return {
+    draw:path.draw,
     async finish(cancel){
+      if(cancel||!s.prefs.paintOpacity)return path.dispose()
+      s.paintQueue=[]
+      let saved
       try{
-        if(!cancel&&p.paintOpacity>0)await s.run('Saving paint',signal=>saveStroke(s,layer,path,erase,signal))
+        saved=await s.run('Saving paint',signal=>saveBatch(s,path,signal))
       }finally{
-        s.painting=null
-        if(s.sources.get(s.layer.asset)!==path.canvas)release(path.canvas)
-        s.board.paint()
+        s.board.cancel?.()
+        s.paintQueue=null
+        const next=s.afterPaint
+        s.afterPaint=null
+        if(saved&&next)s.command(next)
       }
     }
   }

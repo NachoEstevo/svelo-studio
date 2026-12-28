@@ -70,7 +70,11 @@
 @keyframes cp-wait{0%,70%{opacity:0}100%{opacity:1}}
 #cp-busy [role=status]{display:flex;align-items:center;gap:12px;padding:12px 16px 12px 20px;background:#222326;box-shadow:0 4px 32px #0008;border:1px solid #404246;border-radius:14px}
 #cp-busy i{width:16px;height:16px;border:2px solid #fff4;border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
-#cp-stop{color:var(--accent)}
+#cp-stop{color:var(--accent);animation:cp-stop-ready .175s step-end}
+@keyframes cp-stop-ready{from{pointer-events:none}to{pointer-events:auto}}
+#cp-busy.cp-painting{background:transparent;align-items:end;touch-action:none;cursor:crosshair}
+#cp-busy.cp-painting [role=status]{padding:2px 10px;gap:6px;border-radius:8px}
+#cp-busy.cp-painting #cp-stop{min-height:28px;height:28px}
 #compose.cp-focus{grid-template:"canvas" 100%/100%}
 .cp-focus :is(.cp-side,.cp-rail,.cp-top){display:none}
 @media(max-width:1150px){

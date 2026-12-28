@@ -197,11 +197,13 @@ export function gestures(s,api,board,localPoint){
     api.paint()
   }
   board.onpointerdown=e=>{
-    if(s.busy||e.button>1)return
-    e.preventDefault()
-    board.focus({preventScroll:true})
-    board.setPointerCapture(e.pointerId)
+    if(s.busy&&!s.paintQueue||e.button>1)return
     const p=position(e)
+    if(s.paintQueue&&(s.afterPaint||e.button!==0||e.target.closest('#cp-stop')||
+      p.x<0||p.y<0||p.x>board.clientWidth||p.y>board.clientHeight))return
+    e.preventDefault()
+    if(!s.paintQueue)board.focus({preventScroll:true})
+    e.currentTarget.setPointerCapture(e.pointerId)
     if(!fingers.size)initialLayer=s.layer.id
     fingers.set(e.pointerId,p)
     if(fingers.size===2){
@@ -219,7 +221,7 @@ export function gestures(s,api,board,localPoint){
   board.onpointermove=e=>{
     const p=position(e)
     const size=s.tool==='paint'?s.prefs.paintSize:s.prefs.radius
-    cursor.hidden=!['brush','paint'].includes(s.tool)||hand||e.pointerType==='touch'||s.busy
+    cursor.hidden=!['brush','paint'].includes(s.tool)||hand||e.pointerType==='touch'||s.busy&&!s.paintQueue
     if(!cursor.hidden)Object.assign(cursor.style,{left:p.x+'px',top:p.y+'px',width:size+'px',height:size+'px'})
     if(!fingers.has(e.pointerId))return
     fingers.set(e.pointerId,p)
@@ -239,6 +241,13 @@ export function gestures(s,api,board,localPoint){
     if(!fingers.size)end(e.type!=='pointerup')
   }
   board.onpointerleave=()=>{cursor.hidden=true}
+  // During a paint write the controls are inert like any other operation.
+  // Route canvas gestures through the guard until every stroke is committed.
+  for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture','pointerleave']){
+    $('cp-busy').addEventListener(type,e=>{
+      if(s.paintQueue)board['on'+type](e)
+    },{signal:s.signal})
+  }
   window.addEventListener('blur',()=>{if(s.dragging)s.board.cancel()},{signal:s.signal})
   board.ondblclick=()=>{
     if(s.tool==='move'&&s.layer.type==='text'){

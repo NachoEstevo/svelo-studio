@@ -37,6 +37,8 @@ Choose **Replace layers** to apply the change. Both options preserve the origina
 
 ## Local recovery
 
+On a large paint layer the next stroke can start while the previous PNG is encoding. Svelo buffers the points until the last stroke has committed, then applies them in order with a separate undo step for each. A short delay is possible. While saving, layer controls wait and the first keyboard action for undo, redo, save, export or returning to Develop runs after the pending paint is ready. Escape during a drag cancels that gesture. Cancel while saving stops outstanding work.
+
 Each library photo has an independent autosave in IndexedDB. The first edit creates it. Layer selection alone does not trigger a write. A save updates the layer descriptions and only adds new media, dropping unused assets in the same transaction. An interrupted transaction leaves the previous version intact. Undo can restore a deleted asset from memory.
 
 If another tab saves first, Compose stops before overwriting it. Download your own revision as a separate composition, reopen the photo, then decide which file to use. If local storage is unavailable or full, save a portable file before leaving. Removing the photo from the library also removes its saved composition. Clearing site data or changing browser profiles can make local work unavailable.
@@ -69,6 +71,7 @@ Run `node --test tests/compose-document.test.js` for the model and archive. With
 node tests/compose-document.mjs --stress
 node tests/compose-document-memory.mjs
 node tests/compose-document-paint.mjs
+node tests/compose-rapid-paint.mjs
 node tests/compose-project.mjs
 node tests/compose-document-raw.mjs /path/to/photo.NEF
 QA_ENGINE=webkit node tests/compose-document-raw.mjs /path/to/photo.NEF

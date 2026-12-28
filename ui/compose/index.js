@@ -31,6 +31,7 @@ async function run(s,label,task){
   const controller=new AbortController()
   const bar=$('cp-busy'),stop=$('cp-stop'),text=bar.querySelector('span')
   text.textContent=label
+  bar.classList.toggle('cp-painting',!!s.paintQueue)
   bar.hidden=false
   s.root.inert=true
   stop.disabled=false
@@ -48,6 +49,7 @@ async function run(s,label,task){
     stop.onclick=s.abort=null
     s.root.inert=false
     bar.hidden=true
+    bar.classList.remove('cp-painting')
     s.busy=false
   }
 }

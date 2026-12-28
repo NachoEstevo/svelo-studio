@@ -71,6 +71,7 @@ node tests/compose-project.mjs
 node tests/compose-document.mjs --stress
 node tests/compose-document-memory.mjs
 node tests/compose-document-paint.mjs
+node tests/compose-rapid-paint.mjs
 node tests/compose-storage.mjs
 node tests/compose-cleanup.mjs
 node tests/compose-selection.mjs

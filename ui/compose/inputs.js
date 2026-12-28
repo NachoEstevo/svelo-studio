@@ -44,6 +44,10 @@ export function bindInputs(s){
       files(e.clipboardData.files)
     }
   },{signal})
+  // The first stroke can still be encoding before autosave has a revision.
+  window.addEventListener('beforeunload',e=>{
+    if(s.paintQueue){e.preventDefault();e.returnValue=true}
+  },{signal})
   window.addEventListener('keydown',e=>{
     // A customizable select focuses each option while its picker is open.
     if(s.leaving||$('dialog').open||e.target.matches('option'))return
@@ -51,15 +55,25 @@ export function bindInputs(s){
       e.preventDefault()
       return s.picker.stop()
     }
+    const key=e.key.toLowerCase(),mod=e.metaKey||e.ctrlKey
+    const actions={s:'save',e:'export',z:e.shiftKey?'redo':'undo',y:'redo'}
     if(s.busy){
-      if(e.key==='Escape')s.abort?.()
+      if(e.key==='Escape'){
+        if(s.dragging)s.board.cancel()
+        else s.abort?.()
+      }else if(s.paintQueue&&!e.altKey){
+        const next=mod?actions[key]:e.shiftKey&&key==='c'?'develop':null
+        if(next){
+          e.preventDefault()
+          if(!s.dragging&&!e.repeat)s.afterPaint??=next
+        }
+      }
       return
     }
     if(s.dragging){
       if(e.key==='Escape')s.board.cancel()
       return
     }
-    const key=e.key.toLowerCase(),mod=e.metaKey||e.ctrlKey
     const typing=e.target.matches('input,textarea,select')
     if(typing){
       if(key==='escape'||mod&&key==='enter'){
@@ -97,7 +111,7 @@ export function bindInputs(s){
       notify('Brush · '+s.prefs[size]+' px',900)
       return
     }
-    const shortcuts=mod?{j:'copy',s:'save',o:'open',e:'export',z:e.shiftKey?'redo':'undo',y:'redo'}:
+    const shortcuts=mod?{...actions,j:'copy',o:'open'}:
       {...keys,'0':'fit','1':'actual',f:'focus','+':'plus','=':'plus','-':'minus',o:'overlay',delete:'delete',
         backspace:'delete','?':'help',escape:s.focus?'focus':'move',c:e.shiftKey?'develop':null}
     if(Object.hasOwn(shortcuts,key)&&shortcuts[key]&&!e.altKey){
