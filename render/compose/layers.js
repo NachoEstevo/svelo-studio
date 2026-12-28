@@ -1,0 +1,173 @@
+import {layout,paint,place} from './content.js'
+import {effects} from './effects.js'
+
+export function surface(canvas,width,height,read=false){
+  if(canvas.width!==width)canvas.width=width
+  if(canvas.height!==height)canvas.height=height
+  const ctx=canvas.getContext('2d',{alpha:true,colorSpace:'srgb',willReadFrequently:read})
+  if(!ctx||ctx.isContextLost?.())throw Error('Insufficient graphics memory. Try a smaller size.')
+  ctx.resetTransform()
+  ctx.globalCompositeOperation='source-over'
+  ctx.globalAlpha=1
+  ctx.clearRect(0,0,width,height)
+  ctx.imageSmoothingQuality='high'
+  return ctx
+}
+
+export function visible(doc,sources){
+  return doc.layers.flatMap(layer=>{
+    if(layer.visible===false||layer.opacity===0)return []
+    const image=layer.type==='image'?sources.get(layer.asset):null
+    const mask=layer.mask?sources.get(layer.mask):null
+    if(layer.type==='image'&&!image||layer.mask&&!mask)throw Error('An image or mask is missing. Reload the composition.')
+    return [{layer,image,mask,box:layout(layer)}]
+  })
+}
+
+// Bound the expensive passes to the transformed layer. Round outwards in
+// blocks so a small translation usually reuses the same GPU allocations.
+function affected({layer,box},view,ctx){
+  if(layer.type==='adjustment'){
+    return {left:view.x,top:view.y,right:view.x+ctx.canvas.width,bottom:view.y+ctx.canvas.height}
+  }
+  const angle=(layer.rotation||0)*Math.PI/180
+  const c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle))
+  const sigma=(layer.blur||0)*Math.max(view.sx,view.sy)
+  const margin=4+4*sigma
+  const k=(layer.scale??1)/2
+  const w=(box.width*c+box.height*s)*k*view.sx+margin
+  const h=(box.height*c+box.width*s)*k*view.sy+margin
+  const x=layer.x*view.sx,y=layer.y*view.sy
+  let left=x-w,top=y-h,right=x+w,bottom=y+h
+  if(box.style?.shadowOpacity){
+    const ox=box.style.shadowX*(layer.flipX?-1:1),oy=box.style.shadowY*(layer.flipY?-1:1)
+    const dx=(ox*Math.cos(angle)-oy*Math.sin(angle))*2*k*view.sx
+    const dy=(ox*Math.sin(angle)+oy*Math.cos(angle))*2*k*view.sy
+    const radius=4*box.style.shadowBlur*2*k*Math.max(view.sx,view.sy)
+    left+=Math.min(0,dx-radius)
+    top+=Math.min(0,dy-radius)
+    right+=Math.max(0,dx+radius)
+    bottom+=Math.max(0,dy+radius)
+  }
+  return {
+    left:Math.max(view.x,64*Math.floor(left/64)),
+    top:Math.max(view.y,64*Math.floor(top/64)),
+    right:Math.min(view.x+ctx.canvas.width,64*Math.ceil(right/64)),
+    bottom:Math.min(view.y+ctx.canvas.height,64*Math.ceil(bottom/64))
+  }
+}
+
+// At most twelve sample pairs per pass. Keep wide blurs inexpensive by
+// reducing the resolution of the affected area before filtering.
+function blurGrid(sigma){
+  const factor=2**Math.max(0,Math.floor(Math.log2(sigma/2)))
+  return {factor,pad:sigma>0?Math.ceil(3*sigma/factor)+2:0}
+}
+
+// Keep intermediate canvases bounded regardless of the number or native size
+// of the layers. Every band uses the same sample grid, including blur margins.
+export function layerPainter(){
+  const temp=document.createElement('canvas'),isolated=document.createElement('canvas')
+  let gpu
+
+  function filter(canvas,layer,sigma){
+    gpu??=effects()
+    try{return gpu.filter(canvas,layer,sigma)}
+    catch(error){
+      // Allow the next paint to recover after a GPU reset.
+      gpu.dispose()
+      gpu=null
+      throw error
+    }
+  }
+
+  function shadow(base,layer,box,{sx,sy,x,y}){
+    const sigma=box.style.shadowBlur*layer.scale*Math.max(sx,sy)
+    const {factor,pad}=blurGrid(sigma)
+    // A shadow can enter the document from outside. Extend the sample
+    // grid beyond the canvas, aligned to a shared origin for every strip.
+    const left=Math.floor(x/factor)-pad,top=Math.floor(y/factor)-pad
+    const w=Math.ceil((x+base.canvas.width)/factor)+pad-left
+    const h=Math.ceil((y+base.canvas.height)/factor)+pad-top
+    const plane=surface(isolated,w,h)
+    paint(plane,layer,box,null,{sx:sx/factor,sy:sy/factor,x:left,y:top},true)
+    const shade=sigma?filter(isolated,{},sigma/factor):isolated
+    base.globalAlpha=box.style.shadowOpacity
+    base.drawImage(shade,left*factor-x,top*factor-y,w*factor,h*factor)
+    base.globalAlpha=1
+  }
+
+  function tile(target,{layer,image,mask,box},view,x,y,w,h){
+    const {sx,sy,width,height}=view
+    const sigma=(layer.blur||0)*Math.max(sx,sy)
+    // Fit the reduction to each full dimension first. A
+    // half-filled final texel would fade an otherwise opaque image edge.
+    const {factor,pad}=blurGrid(sigma)
+    const gridW=Math.ceil(width/factor),gridH=Math.ceil(height/factor)
+    const fx=width/gridW,fy=height/gridH
+    const left=Math.max(0,Math.floor(x/fx)-pad),top=Math.max(0,Math.floor(y/fy)-pad)
+    const tw=Math.min(gridW,Math.ceil((x+w)/fx)+pad)-left
+    const th=Math.min(gridH,Math.ceil((y+h)/fy)+pad)-top
+    const base=surface(temp,tw,th)
+    if(layer.type==='adjustment'){
+      base.drawImage(target.canvas,x-view.x,y-view.y,w,h,0,0,w,h)
+    }else{
+      const local={sx:sx/fx,sy:sy/fy,x:left,y:top}
+      if(box.style?.shadowOpacity)shadow(base,layer,box,local)
+      paint(base,layer,box,image,local)
+    }
+    let source=temp
+    if(sigma||layer.brightness||layer.contrast||layer.saturation){
+      source=filter(temp,layer,sigma/factor)
+    }
+    // Clip the destination, never the source. WebKit otherwise clamps
+    // bilinear samples at the inner edge of each crop and ignores the halo.
+    if(mask){
+      const plane=surface(isolated,w,h)
+      plane.drawImage(source,left*fx-x,top*fy-y,tw*fx,th*fy)
+      plane.globalCompositeOperation='destination-in'
+      place(plane,layer,box,{sx,sy,x,y})
+      plane.drawImage(mask,0,0,box.width,box.height)
+      target.drawImage(isolated,x-view.x,y-view.y)
+    }else{
+      target.save()
+      target.beginPath()
+      target.rect(x-view.x,y-view.y,w,h)
+      target.clip()
+      target.drawImage(source,left*fx-view.x,top*fy-view.y,tw*fx,th*fy)
+      target.restore()
+    }
+  }
+
+  function draw(ctx,layers,view){
+    for(const entry of layers){
+      const {layer,image,mask,box}=entry
+      ctx.globalAlpha=layer.opacity??1
+      const adjustment=layer.type==='adjustment'
+      // The shader unassociates adjusted RGB. Source-atop interpolates
+      // against the stack without increasing the alpha of a cutout.
+      ctx.globalCompositeOperation=adjustment?'source-atop':layer.blend||'source-over'
+      const groupedText=box.stroke||box.style?.shadowOpacity||
+        box.lines?.length>1&&(layer.opacity<1||layer.blend!=='source-over')
+      if(!groupedText&&!mask&&!layer.blur&&!layer.brightness&&!layer.contrast&&!layer.saturation){
+        if(!adjustment)paint(ctx,layer,box,image,view)
+        continue
+      }
+      ctx.resetTransform()
+      const {left,top,right,bottom}=affected(entry,view,ctx)
+      for(let y=top;y<bottom;y+=2048)for(let x=left;x<right;x+=2048){
+        tile(ctx,entry,view,x,y,Math.min(2048,right-x),Math.min(2048,bottom-y))
+      }
+    }
+    ctx.resetTransform()
+    ctx.globalAlpha=1
+    ctx.globalCompositeOperation='source-over'
+  }
+
+  function dispose(){
+    gpu?.dispose()
+    gpu=null
+    temp.width=isolated.width=0
+  }
+  return {draw,dispose}
+}
