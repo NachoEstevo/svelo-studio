@@ -16,6 +16,15 @@ export function maskTitle(mask,otherwise='Mask'){
   return Object.values(names).includes(mask.label)?mask.label:otherwise
 }
 
+export function peopleHint(tool,layer){
+  const p=document.createElement('p')
+  p.className='hint people-hint'
+  p.setAttribute('role','status')
+  const action=layer?'Select the '+layer+' layer, then choose ':'Choose '
+  p.textContent='This mask may include background. '+action+tool+' and draw a box around one person.'
+  return p
+}
+
 export function setupSubject(container,ctx) {
   container.innerHTML=`<div class="row geo-tools create-mask">
     ${button('new-subject','Click a subject or drag a box around it','subject','Subject','outline')}
@@ -59,6 +68,12 @@ export function setupSubject(container,ctx) {
   function begin(target,text){
     ctx.cancelSelection?.()
     end()
+    const panel=container.parentElement
+    const notice=panel?.querySelector('.people-hint')
+    if(notice){
+      notice.remove()
+      panel.querySelector('#mask-list+.hint').hidden=false
+    }
     ctx.cancelSelection=end
     target.classList.add('active')
     status.hidden=false
@@ -70,14 +85,22 @@ export function setupSubject(container,ctx) {
     begin(target,'Selecting '+names[kind].toLowerCase()+'…')
     const task=job=new AbortController()
     const valid=()=>!task.signal.aborted&&container.isConnected&&ctx.s===s&&ctx.photo===photo&&ctx.mode==='masks'
-    let source
+    let source,uncertain=false
     try {
       source=await ctx.maskSource(kind,task.signal)
       if(!valid())return
-      const bitmap=await autoMask(source.image,kind,maskPrompt(photo,s,point),task.signal,source.skyContext)
+      const bitmap=await autoMask(source.image,kind,maskPrompt(photo,s,point),task.signal,source.skyContext,()=>{uncertain=true})
       if(valid()&&!limit()){
         if(ctx.brush)ctx.brush.mode='add'
         await ctx.addBitmapMask(bitmap,names[kind],null,task.signal)
+        // Saving refreshes the panel. Keep the notice with this mask only.
+        if(uncertain&&ctx.mode==='masks'&&ctx.s===s&&s.masks[ctx.maskIndex]?.bitmap===bitmap){
+          const hint=document.querySelector('#mask-list+.hint')
+          if(hint){
+            hint.hidden=true
+            hint.after(peopleHint('Subject'))
+          }
+        }
       }
     } catch(e) {
       if(valid()){

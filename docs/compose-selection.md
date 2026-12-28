@@ -8,11 +8,12 @@ Choose a visible, unlocked photo. Every selection becomes an editable mask on th
 | Face · W | Choose Face, then click a cheek or forehead. Use Select all for a group. |
 | Other regions · W | Choose People, Skin, Hair, Body, Clothing, Accessories, Sky, Water or Vegetation, then click Select. Body targets exposed skin below the face. |
 | Color selection · A | Click a color. Raise Tolerance to include more shades. Turn off Contiguous pixels to match isolated areas across the layer. |
-| Marquee & lasso · L | Drag a rectangle or ellipse, or trace a freehand outline. Releasing closes the lasso. |
+| Shapes & gradients · L | Drag a rectangle or ellipse, or trace a freehand outline. Releasing closes the lasso. For a linear or radial fade, drag from visible to transparent. |
 | Mask brush · B | Use Reveal or Hide. Hold Alt to temporarily swap sides. Adjust Size, Hardness and Opacity for fine work. |
 
 ## Use the mask
 
+- **Select a person.** People recovers partial coverage along the silhouette. If a background warning appears, check the overlay or draw a tighter box with Object. See [portrait edges and warning limits](compose-matte.md).
 - **Combine regions.** Choose Add, Subtract or Intersect before making the next selection. The tool returns to Replace after saving a mask.
 - **Check the edges.** Press O to inspect the selection over the original photo. Grow or Shrink moves the edge by the chosen Radius in mask pixels. Feather softens the transition. Start with 1–2 px on hair or branches.
 - **Put type behind a ridge.** Choose Text behind foreground, then Landscape below the sky. Compose uses the inverse of the sky selection to separate the foreground. The title remains editable between two photo layers. For a custom foreground, first make a mask and choose Current mask.
@@ -30,7 +31,7 @@ Compose keeps a single prediction in memory for 30 seconds, at most 1.75 MiB inc
 
 ## Verify locally
 
-Run `node --test tests/{compose-selection,subject,face-refine,subject-box,landscape,sky-edge}.test.js`. With `node server.js` running and Playwright available, run `node tests/compose-selection.mjs` in another shell. Set `PLAYWRIGHT` to the path of an external Playwright installation if needed. The browser test uses local Chrome and Playwright WebKit.
+Run `node --test tests/{compose-selection,compose-selection-matte,subject,face-refine,subject-box,landscape,sky-edge}.test.js`. With `node server.js` running and Playwright available, run `node tests/compose-selection.mjs` in another shell. Set `PLAYWRIGHT` to the path of an external Playwright installation if needed. The browser test uses local Chrome and Playwright WebKit.
 
 The test covers all nine bundled photos, 19 selections per browser and a negative sky control on Dunes. It checks foreground and background samples, partial coverage, the inverse and every pixel against Develop's grayscale mask within one 8-bit step. It also exercises a changed canvas, a replaced image source, cache expiry, partial transparency, cancellation and manual tools. See [object benchmarks](masks/objects.md) and [sky evaluation](masks/results.md) for separate assessments of model accuracy.
 
@@ -40,7 +41,7 @@ Run `node tests/controls.mjs` for button alignment, chevron spacing and picker n
 
 ## Local measurements
 
-One local run with the models already downloaded gave these timings. They cover the selection operation up to canvas creation, excluding PNG encoding, persistence and UI rendering. The uncached comparison runs the same model through Develop's grayscale path.
+Local runs with the models already downloaded gave these timings. They cover the selection operation up to canvas creation, excluding PNG encoding, persistence and UI rendering. The uncached comparison runs the same model through Develop's grayscale path.
 
 | Operation | Chrome | WebKit |
 | --- | ---: | ---: |
@@ -48,8 +49,8 @@ One local run with the models already downloaded gave these timings. They cover 
 | Sky, three new scenes | 811–817 ms | 927–970 ms |
 | Water after Sky or Vegetation | 116–134 ms | 135–166 ms |
 | Same Water selections, uncached | 362–381 ms | 491–507 ms |
-| Hair, People, Skin after a face selection | 97–102 ms | 120–132 ms |
-| Same portrait regions, uncached | 297–313 ms | 307–317 ms |
+| Hair, People, Skin after a face selection | 83–107 ms | 100–138 ms |
+| Same portrait regions, uncached | 282–307 ms | 293–333 ms |
 | Contiguous color | 32 ms | 34 ms |
 
 ## Face selection across photographs

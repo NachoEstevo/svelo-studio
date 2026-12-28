@@ -3,6 +3,7 @@ import {updateLayer,createLayer,addLayer,selectLayer} from '../../lib/compose/do
 import {assetSize} from '../../lib/compose/archive.js'
 import {layerBounds} from '../../render/compose/index.js'
 import {$,modal,notify} from '../shell.js'
+import {peopleHint} from '../subject.js'
 import {supportsMask} from './shell.js'
 
 function bitmap(s){
@@ -42,7 +43,7 @@ export function selectAt(s,start,end,path=[]){
   if(!canMask(s))return
   const p=s.prefs,src=s.sources.get(s.layer.asset)
   return s.run('Selecting pixels',async signal=>{
-    let next
+    let next,uncertain=false
     if(s.tool==='shape')next=shapeMask(s.layer.width,s.layer.height,p.shape,path)
     else if(s.tool==='wand')next=await wand(src,start,p.tolerance,signal,p.contiguous)
     else{
@@ -51,10 +52,11 @@ export function selectAt(s,start,end,path=[]){
         const rect=[Math.min(start.x,end.x),Math.min(start.y,end.y),Math.abs(start.x-end.x),Math.abs(start.y-end.y)]
         if(rect[2]>0&&rect[3]>0)point={box:rect}
       }
-      next=await selectObject(src,p.kind,point,signal)
+      next=await selectObject(src,p.kind,point,signal,()=>{uncertain=true})
     }
     const result=p.combine==='replace'?next:await editableMask(s,signal,mask=>combineMask(mask,next,p.combine))
     await putMask(s,result,signal,'Select '+(s.tool==='subject'?p.kind:s.tool==='wand'?'color':p.shape))
+    if(uncertain)$('cp-inspector').querySelector('.cp-fields > p')?.replaceWith(peopleHint('Object'))
   })
 }
 
@@ -169,15 +171,16 @@ export function behindDialog(s,example=false){
     if(!text)return
     $('dialog').close()
     s.run('Separating the foreground',async signal=>{
-      let mask=l.mask
+      let mask=l.mask,uncertain=false
       if(kind!=='mask'){
-        const region=await selectObject(s.sources.get(l.asset),kind,null,signal)
+        const region=await selectObject(s.sources.get(l.asset),kind,null,signal,()=>{uncertain=true})
         mask=await maskBlob(kind==='sky'?invertMask(region):region)
       }
       const title=textLayer(doc,text,{y:doc.height*(kind==='sky'?.269:.37),weight:790,tracking:doc.width*.002})
       const scale=Math.min(doc.width*.87/layerBounds(title).width,doc.height*.38/layerBounds(title).height)
       const next=selectLayer(lift(doc,l,mask),l.id)
       await s.load(addLayer(next,createLayer('text',{...title,scale})),'Text behind foreground',signal)
+      if(uncertain)$('cp-inspector').querySelector('.cp-fields')?.prepend(peopleHint('Object','Foreground'))
     })
   }
   if(example)$('cp-behind-form').requestSubmit()
