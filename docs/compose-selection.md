@@ -1,0 +1,67 @@
+# Selections in Compose
+
+Choose a visible, unlocked photo. Every selection becomes an editable mask on that layer. The photo stays intact. Remove the mask to restore the entire image.
+
+| Tool | How to use it |
+| --- | --- |
+| Object selection · W | Click near the center of an object. For a small subject or crowded scene, drag a box around it. |
+| Face · W | Choose Face, then click a cheek or forehead. Use Select all for a group. |
+| Other regions · W | Choose People, Skin, Hair, Body, Clothing, Accessories, Sky, Water or Vegetation, then click Select. Body targets exposed skin below the face. |
+| Color selection · A | Click a color. Raise Tolerance to include more shades. Turn off Contiguous pixels to match isolated areas across the layer. |
+| Marquee & lasso · L | Drag a rectangle or ellipse, or trace a freehand outline. Releasing closes the lasso. |
+| Mask brush · B | Use Reveal or Hide. Hold Alt to temporarily swap sides. Adjust Size, Hardness and Opacity for fine work. |
+
+## Use the mask
+
+- **Combine regions.** Choose Add, Subtract or Intersect before making the next selection. The tool returns to Replace after saving a mask.
+- **Check the edges.** Press O to inspect the selection over the original photo. Grow or Shrink moves the edge by the chosen Radius in mask pixels. Feather softens the transition. Start with 1–2 px on hair or branches.
+- **Put type behind a ridge.** Choose Text behind foreground, then Landscape below the sky. Compose uses the inverse of the sky selection to separate the foreground. The title remains editable between two photo layers. For a custom foreground, first make a mask and choose Current mask.
+- **Extract a subject.** Lift selection keeps a full copy below the cutout. Hide the lower photo to inspect transparency.
+
+## Implementation notes
+
+Selections use normalized coordinates on the original layer, independent of zoom, flips or rotation. The mask is a white PNG whose alpha stores coverage. Source transparency is applied when composing the layer. Inverting a mask takes the complement of its coverage, preserving soft edges.
+
+The longest side is capped at 1,536 px for model selections and 2,048 px for new manual selections. Adding to, subtracting from or intersecting an existing mask preserves its size. A large export scales the mask with the layer. Inspect fine details at the target size.
+
+Model inference and color sampling run locally in short-lived workers. The color tool compares each candidate with the original seed using a red-weighted RGB distance and follows four connected neighbors. Fully transparent pixels block the fill. Grow and Shrink use a square neighborhood. Feather approximates a Gaussian with three box passes and repeats edge pixels at the photo boundary.
+
+Compose keeps a single prediction in memory for 30 seconds, at most 1.75 MiB including its input. A scene prediction replaces a portrait prediction and vice versa. A hit requires all input bytes to match, even for a reused canvas or image element. Each selection refines the edges against fresh image data. Clicking a face always runs the model so a weak detection can trigger a second, closer pass. Sky always runs its specialist model when available. Sky, Water and Vegetation can reuse the scene model's 32 KiB prediction.
+
+## Verify locally
+
+Run `node --test tests/{compose-selection,subject,face-refine,subject-box,landscape,sky-edge}.test.js`. With `node server.js` running and Playwright available, run `node tests/compose-selection.mjs` in another shell. Set `PLAYWRIGHT` to the path of an external Playwright installation if needed. The browser test uses local Chrome and Playwright WebKit.
+
+The test covers all nine bundled photos, 19 selections per browser and a negative sky control on Dunes. It checks foreground and background samples, partial coverage, the inverse and every pixel against Develop's grayscale mask within one 8-bit step. It also exercises a changed canvas, a replaced image source, cache expiry, partial transparency, cancellation and manual tools. See [object benchmarks](masks/objects.md) and [sky evaluation](masks/results.md) for separate assessments of model accuracy.
+
+Run `node tests/compose-masking.mjs` to test the full interface in isolated browser contexts. It checks layer order, restored masks, real pointer gestures, touch selection, brush cancellation, visible edges after flips and all four combination modes. Set `QA_MOBILE=1` to repeat at 390 × 844 with mobile emulation. Chrome also exercises a touch lasso through the browser's input protocol.
+
+Run `node tests/controls.mjs` for button alignment, chevron spacing and picker navigation at 1,440, 390 and 320 px. On supported desktops, the test presses arrows and Enter, checks that the layer stayed in place and closes menus with Escape without leaving Crop or Object selection. Touch screens retain the operating system's picker.
+
+## Local measurements
+
+One local run with the models already downloaded gave these timings. They cover the selection operation up to canvas creation, excluding PNG encoding, persistence and UI rendering. The uncached comparison runs the same model through Develop's grayscale path.
+
+| Operation | Chrome | WebKit |
+| --- | ---: | ---: |
+| Hiker, click / box | 221 / 196 ms | 252 / 208 ms |
+| Sky, three new scenes | 811–817 ms | 927–970 ms |
+| Water after Sky or Vegetation | 116–134 ms | 135–166 ms |
+| Same Water selections, uncached | 362–381 ms | 491–507 ms |
+| Hair, People, Skin after a face selection | 97–102 ms | 120–132 ms |
+| Same portrait regions, uncached | 297–313 ms | 307–317 ms |
+| Contiguous color | 32 ms | 34 ms |
+
+## Face selection across photographs
+
+For 70 additional JPEGs, follow the [COCO photo setup](face-check/README.md) and run `COCO_PHOTOS=/path/to/photos node tests/compose-selection-portraits.mjs`. Each JPEG is checked against its stored digest and drawn to one canvas before comparing the Compose and Develop paths. The test uses all 70 cheek clicks, including the monochrome photo. It does not require a skin color sample.
+
+| Probe | Chrome 159 | WebKit 26 |
+| --- | ---: | ---: |
+| Click returned a face | 68 / 70 | 66 / 70 |
+| Mean cheek coverage ≥ 50% | 67 / 68 | 66 / 66 |
+| Control patch with mean coverage ≥ 50% | 0 / 68 | 0 / 66 |
+| Second person patch with mean coverage ≥ 50% | 0 / 35 | 0 / 34 |
+| Median time switching to Skin, cached / uncached | 31 / 228 ms | 38 / 242 ms |
+
+These probes measure 7 × 7 patches. Edges elsewhere may still need a brush correction. All accepted face masks and subsequent Skin masks agreed with the uncached path within one 8-bit step. Direct reads from a newly decoded JPEG in WebKit produced differences of up to five steps on 13 pixels of the first photo. Repeating the comparison on a fixed canvas removed the difference.

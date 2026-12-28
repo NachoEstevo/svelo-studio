@@ -1,0 +1,83 @@
+# Compose documents
+
+Open a photo in Develop and press **Shift C**. Compose starts with a full-size PNG of the current edit, including its crop, masks and repairs. Later changes in Develop leave this snapshot intact. **Project → Add latest edit from Develop** places a new rendition above the selected layer.
+
+## Which file should I keep?
+
+| Goal | Action | What you get |
+| --- | --- | --- |
+| Continue on the same device | Wait for **Saved locally** | The latest composition for this library photo in this browser profile and site |
+| Reopen layers on another device | **Project → Save composition** or **Cmd/Ctrl S** | A portable `.svelo-compose` with images, masks, paint, text, fills, adjustments and the selected layer |
+| Keep editing the sensor data | Save a `.svelo` project from Develop | Original photo and Develop history. Keep a separate composition file for your layers. |
+| Share the finished picture | **Export** | A rendered picture at the selected size |
+
+The portable composition includes hidden layers, invisible parts of images and any metadata in placed files. Check what you are sharing. Fonts are referenced by name. Keep both project files if you want to move a RAW workflow to another computer.
+
+Develop sidecars, shoots and local recovery points also leave out the layer stack. In the library, filter by **Layers** to find each composition you need to save. When you select several photos for a shoot, the save dialog counts how many of them have layers.
+
+**Project → Open composition** or **Cmd/Ctrl O** opens a layer file over the current workspace. Review the replacement prompt if you have an existing composition. The original photo and its Develop settings stay intact. Undo the replacement before leaving Compose to recover your previous layers. Undo history only lasts for this session.
+
+## Start over
+
+Choose **Project → Start over…** to replace this photo's local layer stack. Use **Save a copy first** to download a portable version before replacing anything.
+
+- **Blank canvas** starts with one transparent paint layer. Choose a preset, enter custom dimensions or keep the current size. The Paint tool is ready for the first stroke.
+- **Current Develop edit** starts with a fresh rendering of the current photo at its developed size, including the crop and repairs.
+
+Choose **Replace layers** to apply the change. Both options preserve the original photo and Develop history. One Undo brings back the previous canvas, layers and masks while you remain in Compose.
+
+## Layer controls
+
+- **Stack.** New layers appear above the selected layer. Duplicates share the original image bytes. Lock a layer to protect its pixels, position and order. You can still rename, hide and unlock it. A document always retains at least one layer.
+- **Canvas size.** Choose a preset or enter a width and height in pixels. The nine anchor positions determine which part of the old canvas stays fixed. The preview outlines the old bounds in gray and the new canvas in teal. Changing the canvas preserves every layer's scale and all pixels outside the visible area.
+- **Paint.** Create a transparent paint layer. Use Size, Color and Opacity to draw or hold Alt to erase. Each completed gesture gets one undo step. Opacity stays uniform where a single stroke crosses itself. Paint layers use a raster up to 4,096 px on the long side and 12 megapixels, scaled to the canvas size at creation.
+- **Adjustments.** Brightness, contrast and saturation affect the layers below the adjustment. Move the adjustment in the stack to change its scope or lower opacity to soften it.
+- **Text.** Stroke and shadow settings stay editable. Keep a copy of any custom font you need on another machine.
+- **Masks.** See [selection and edge controls](compose-selection.md). Paint and erase tools on a mask change visibility. A paint layer has its own color and transparency.
+
+## Local recovery
+
+Each library photo has an independent autosave in IndexedDB. The first edit creates it. Layer selection alone does not trigger a write. A save updates the layer descriptions and only adds new media, dropping unused assets in the same transaction. An interrupted transaction leaves the previous version intact. Undo can restore a deleted asset from memory.
+
+If another tab saves first, Compose stops before overwriting it. Download your own revision as a separate composition, reopen the photo, then decide which file to use. If local storage is unavailable or full, save a portable file before leaving. Removing the photo from the library also removes its saved composition. Clearing site data or changing browser profiles can make local work unavailable.
+
+## Limits and format
+
+| Resource | Limit |
+| --- | --- |
+| Canvas | 16,384 px per side and 100 MP total |
+| Stack | 64 layers |
+| Placed image | JPEG, PNG, WebP or AVIF, up to 256 MiB and 100 MP, subject to browser support |
+| Mask | PNG with alpha, up to 64 MiB |
+| Unique embedded resources | 512 MiB per document |
+| Decoded export resources | 128 MP across visible images and masks at the requested size. Repeated assets count once at their largest use. |
+| Layer description | 4 MiB of UTF-8 JSON per portable file |
+| Text | 4,096 characters per layer |
+| History | Up to 80 undo steps. Older steps can retain 128 MiB of additional assets, with at least one undo preserved. |
+
+The portable format starts with the eight-byte identifier `SVCOMP01`, a four-byte little-endian manifest length and the 32-byte SHA-256 digest of that manifest. The manifest contains the layer stack in bottom-to-top order and a list of media entries. Each entry includes its MIME type, byte length and a checksum. The checksum is the SHA-256 of the concatenated SHA-256 digests of consecutive 8 MiB chunks. The unmodified media bytes follow in list order.
+
+Read operations validate the header, manifest, references, supported settings, sizes, image headers and checksums. They verify incoming bytes even when reusing identical local media. An unreadable resource, unknown format version or failed decode leaves the current composition in place. Checksums detect corruption and do not authenticate an author. Local storage uses a separate versioned database, `svelo-compose`, with document and media stores.
+
+## Reproducing the checks
+
+Run `node --test tests/compose-document.test.js` for the model and archive. With a development server running via `node server.js`, run these in a separate terminal. The browser checks require local Chrome and Playwright WebKit. Set `PLAYWRIGHT` to the path of an external Playwright installation and `PORT` to the server port if needed.
+
+```sh
+node tests/compose-document.mjs --stress
+node tests/compose-document-memory.mjs
+node tests/compose-document-paint.mjs
+node tests/compose-project.mjs
+node tests/compose-document-raw.mjs /path/to/photo.NEF
+QA_ENGINE=webkit node tests/compose-document-raw.mjs /path/to/photo.NEF
+```
+
+The RAW tests are optional and require your own local fixture. They use disposable browser profiles and remove their temporary project copies. The project test also exercises a two-tab conflict and restores a downloaded copy.
+
+### Local observations
+
+On one desktop run in Chrome 159 and WebKit 26, a synthetic 6,000 × 4,000 JPEG, one duplicate and 30 separately saved opacity edits produced 32 document commits and a single image write. Neither browser decoded another image after the initial preparation. A shared 2,560 × 1,707 proxy held about 16.7 MiB of RGBA pixels. The portable file added 1,106 bytes to the JPEG.
+
+A separate test added 32 independent photo assets from eight bundled samples and one mask. The final cached preview area fell from 62.50 MP to 25.30 MP after rebalancing. It peaked at 35.50 MP during incremental additions and returned to 25.30 MP on reopen. A one-pixel line in a 2,048 px mask survived four brush strokes with a 1,080 px preview. These counts describe cached pixels only. Decoding, compositing, browser overhead and GPU memory are additional.
+
+A Nikon D810 NEF at 7,380 × 4,928 and ISO 6400 completed the Develop project, layer archive, undo and reload checks in both browsers. Estimated site usage settled at 134 MiB after editing and remained there through reopening and undo. The measurement includes the original RAW and the saved composition. Performance, storage estimates and available export sizes vary by browser and device. See [rendering and export](compose-render.md).

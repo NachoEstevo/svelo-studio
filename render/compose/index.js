@@ -6,7 +6,8 @@ export {blendModes} from '../../lib/compose/document-layer.js'
 function reusable({layer,image,mask}){
   // Brush gestures mutate a canvas during a drag. Only immutable resources
   // can participate in the cached bottom of the stack.
-  return Object.isFrozen(layer)&&(!mask||mask instanceof ImageBitmap)&&(!image||image instanceof ImageBitmap)
+  return Object.isFrozen(layer)&&(!mask&&!image||typeof ImageBitmap!=='undefined'&&
+    (!mask||mask instanceof ImageBitmap)&&(!image||image instanceof ImageBitmap))
 }
 
 export function createCompositor(canvas){

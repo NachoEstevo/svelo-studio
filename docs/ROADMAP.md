@@ -6,6 +6,9 @@
 
 | Area | Workflow | Check |
 | --- | --- | --- |
+| [Compose](compose.md) | Switch with Shift C. Mix up to 64 photo, paint, text, fill and adjustment layers. Use gradients, outlines and shadows. | [Layer rendering](compose-render.md) covers all 16 blend modes, cancellation, transparent edges and banded PNG export up to 100 MP. |
+| [Layer masks](compose-selection.md) | Click or box a subject, isolate hair, a face or a landscape region and refine with a brush. Put editable type behind the foreground. | Compare mask pixels against Develop, including box selections and people. Verify mask coordinates after a flip, touch gestures and local recovery. |
+| [Layer projects](compose-document.md) | Reopen from the library or download a portable composition. Start over with a blank canvas or a fresh Develop rendering. | Reopen a Nikon D810 project, limit decoded previews as the stack grows, preserve fine mask edges, interrupt saves and verify two-tab conflict handling. |
 | [Point Color and Skin](color-science.md) | Choose up to six references. Adjust hue, chroma and lightness in OKLCH, refine the feathered range and limit a correction to a mask. Start with a person's own skin tone. | Red hue wrap, neutrals, skin lightness, same-colored background, independent samples and global LUT round trip. |
 | [Subjects and people](subject.md) | Click a subject or [drag around a small object](masks/objects.md). Choose one face or a portrait region. | 1,500 distinct public images across the four selection sets, half reserved for evaluation. On 200 small subjects in Chrome, mean overlap rose from 55% with a center click to 69% with a box. [Face tests](face-check/README.md) cover six high-ISO RAWs and 70 JPEGs. |
 | [Landscapes and sky replacement](sky.md) | Select sky, water or vegetation. Position and blend one of four skies or a local photo. Adjust edge placement and foreground light. | [260 sky images and 60 negative controls](masks/results.md) for evaluation. Mean overlap on 160 difficult horizons reached 89.54% in Chrome. [44 camera RAWs](masks/sky-raw.md) include [small birds, snow and branches](masks/sky-raw-samples.md). |
@@ -32,6 +35,13 @@
 | [Performance and recovery](validation.md) | Use a reduced preview and a bounded native zoom window. Stop imports after the current file. Restore WebGL resources after a graphics interruption. | 24 MP synthetic timing, simulated graphics interruptions, [quota and conflicting save tests](library-recovery.md) and a [desktop and mobile browser matrix](browser-check/README.md). |
 
 ## Next checks
+
+### Compose priorities
+
+1. **Layer groups and clipping.** Keep a title and its related artwork together. Check group opacity against a flattened reference, then test drag ordering, undo, archive round trips and memory use with nested images.
+2. **Color-managed composition.** Decide on a high-precision working space and blending rules. Verify wide-gamut edges, partial transparency and out-of-sRGB gradients against a numerical reference before offering a P3 or 16-bit export in Compose.
+3. **Editable source updates.** Preview a newer Develop edit under the original layer mask. Require an explicit alignment check when a crop or lens correction changes. Retain a recoverable previous version.
+4. **Selection detail.** Compare fine hair, backlit branches and semi-transparent edges against independently annotated images. Measure visible halos on both light and dark backgrounds at export size.
 
 ### 1. Photographs that still need manual correction
 

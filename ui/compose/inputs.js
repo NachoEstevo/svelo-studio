@@ -1,0 +1,110 @@
+import {$,notify} from '../shell.js'
+import {keys} from './shell.js'
+import {openProject} from './project.js'
+import {placeImages} from './media.js'
+import {inspector} from './inspector.js'
+
+export function bindInputs(s){
+  const {root,signal}=s
+  let arrow
+  function files(list){
+    const files=Array.from(list)
+    if(!files.length||s.busy)return
+    if(files.length===1&&/\.svelo-compose$/i.test(files[0].name))return openProject(s,files[0])
+    return s.run('Placing photos',signal=>placeImages(s,files,signal))
+  }
+  for(const id of ['cp-images','cp-archive'])$(id).onchange=e=>{
+    files(e.target.files)
+    e.target.value=''
+  }
+  root.ondragover=e=>{
+    if(!e.dataTransfer.types.includes('Files'))return
+    e.preventDefault()
+    root.classList.add('cp-dropping')
+  }
+  root.ondragleave=e=>{
+    if(!root.contains(e.relatedTarget))root.classList.remove('cp-dropping')
+  }
+  root.ondrop=e=>{
+    e.preventDefault()
+    root.classList.remove('cp-dropping')
+    if(!$('dialog').open)files(e.dataTransfer.files)
+  }
+  root.onclick=e=>{
+    const cmd=e.target.closest('[data-cmd]')?.dataset.cmd
+    if(cmd)s.command(cmd)
+  }
+  window.addEventListener('paste',e=>{
+    if($('dialog').open||s.busy||e.target.matches('input,textarea'))return
+    if(e.clipboardData.files.length){
+      e.preventDefault()
+      files(e.clipboardData.files)
+    }
+  },{signal})
+  window.addEventListener('keydown',e=>{
+    // A customizable select focuses each option while its picker is open.
+    if(s.leaving||$('dialog').open||e.target.matches('option'))return
+    if(e.key==='Escape'&&s.picker.active){
+      e.preventDefault()
+      return s.picker.stop()
+    }
+    if(s.busy){
+      if(e.key==='Escape')s.abort?.()
+      return
+    }
+    if(s.dragging){
+      if(e.key==='Escape')s.board.cancel()
+      return
+    }
+    const key=e.key.toLowerCase(),mod=e.metaKey||e.ctrlKey
+    const typing=e.target.matches('input,textarea,select')
+    if(typing){
+      if(key==='escape'||mod&&key==='enter'){
+        e.preventDefault()
+        $('cp-board').focus({preventScroll:true})
+      }
+      if(!mod||!['s','e','o'].includes(key))return
+    }
+    if(!mod&&!e.altKey&&key===' '){
+      if(e.target.matches('button,summary'))return
+      e.preventDefault()
+      s.board.hand(true)
+      return
+    }
+    if(!mod&&!e.altKey&&key.startsWith('arrow')){
+      if(s.layer.locked||!s.layer.visible||s.layer.type==='adjustment')return
+      const delta=e.shiftKey?10:1
+      const {x,y}=s.layer
+      const shift={arrowleft:{x:x-delta},arrowright:{x:x+delta},arrowup:{y:y-delta},arrowdown:{y:y+delta}}
+      if(shift[key]){
+        e.preventDefault()
+        s.patch(shift[key],'Nudge layer',arrow??={})
+      }
+      return
+    }
+    if(!mod&&!e.altKey&&key==='i'){
+      e.preventDefault()
+      return s.command('sample-'+($('cp-inspector').querySelector('[data-field=color]')?'color':'paintColor'))
+    }
+    if(!mod&&['brush','paint'].includes(s.tool)&&['[',']'].includes(key)){
+      const size=s.tool==='brush'?'radius':'paintSize'
+      s.prefs[size]=Math.min(320,Math.max(1,s.prefs[size]+(key==='['?-4:4)))
+      inspector(s)
+      notify('Brush · '+s.prefs[size]+' px',900)
+      return
+    }
+    const shortcuts=mod?{j:'copy',s:'save',o:'open',e:'export',z:e.shiftKey?'redo':'undo',y:'redo'}:
+      {...keys,'0':'fit','1':'actual',f:'focus','+':'plus','=':'plus','-':'minus',o:'overlay',delete:'delete',
+        backspace:'delete','?':'help',escape:s.focus?'focus':'move',c:e.shiftKey?'develop':null}
+    if(Object.hasOwn(shortcuts,key)&&shortcuts[key]&&!e.altKey){
+      e.preventDefault()
+      if(!e.repeat||['plus','minus','undo','redo'].includes(shortcuts[key]))s.command(shortcuts[key])
+    }
+  },{signal})
+  const release=e=>{
+    if(e.type==='blur'||e.key.startsWith('Arrow'))arrow=null
+    if(e.type==='blur'||e.key===' ')s.board.hand(false)
+  }
+  window.addEventListener('keyup',release,{signal})
+  window.addEventListener('blur',release,{signal})
+}

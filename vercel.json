@@ -12,7 +12,7 @@
       "permanent": true
     },
     {
-      "source": "/:page(guide|guide/raw|guide/masks|guide/offline|portrait|docs/examples|credits)",
+      "source": "/:page(guide|guide/raw|guide/masks|guide/compose|guide/offline|portrait|docs/examples|credits)",
       "destination": "/:page/",
       "permanent": true
     }

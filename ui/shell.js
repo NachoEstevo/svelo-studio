@@ -21,6 +21,7 @@ export function mount() {
       <i class="divider"></i>
       ${button('import','Import photos ('+modKey+' O)','plus','<span>Import</span>','outline')}
       ${button('library','Photo library (B)','grid','','',19)}
+      ${button('compose-open','Compose with layers (Shift C)','layers','<span>Compose</span>','',18)}
     </div>
     <div class="head-group end">
       <div class="actions">

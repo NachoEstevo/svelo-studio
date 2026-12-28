@@ -1,0 +1,71 @@
+# Compose in Svelo
+
+[Open the Fitz Roy example](https://svelo.nachoestevo.com/?example=compose) · [Read the illustrated guide](https://svelo.nachoestevo.com/guide/compose/)
+
+Choose **Open a copy in Compose**. Svelo renders the sample photo and estimates the sky on the device. The top layer covers part of the title with the peaks. Choose the middle layer, change the words and drag them in front of a different part of the sky.
+
+## Work from a photo
+
+1. Develop a photo and set its crop. Press **Shift C**. The first visit uses a full-size rendering of your edit. Returning to Develop keeps the RAW, its settings and its history.
+2. Choose **Layers → +** to place a second photo, add editable type, paint or add a color fill. Change the order by dragging a layer or using the arrows. Choose **Properties** on a phone to access the selected layer’s controls.
+3. Choose **Move** to position artwork. Drag a corner to resize around the center. Drag the round handle to rotate. Hold Shift for 15° steps or to constrain movement to one axis. Hold Alt to ignore the snap guides.
+4. Use the eyedropper beside a color swatch to sample the visible composite. Try a shadow with a color sampled from the dark side of a mountain. Text uses DM Sans or fonts available on the device.
+5. Place an adjustment layer above the photos. Move the title above that adjustment if its color should stay unchanged.
+
+## Make a cutout or fade two photos together
+
+- Choose a photo layer and press **W**. Click one subject or drag a box around it. Alternatively select a portrait or landscape region. Try **Add** or **Subtract** with a lasso and use **B** to refine an edge. A selection hides pixels outside the mask. **Lift selection** puts the visible subject on a new layer and restores the base.
+- Press **L** and choose **Linear gradient** to blend a second exposure into the first. Drag from the visible side toward the transparent side. Choose **Radial gradient** to fade out from the center. A solid color fill with a gradient mask can also darken one side of a photo behind a caption.
+- Press **P** to paint on a transparent layer. Hold Alt to erase. Mask brushes change visibility, while a paint layer adds color. Choose **Project → Start over** for a blank canvas at a chosen size.
+
+## Save and find your work
+
+The layer icon in the filmstrip and **Library → Layers** reopen local compositions. Keep independent backups. Removing a library photo deletes its local composition. An exported image flattens the stack. **Send to Develop** adds a separate flattened photo to the library.
+
+| What to keep | File |
+| --- | --- |
+| Original camera file and Develop history | `.svelo` |
+| Current layers, masks and placed photos, including hidden content | `.svelo-compose` |
+| Finished 8-bit sRGB composite | PNG for alpha or JPEG with a chosen background |
+| High-precision photo before compositing | Export 16-bit PNG or TIFF in Develop |
+
+Compose uses a rendered snapshot. Later edits in Develop can be added from **Project → Add latest edit from Develop**. Session undo ends when you leave Compose. The layer project does not include RAW sensor data, an undo timeline or font files.
+
+[Storage, limits and file structure](compose-document.md) · [Local inference and edge tests](compose-selection.md) · [Rendering and export measurements](compose-render.md)
+
+## Keyboard
+
+| Action | Key |
+| --- | --- |
+| Switch workspace | Shift C |
+| Move, pan, temporary pan | V, H, hold Space |
+| Object, color, shape or gradient selection | W, A, L |
+| Mask brush, paint, adjust brush size | B, P, [ and ] |
+| Sample a color, show the mask overlay | I, O |
+| Add text, duplicate layer | T, Cmd/Ctrl J |
+| Nudge 1 or 10 pixels | Arrows, Shift + arrows |
+| Fit, actual size, focus mode | 0, 1, F |
+| Undo, redo | Cmd/Ctrl Z, Cmd/Ctrl Shift Z |
+| Open, save, export | Cmd/Ctrl O, S, E |
+| Cancel a gesture, show shortcuts | Escape, ? |
+
+## Reproduce the browser checks
+
+Run `npm test` and `npm run build:site`. For interactive checks run `npm start` in one terminal and use the [separate Playwright installation](browser-check/README.md) in another. Run the commands below against the source server. Set `PORT` in both terminals to change the local port.
+
+```sh
+node tests/compose-ui.mjs
+node tests/controls.mjs
+node tests/compose-project.mjs
+node tests/compose-document.mjs --stress
+node tests/compose-document-memory.mjs
+node tests/compose-document-paint.mjs
+node tests/compose-selection.mjs
+node tests/compose-masking.mjs
+QA_MOBILE=1 node tests/compose-masking.mjs
+node tests/compose-render.mjs --stress --limits
+node tests/compose-output.mjs
+node tests/offline.mjs --dist
+```
+
+These tests use separate browser storage. The UI suite includes Chrome and WebKit desktop and mobile emulation. Test camera files, installed Safari, physical phones, GPU memory and stylus behavior on target devices before extrapolating desktop measurements.

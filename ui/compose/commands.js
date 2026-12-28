@@ -1,0 +1,129 @@
+import {$,modal,escape,notify,modKey} from '../shell.js'
+import {action,isSelection,toolNames,supportsMask} from './shell.js'
+import {addLayer,createLayer,removeLayer,duplicateLayer,moveLayer} from '../../lib/compose/document.js'
+import {layerBounds} from '../../render/compose/index.js'
+import {developedAsset,newImage} from './media.js'
+import {behindDialog,maskCommand,textLayer} from './masks.js'
+import {addPaint} from './paint.js'
+import {exportDialog} from './output.js'
+import {projectDialog,renameDialog,resizeDialog,saveProject} from './project.js'
+
+function placePhoto(s,photo){
+  return s.run('Developing photo',async(signal,progress)=>{
+    const asset=await developedAsset(s.ctx,photo,signal,progress)
+    const layer=await newImage(asset,photo.name,s.doc)
+    await s.load(addLayer(s.doc,layer),'Place from library',signal)
+  })
+}
+function library(s){
+  const photos=s.ctx.library.photos
+  modal('Place from library',`<div class="cp-library">${photos.map((p,i)=>`<button type="button" data-photo="${i}">
+    <img loading="lazy" src="${escape(p.thumb)}" alt=""><span>${escape(p.name)}</span></button>`).join('')}</div>`,'cp-modal cp-library-modal')
+  $('dialog').querySelector('.cp-library').onclick=e=>{
+    const el=e.target.closest('button')
+    if(!el)return
+    $('dialog').close()
+    placePhoto(s,photos[+el.dataset.photo])
+  }
+}
+
+function place(s,all){
+  const items=[['image','Choose image…','image'],['library','Place from library','grid'],['developed','Latest edit from Develop','edit']]
+  if(all)items.push(['text','Text','type'],['new-paint','Paint','paint'],['fill','Color fill','fill'],['adjustment','Adjustment','edit'])
+  modal(all?'Add a layer':'Place photo',`<div id="cp-add-menu">${items.map(([cmd,title,glyph])=>action(cmd,title,glyph,title)).join('')}</div>`,'cp-modal')
+  $('cp-add-menu').onclick=e=>{
+    const cmd=e.target.closest('[data-cmd]')?.dataset.cmd
+    if(!cmd)return
+    $('dialog').close()
+    if(cmd==='image')$('cp-images').click()
+    else s.command(cmd)
+  }
+}
+
+function help(){
+  const shortcuts=[
+    ['Develop / Compose','Shift C'],['Move / Pan','V / H'],['Pan temporarily','Hold Space'],
+    ['Zoom / Fit','+ − / 0'],['Focus mode','F'],['Add text','T'],['Sample a color','I'],
+    ['Object / Color selection','W / A'],['Shapes, lasso & gradients','L'],['Mask brush / Paint','B / P'],['Brush size','[ ]'],
+    ['Switch brush side','Hold Alt'],['Show selection','O'],['Move layer','Arrows · Shift for 10 px'],
+    ['Disable snapping','Hold Alt'],['Rotate in 15° steps','Hold Shift'],
+    ['Duplicate layer',modKey+' J'],['Undo / Redo',modKey+' Z / Shift '+modKey+' Z'],
+    ['Open / Save composition',modKey+' O / S'],['Export image',modKey+' E']
+  ]
+  modal('Compose shortcuts',shortcuts.map(([name,key])=>`<div class="values">${name}<span>${key}</span></div>`).join('')+
+    '<p><a href="/guide/compose/" target="_blank" rel="noopener">Read the layer guide ↗</a></p>')
+}
+
+export function command(s,cmd){
+  const {doc,layer:l}=s
+  const i=doc.layers.indexOf(l)
+  if(s.focus&&(['text','paint','brush','shape','subject','wand','fill','adjustment','new-paint'].includes(cmd)))s.command('focus')
+  if(Object.hasOwn(toolNames,cmd)){
+    if(isSelection(cmd)&&!supportsMask(l,cmd))return notify('Select a photo layer first.')
+    if(cmd==='subject')s.prefs.kind='subject'
+    if(cmd==='paint'&&!l.paint)return s.command('new-paint')
+    return s.setTool(cmd)
+  }
+  if(cmd.startsWith('align-'))return s.patch({align:cmd.slice(6)},'Text alignment')
+  switch(cmd){
+    case 'properties':return s.pane()
+    case 'layers':s.pane(true);return s.stack()
+    case 'develop':return s.leave()
+    case 'file':return projectDialog(s)
+    case 'save':return saveProject(s)
+    case 'open':return $('cp-archive').click()
+    case 'rename':return renameDialog(s)
+    case 'size':return resizeDialog(s)
+    case 'export':return exportDialog(s)
+    case 'help':return help()
+    case 'undo':case 'redo':return s.step(cmd)
+    case 'add':case 'image':return place(s,cmd==='add')
+    case 'library':return library(s)
+    case 'developed':return placePhoto(s,s.ctx.photo)
+    case 'behind':return behindDialog(s)
+    case 'title-example':return behindDialog(s,true)
+    case 'text':
+      s.tool='move'
+      s.change(addLayer(doc,textLayer(doc)),'Add text')
+      $('cp-text').focus({preventScroll:true})
+      return $('cp-text').select()
+    case 'fill':
+      s.tool='move'
+      return s.change(addLayer(doc,createLayer('fill',{width:doc.width,height:doc.height,color:'#294a4c'})),'Add fill')
+    case 'adjustment':
+      s.tool='move'
+      return s.change(addLayer(doc,createLayer('adjustment')),'Add adjustment')
+    case 'new-paint':return addPaint(s)
+    case 'paint-on':case 'paint-off':
+      s.prefs.paintErase=cmd==='paint-off'
+      return s.refresh()
+    case 'lock':return s.patch({locked:!l.locked},l.locked?'Unlock layer':'Lock layer')
+    case 'show':return s.patch({visible:true},'Show layer')
+    case 'mask':return s.setTool(l.mask?'brush':l.type==='fill'?'shape':'subject')
+    case 'gradient':s.prefs.shape='linear';return s.setTool('shape')
+    case 'copy':return s.change(duplicateLayer(doc,l.id),'Duplicate layer')
+    case 'delete':return s.change(removeLayer(doc,l.id),'Delete layer')
+    case 'up':case 'down':return s.change(moveLayer(doc,l.id,i+(cmd==='up'?1:-1)),'Reorder layers')
+    case 'center':return s.patch({x:doc.width/2,y:doc.height/2},'Center layer')
+    case 'fit-layer':case 'cover':{
+      const box=layerBounds(l)
+      const scale=(cmd==='cover'?Math.max:Math.min)(doc.width/box.width,doc.height/box.height)
+      return s.patch({scale:Math.max(.001,Math.min(1024,scale)),x:doc.width/2,y:doc.height/2,rotation:0},'Fit layer')
+    }
+    case 'flipX':case 'flipY':return s.patch({[cmd]:!l[cmd]},'Flip layer')
+    case 'rotate':return s.patch({rotation:(l.rotation+90)%360},'Rotate layer')
+    case 'neutral':return s.patch({brightness:0,contrast:0,saturation:0,blur:0},'Reset adjustments')
+    case 'reset-style':return s.patch({style:null},'Reset style')
+    case 'fit':return s.board.fit()
+    case 'actual':return s.board.zoom(1/s.board.view.k)
+    case 'plus':case 'minus':return s.board.zoom(cmd==='plus'?1.25:.8)
+    case 'focus':
+      s.focus=!s.focus
+      s.root.classList.toggle('cp-focus',s.focus)
+      return s.refresh()
+    case 'snap':
+      s.snap=!s.snap
+      return s.refresh()
+    default:return maskCommand(s,cmd)
+  }
+}

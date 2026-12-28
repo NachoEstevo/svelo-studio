@@ -132,6 +132,18 @@
   .library-bottom{position:sticky;bottom:0;background:var(--panel)}
 }
 .library-current{left:auto;right:12px}
+.thumb .has-layers,.library-resume{
+  position:absolute;display:grid;place-items:center;line-height:1;border:1px solid #ffffff26;
+  background:#111315e3;color:var(--accent);border-radius:6px
+}
+.thumb .has-layers{bottom:3px;left:3px;width:22px;height:21px}
+.library-resume{right:9px;top:9px;width:32px;height:32px;border-radius:9px}
+.thumb .has-layers:hover,.library-resume:hover{color:#101213;background:var(--accent)}
+#library-source{max-width:100%;overflow-x:auto;scrollbar-width:thin}
+#library-source:has(#library-layered:not([hidden])) button{padding-inline:10px}
+@media(max-width:539px){
+  #library-source:has(#library-layered:not([hidden])) button{font-size:11.5px;padding-inline:5px}
+}
 #library-export{margin-left:auto;padding-inline:16px;border-radius:22px;min-height:37px;flex:none}
 #library-apply{margin-left:0}
 .batch-dialog,.project-dialog{width:min(430px,95vw)}

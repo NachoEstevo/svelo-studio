@@ -152,6 +152,7 @@ function exportDialog(ctx) {
 
 export function shortcuts(){
   modal('Keyboard shortcuts',table([
+    ['Develop / Compose','Shift C'],
     ['Edit / Crop / Masks','E / R / M'],['Presets / LUTs / History','P / L / H'],
     ['Point Color','D'],['Selection preview / Change style','O / Shift O'],['Compare / Show original','C / Hold \\'],['Clipping warnings','J'],['Inspect color','I / Shift-click'],['Focus / Filmstrip / Library','F / G / B'],
     ['Open or close Patch','Q'],['Brush or patch width','[ / ]'],['Pan while zoomed','Hold Space and drag'],
@@ -166,6 +167,7 @@ function about(){
     <p>Your photos and edits live in this browser. Clearing site data removes your library. Keep your originals and download finished work.</p>
     <p class="hint">Import supported camera RAW files, JPEG, PNG, 16-bit RGB TIFF, WebP and AVIF. HEIC and HEIF depend on your browser. Sample photos courtesy of Unsplash.</p>
     <p><a href="/guide/" target="_blank" rel="noopener">Read the studio guide ↗</a></p>
+    <p><a href="/guide/compose/" target="_blank" rel="noopener">Work with layers in Compose ↗</a></p>
     <p><a href="/docs/examples/" target="_blank" rel="noopener">Explore five editable photos ↗</a></p>
     <p><a href="/portrait/" target="_blank" rel="noopener">Compare skin texture on a RAW portrait ↗</a></p>`)
 }
@@ -174,23 +176,43 @@ export function dialogs(ctx,library,select) {
   $('settings').onclick=()=>preferences(shortcuts,about)
   $('info').onclick=()=>photoInfo(ctx.photo)
   $('export').onclick=()=>exportDialog(ctx)
-  $('remove').onclick=()=>{
+  $('remove').onclick=async()=>{
     const photo=ctx.photo
+    const storage=await import('../lib/compose/storage.js').catch(()=>null)
+    const revision=await storage?.compositionRevision(photo.id).catch(()=>undefined)
+    if(photo!==ctx.photo||$('dialog').open)return
     modal('Remove photo',`<p>Remove “${escape(photo.name)}” and its edit history from the studio? Your original file stays on your computer.</p>
+      ${revision!==null?'<p>This also deletes any composition saved with this photo. Save a separate copy in Compose first if you want to keep your layers.</p>':''}
       ${library.photos.length===1?'<p>Removing the last photo restores the samples.</p>':''}
       <p id="remove-error" class="error" role="alert"></p>
       ${button('confirm-remove','Remove photo','trash','Remove photo','danger')}`)
     $('confirm-remove').onclick=async()=>{
       const button=$('confirm-remove')
       button.disabled=true
-      if (!await library.remove(photo.id)) {
+      let removed=false
+      const removePhoto=async()=>{
+        if(!button.isConnected||!$('dialog').open)return false
+        removed=await library.remove(photo.id)
+        return removed
+      }
+      let message='Could not remove this photo. Save your work and reload before trying again.'
+      try{
+        if(revision!==undefined)await storage.removeComposition(photo.id,{revision,removePhoto})
+        else if(!library.canRetry||library.status(photo)==='temporary')await removePhoto()
+        else message='Could not check for saved layers. Reload before removing this photo.'
+      }catch(error){
+        if(removed)notify('Could not clear local composition data.')
+        else message=error.message||message
+      }
+      if (!removed) {
         if (button.isConnected) {
           button.disabled=false
-          $('remove-error').textContent='Could not remove this photo. Save your work and reload before trying again.'
+          $('remove-error').textContent=message
         }
         return
       }
       if (button.isConnected) $('dialog').close()
+      ctx.compositions?.delete(photo.id)
       if (ctx.photo===photo) await select(library.photos.find(p=>p.id===library.activeId)||library.photos[0])
       else ctx.gallery()
     }

@@ -6,6 +6,7 @@ let importing=false
 export const importInProgress=()=>importing
 export async function addPhotos(files,ctx) {
   if(!files.length||importing) return
+  if(files.length===1&&/\.svelo-compose$/i.test(files[0].name))return ctx.compose(files[0])
   if(files.length===1&&/\.(?:(?:svelo|luma)(?:-sidecar)?|svelo-shoot)$/i.test(files[0].name)) {
     return (await import('./project.js')).openProject(ctx,files[0])
   }

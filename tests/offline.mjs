@@ -120,6 +120,12 @@ async function exercise(browser) {
     },Buffer.from(dngFixture()).toString('base64'))
     assert.deepEqual(result,[true,1024,128])
     const help=await context.newPage()
+    await help.goto(base+'/?example=compose')
+    await help.locator('#cp-demo').click()
+    await help.waitForFunction(()=>document.querySelectorAll('.cp-layer').length===3)
+    assert.equal(await help.locator('#cp-text').inputValue(),'PATAGONIA')
+    await help.locator('[data-cmd="develop"]').click()
+    await help.locator('#compose').waitFor({state:'detached'})
     await help.goto(base+'/docs/examples/index.html')
     assert.equal(await help.locator('script[src="gallery.js"]').count(),1)
     await help.goto(base+'/guide/')
@@ -174,7 +180,7 @@ try{
     const browser=await (name==='chrome'?chromium.launch({channel:name}):webkit.launch())
     try{
       await exercise(browser)
-      console.log('PASS',name,browser.version(),paths.length,'files, integrity, repair, offline RAW, sky mask, examples, fallback and staged update')
+      console.log('PASS',name,browser.version(),paths.length,'files, integrity, repair, offline RAW, sky mask, Compose, examples, fallback and staged update')
     }finally{await browser.close()}
   }
 }finally{await rm(temporary,{recursive:true,force:true})}

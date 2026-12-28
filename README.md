@@ -1,7 +1,7 @@
 <div align="center">
   <h1><a href="docs/brand/README.md"><img src="docs/images/svelo.png" width="260" alt="Svelo"></a></h1>
   <p><strong>A local photo studio for the browser.</strong><br>
-  Shape light, measure color and carry a look across a shoot.</p>
+  Develop camera files, measure color and build layered images.</p>
   <p><a href="https://svelo.nachoestevo.com/">Open Svelo ↗</a> · <a href="https://svelo.nachoestevo.com/guide/">Studio guide</a> · <a href="#develop-a-raw">RAW</a> · <a href="#point-color-and-skin">Point Color</a> · <a href="#looks-and-luts">LUTs</a> · <a href="docs/color-science.md">Color science</a> · <a href="docs/ROADMAP.md">Roadmap</a></p>
 </div>
 
@@ -35,6 +35,16 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173/). No package installation or Blood 
 4. Choose **Crop** to reframe, rotate, flip or straighten. Use [Optics & repair](docs/optics.md) to fix distortion, guide verticals, align color fringes and repair spots. Press **Q** to open **Patch**. Choose **Line** for a cable, or trace a curved distraction with **Freehand**. Try **Heal** or **Clone** with an Alt-clicked source for precise details.
 5. Press **B** to search, filter by stars, sync a look or [export a selection](docs/project.md#export-a-shoot). Choose a naming pattern, check output sizes and [download a ZIP](docs/batch-zip.md). Large shoots stream to temporary browser storage when available. To move the edits, select at least two photos and click [Save shoot](docs/shoot.md). Keep the originals and any external DCPs with the file. Each photo keeps its crop, masks, repairs, history and rating.
 6. Press **⌘ S** to open [Projects](docs/project.md). Save one photo with its original, history and LUTs, save a sidecar for the exact original, or set a local recovery point. Reopening creates a separate copy.
+
+## Compose with layers
+
+[Try an editable title behind Fitz Roy](https://svelo.nachoestevo.com/?example=compose) · [Layer guide](https://svelo.nachoestevo.com/guide/compose/) · [Keyboard shortcuts and tests](docs/compose.md)
+
+![Svelo Compose with the title Patagonia between the sky and the summit of Fitz Roy. The layer panel shows the foreground mask, editable type and original photo.](docs/images/compose.jpg)
+
+Press **Shift C** to move between the RAW editor and Compose. The first visit renders your current Develop edit, including its crop, local masks and repairs. Change the type, lift a person into a separate layer, paint on transparency or drag a gradient across a second photo. Use one of 16 blend modes and place an adjustment above the layers you want it to affect.
+
+**Save both parts of a RAW project.** The [Develop project](docs/project.md) keeps the original and its edit history. The [composition file](docs/compose-document.md) keeps the layers, placed images and masks. Compose uses 8-bit sRGB and [exports](docs/compose-render.md) transparent PNG or JPEG. Choose Develop for 16-bit or Display P3 output from the original.
 
 ## Develop a RAW
 

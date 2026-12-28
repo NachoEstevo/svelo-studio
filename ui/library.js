@@ -27,6 +27,7 @@ function controls() {
       <button data-source="all">All photos</button>
       <button data-source="mine">My photos</button>
       <button data-source="samples">Samples</button>
+      <button data-source="layers" id="library-layered" hidden>Layers</button>
       <button data-source="unsaved" id="library-unsaved" hidden>Unsaved</button>
     </div>
     <label class="library-search">${icon('search', 16)}
@@ -53,7 +54,7 @@ function controls() {
   <dialog id="library-confirm" aria-labelledby="sync-heading"></dialog>`
 }
 
-function tile(p, index, current, checked, changed, status) {
+function tile(p, index, current, checked, changed, status, layered) {
   const name = escape(p.name)
   return `<div class="library-tile" data-index="${index}">
     <button class="library-open" aria-label="Open ${name}" aria-current="${current}" title="${name}">
@@ -61,7 +62,8 @@ function tile(p, index, current, checked, changed, status) {
       <strong>${name}</strong>
       <small class="${status?'storage-alert':''}">${statusLabel[status]??(changed?'Edited':'Original')}${p.demo?' · Sample':''}</small>
     </button>
-    ${current ? '<span class="library-current">Editing</span>' : ''}
+    ${layered ? '<button class="library-resume" aria-label="Open composition for '+name+'" title="Open composition">'+icon('layers',17)+'</button>' :
+      current ? '<span class="library-current">Editing</span>' : ''}
     <label class="library-check"><input type="checkbox" aria-label="Select ${name}" ${checked ? 'checked' : ''}></label>
     <label class="library-stars ${p.rating ? 'rated' : ''}">
       ${icon('star',15)}<span>${p.rating || '–'}</span>
@@ -157,11 +159,15 @@ export function openLibraryGrid(ctx,unsaved=false) {
 
   function refresh(scrollTop = 0) {
     $('library-unsaved').hidden=!ctx.library.unsaved
+    $('library-layered').hidden=!ctx.compositions?.size
+    if(!ctx.compositions?.size&&source==='layers')source='all'
     if (!ctx.library.unsaved&&source==='unsaved') source='all'
     const term = fold(search.value.trim())
     const changed = new Set()
     visible = photos.filter(p => {
-      if (source==='unsaved'?!ctx.library.status(p):source!=='all'&&p.demo!==(source==='samples')) return false
+      if (source==='layers'&&!ctx.compositions.has(p.id)) return false
+      if (source==='unsaved'&&!ctx.library.status(p)) return false
+      if (source==='mine'&&p.demo||source==='samples'&&!p.demo) return false
       if (rating.value === '0' ? p.rating : p.rating < +rating.value) return false
       if (term) {
         if (!query.has(p)) query.set(p,fold([p.name,p.model,p.author].join(' ')))
@@ -177,7 +183,7 @@ export function openLibraryGrid(ctx,unsaved=false) {
     for (const b of $('library-source').children) b.setAttribute('aria-pressed', b.dataset.source === source)
     $('library-count').textContent = count(visible.length)
     if (visible.length) {
-      grid.innerHTML = visible.map((p,i) => tile(p,i,p===ctx.photo,selected.has(p),changed.has(p),ctx.library.status(p))).join('')
+      grid.innerHTML = visible.map((p,i) => tile(p,i,p===ctx.photo,selected.has(p),changed.has(p),ctx.library.status(p),ctx.compositions?.has(p.id))).join('')
     } else {
       const mine = source === 'mine' && !photos.some(p => !p.demo)
       grid.innerHTML = `<div class="library-empty">${icon(mine?'folder':'search',25)}
@@ -205,11 +211,13 @@ export function openLibraryGrid(ctx,unsaved=false) {
     refresh()
   }
   search.oninput = rating.onchange = sort.onchange = () => refresh()
-  grid.onclick = e => {
-    const tile = e.target.closest('.library-open')
+  grid.onclick = async e => {
+    const tile = e.target.closest('.library-open,.library-resume')
     if (!tile) return
     $('dialog').close()
-    ctx.select(visible[tile.parentElement.dataset.index])
+    const photo=visible[tile.parentElement.dataset.index]
+    await ctx.select(photo)
+    if(tile.matches('.library-resume')&&photo===ctx.photo)ctx.compose()
   }
   grid.onchange = e => {
     const input = e.target

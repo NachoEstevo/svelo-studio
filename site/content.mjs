@@ -1,7 +1,7 @@
 // These answers are shared by the visible guides and their plain text edition.
 export const studio={
   path:'/',name:'Svelo',title:'Svelo — RAW photo editor in your browser',
-  description:'Develop RAW photos, adjust color, mask skies and retouch portraits in your browser. Edit locally, work offline and export 16-bit images without an account.'
+  description:'Develop RAW photos, retouch skin, cut out objects and combine images with text and layers in your browser. Work locally or offline, without an account.'
 }
 export const examples={
   path:'/docs/examples/',name:'Editing examples',title:'Five interactive before and after photo edits | Svelo',
@@ -25,6 +25,7 @@ export const guides=[
       ['Where should I set exposure?', 'Press E for Edit. Try Auto, then press J to check for clipping. On the mountain sample, watch the bright face of the peak as you lower Highlights. Open Shadows until you can see detail along the ridge. Double-click a slider label to reset it.'],
       ['Can I change just one color?', 'Press D for Point Color and click the area you want to change. Press O to inspect the range. Narrow it until nearby colors fall outside the selection, then adjust hue, chroma or lightness. Press I to compare the original and edited RGB and Lab values at one spot.'],
       ['How do I crop and export?', 'Press R to crop, rotate or straighten the frame. Choose Export and set the format and long edge. For a small copy to share, try a 2048 px JPEG. For a print, check pixel dimensions first. Changing the ppi tag alone leaves the pixel count unchanged.'],
+      ['How can I add text or combine photos?', 'Press Shift C to open Compose. Place a second photo, add type and move the layers on the canvas. Save the layers as a separate .svelo-compose file.', ['Learn to work with layers','/guide/compose/']],
       ['How do I keep the original and edit together?', 'Choose Projects from the filename menu and select Save project. The .svelo file includes the original and edit history. Open it to continue on a separate copy. Keep any external camera profiles alongside the project.']
     ]
   },
@@ -60,6 +61,23 @@ export const guides=[
     ]
   },
   {
+    path:'/guide/compose/',name:'Layers and text',title:'Combine photos, cut out objects and add text behind a subject | Svelo',
+    heading:'Put a title behind the mountains',
+    description:'Build a layered photo in your browser. Learn to lift a foreground, refine a mask, set type, paint and export a transparent PNG with Svelo Compose.',
+    intro:'Open the sample to separate the peaks from the sky. Drag the title down until the rock hides part of a letter. The foreground, text and photo each have their own layer.',
+    image:'compose',alt:'The word Patagonia behind the peak of Fitz Roy, with three layers in the Svelo Compose panel',
+    caption:'Fitz Roy, Argentina · Andrew Svk',demo:['Try the layered photo','/?example=compose'],
+    answers:[
+      ['How do I switch between Develop and Compose?', 'Press Shift C or choose Compose in the top bar. The first visit renders your photo with its current crop, masks and retouching. Choose Develop to return to the original history. Later Develop changes can be added as a fresh layer from Project.'],
+      ['How do I cut out one object?', 'Select a photo layer and press W. Click a subject or draw a box around it. Choose People, Hair, Sky or another region for a specific mask. Press O to see the selection. Use Add or Subtract with the lasso, or press B to brush the edge. Lift selection creates a separate cutout and restores the base photo. Hide the base to see transparency.'],
+      ['How can I put text behind a person?', 'On a photo layer, choose Text behind foreground, type a title and select People. For a particular person, make a mask first and choose Current mask. Drag the title into place with Move. Change the typeface, spacing, outline or shadow in the side panel.'],
+      ['How do I mix two photos?', 'Choose the plus sign in Layers to place a file or another photo from your library. Drag the corners to scale it and the round handle to rotate. Choose a blend mode and lower Opacity. Add an adjustment layer above both photos to change brightness, contrast or saturation together.'],
+      ['Can I draw over the image?', 'Press P to paint on a transparent layer. Pick a color, diameter and opacity. Hold Alt while painting to erase. You can hide or move the drawing and change its opacity independently.'],
+      ['How do I keep the layers editable?', 'Choose Project → Save composition. A .svelo-compose file includes the current layers, masks, hidden pixels and placed images. It may contain embedded photo metadata. Undo history lasts for this session. Back up the original Develop project separately. Removing a photo from the library also removes its local composition.'],
+      ['How do I export a cutout or a finished design?', 'Choose Export and use PNG for transparency or JPEG for a solid background. Send to Develop adds a flattened copy to your library. Compose works in 8-bit sRGB. Use Develop directly for wide-gamut or 16-bit photo delivery.']
+    ]
+  },
+  {
     path:'/guide/offline/',name:'Offline and storage',title:'Install Svelo, edit offline and back up photos | Svelo',
     heading:'Take the studio offline',
     description:'Install Svelo, save the RAW tools for offline use, open local folders and back up your browser library before switching devices or domains.',
@@ -72,7 +90,7 @@ export const guides=[
       ['Are my photos uploaded?', 'Svelo processes imported photos on your device. Your browser requests the app, models and samples from the host. It stores library copies and edits locally in IndexedDB. There is no account or cloud sync. A different domain, browser profile or device has a separate library.'],
       ['How do I import and export a folder?', 'Press B, choose Open folder and review the files before importing. On supported browsers, Rescan finds new photos in the same tab. For export, choose a folder under Destination and grant write access separately. Use Select files and downloads or a ZIP if the folder picker is unavailable.'],
       ['Can my browser clear the library?', 'Yes. Open Projects → Browser storage to see the space estimate and request persistent storage. Your browser decides whether to grant it. Clearing site data still removes the library, recovery points and offline files. Save independent copies before switching sites or clearing data.'],
-      ['Which backup should I keep?', 'Save project makes a .svelo file with one original and its history. A .svelo-sidecar needs the matching original. A .svelo-shoot needs the original files for the selection. Keep external DCP profiles with them. To share the finished photo alone, use Export.']
+      ['Which backup should I keep?', 'Save project makes a .svelo file with one original and its Develop history. A .svelo-sidecar needs the matching original. A .svelo-shoot needs the original files for the selection. Keep external DCP profiles with them. Use Save composition in Compose to keep layers in a separate .svelo-compose file. To share the finished photo alone, use Export.']
     ]
   }
 ]

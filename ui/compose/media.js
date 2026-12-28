@@ -30,15 +30,21 @@ async function readImage(asset) {
 }
 
 const decodedSizes=new WeakMap()
+const memoryError='These layers need too much memory. Hide unused layers or reduce the export size.'
+
+function scaledSize({width,height},edge) {
+  const scale=Math.min(1,edge/Math.max(width,height))
+  return {width:Math.max(1,Math.round(width*scale)),height:Math.max(1,Math.round(height*scale))}
+}
+
 async function decode(asset,limit,cached) {
   const shrinking=cached&&limit<Math.max(cached.width,cached.height)
   const source=shrinking?cached:await readImage(asset)
   if(!shrinking)decodedSizes.set(asset,{width:source.width,height:source.height})
   // Use the correctly oriented original dimensions to avoid rounding drift.
   const original=decodedSizes.get(asset)||source
-  const scale=limit/Math.max(original.width,original.height)
-  if(scale>=1)return source
-  const width=Math.max(1,Math.round(original.width*scale)),height=Math.max(1,Math.round(original.height*scale))
+  if(limit>=Math.max(original.width,original.height))return source
+  const {width,height}=scaledSize(original,limit)
   try{
     try{return await createImageBitmap(source,{resizeWidth:width,resizeHeight:height,resizeQuality:'high'})}
     catch{
@@ -65,19 +71,27 @@ export function discardUnused(sources,doc) {
 // Quantize preview sizes so adding one layer doesn't force every other
 // image to be decoded again. Recompute the budget from immutable originals
 // on undo and reopen, counting a shared image or mask just once.
-async function previewLimit(sizes,signal) {
+async function preflight(sizes,signal,full) {
   const frames=[]
-  for(const asset of sizes.keys()){
+  let pixels=0
+  for(const [asset,edge] of sizes){
     signal.throwIfAborted()
-    const {width,height}=decodedSizes.get(asset)||await assetSize(asset)
-    frames.push([width,height])
-    sizes.set(asset,Math.max(width,height))
+    const original=decodedSizes.get(asset)||await assetSize(asset)
+    const longest=Math.max(original.width,original.height)
+    if(full){
+      // EXIF can swap width and height without changing this area.
+      const {width,height}=scaledSize(original,edge)
+      pixels+=width*height
+      if(pixels>128e6)throw Error(memoryError)
+    }else frames.push(original)
+    sizes.set(asset,full?Math.min(longest,edge):longest)
   }
+  if(full)return Infinity
   for(const edge of [2560,1920,1440,1080,810,608]){
     let pixels=0
-    for(const [width,height] of frames){
-      const scale=Math.min(1,edge/Math.max(width,height))
-      pixels+=Math.max(1,Math.round(width*scale))*Math.max(1,Math.round(height*scale))
+    for(const frame of frames){
+      const {width,height}=scaledSize(frame,edge)
+      pixels+=width*height
     }
     if(pixels<=36e6)return edge
   }
@@ -98,18 +112,21 @@ export async function prepare(sources,doc,signal,full=false,maxEdge=0) {
       if(asset)sizes.set(asset,Math.max(sizes.get(asset)||1,edge))
     }
   }
-  const preview=full?Infinity:await previewLimit(sizes,signal)
+  const preview=await preflight(sizes,signal,full)
   let pixels=0
   for(const [asset,edge] of sizes){
     const cached=sources.get(asset)
     const limit=Math.min(preview,edge)
-    if(cached&&(full||Math.max(cached.width,cached.height)===limit))continue
+    if(cached&&Math.max(cached.width,cached.height)===limit){
+      pixels+=cached.width*cached.height
+      continue
+    }
     signal.throwIfAborted()
     const source=await decode(asset,limit,cached)
     sources.set(asset,source)
     if(cached!==source)release(cached)
     pixels+=source.width*source.height
-    if(full&&pixels>128e6)throw Error('These layers need too much memory. Hide unused layers or reduce the export size.')
+    if(full&&pixels>128e6)throw Error(memoryError)
   }
   signal.throwIfAborted()
 }

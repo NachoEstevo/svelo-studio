@@ -52,7 +52,8 @@ export function openProject(ctx, file) {
       ${button('project-save','Save portable project','save','Save project','primary')}
       ${button('project-sidecar','Save edits without the original','save','Save sidecar','outline')}
     </div>
-    <p class="hint">A project includes the original with its metadata, rating, history and LUTs. A sidecar keeps the edits and LUTs and needs the exact original file.</p>
+    <p class="hint">Projects include the original, metadata, rating, Develop history and LUTs. Sidecars need the exact original file.</p>
+    ${ctx.compositions?.has(photo.id)?'<p id="project-layers" class="hint storage-alert">Layers need a second file. In Compose, choose Project → Save composition.</p>':''}
     ${profileIds(photo.data).size ? '<p class="hint">Keep the original DCP files with this project. Camera profiles are linked by file hash.</p>' : ''}
     <div class="project-actions">
       ${button('project-open','Choose a Svelo file','folder','Open project, sidecar or shoot','outline')}
@@ -128,7 +129,8 @@ function setupRecovery(ctx,lock,refreshSpace) {
   function display(value) {
     checkpoint=value
     date.textContent=(value?'Saved '+new Date(value.date).toLocaleString('en')+'. ':'')+
-      'This copy shares the browser library. Removing the photo or clearing site data also removes the copy.'
+      (ctx.compositions?.has(photo.id)?'Recovery covers Develop edits only. Save layers separately in Compose. ':'')+
+      'Removing the photo or clearing site data deletes this local copy.'
     save.textContent=value?'Replace point':'Create point'
     open.hidden=!value
     actions.hidden=false

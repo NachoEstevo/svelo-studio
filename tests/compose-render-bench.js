@@ -71,6 +71,16 @@ async function timings(check,log){
   const jpeg=await api.exportImage({...doc,layers},sources,{type:'image/jpeg'})
   log('2560×1707 real JPEG · '+Math.round(performance.now()-start)+' ms · '+jpeg.size+' bytes')
   check('Photographic JPEG',jpeg.size>100000)
+  const grades=Array.from({length:24},(_,i)=>createLayer('adjustment',{saturation:i%2?4:-4,opacity:.7}))
+  const stop=new AbortController()
+  const pending=performance.now()
+  let aborted=false
+  setTimeout(()=>stop.abort(),0)
+  try{
+    await api.exportImage({...doc,layers:[mountain,...grades]},sources,{type:'image/jpeg',signal:stop.signal})
+  }catch(e){aborted=e.name==='AbortError'}
+  log('Queued cancellation during a 25-layer export · '+Math.round(performance.now()-pending)+' ms')
+  check('Cancel before encoding a deep stack',aborted)
   api.dispose()
   canvas.width=0
   for(const value of sources.values())value.close()

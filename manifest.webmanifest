@@ -3,7 +3,7 @@
   "name": "Svelo Photo Studio",
   "short_name": "Svelo",
   "lang": "en",
-  "description": "Edit RAW photos, shape color, apply masks and export images locally in your browser.",
+  "description": "Develop RAW photos, select objects, combine layers and add text locally in your browser.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

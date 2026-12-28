@@ -7,7 +7,8 @@ import {credits} from '../site/guide.mjs'
 const alias='https://svelo-studio.vercel.app'
 const html=[...pages,credits].map(page=>page.path)
 const paths=[...html,'/robots.txt','/sitemap.xml','/llms.txt','/llms-full.txt','/manifest.webmanifest',
-  '/sw.js','/assets/social/svelo.jpg','/assets/subject/NOTICE','/engine/color.wasm','/assets/pwa/svelo-512.png']
+  '/sw.js','/assets/social/svelo.jpg','/assets/subject/NOTICE','/engine/color.wasm','/assets/pwa/svelo-512.png',
+  '/ui/controls.css','/ui/compose/index.js','/docs/images/compose.jpg']
 
 function request(url,method='HEAD') {
   return fetch(url,{method,redirect:'manual',signal:AbortSignal.timeout(20000)})
@@ -19,7 +20,7 @@ async function redirect(url,destination) {
   assert.equal(new URL(result.headers.get('location'),url).href,destination)
 }
 
-for(const path of [...html,'/?example=patch','/llms.txt']){
+for(const path of [...html,'/?example=patch','/?example=compose','/llms.txt']){
   await redirect(alias+path,origin+path)
   if(path!=='/'&&path.endsWith('/'))await redirect(origin+path.slice(0,-1),origin+path)
 }

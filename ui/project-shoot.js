@@ -8,10 +8,12 @@ const count=(n,noun)=>n+' '+noun+(n===1?'':'s')
 
 export function saveShoot(ctx,photos) {
   const dialog=$('library-confirm')
+  const layered=photos.filter(photo=>ctx.compositions?.has(photo.id)).length
   dialog.innerHTML=`<h2 id="sync-heading">Save shoot</h2>
-    <p>${count(photos.length,'photo')} · One file with ratings, edit histories, masks and shared LUTs.</p>
+    <p>${count(photos.length,'photo')} · Ratings, Develop history, masks and shared LUTs.</p>
     <label>File name<input type="text" id="shoot-name" maxlength="100" value="Svelo shoot"></label>
-    <p class="hint">Keep the original photos and DCP files with this shoot. Svelo links them by file contents.</p>
+    <p class="hint">Keep the original photos and DCP files with this shoot.</p>
+    ${layered?`<p id="shoot-layers" class="hint"><strong>${count(layered,'photo')} ${layered===1?'has':'have'} layers.</strong> Save each composition separately in Compose → Project → Save composition.</p>`:''}
     <progress id="shoot-progress" value="0" max="${photos.length}" hidden></progress>
     <p id="shoot-error" class="error" role="alert"></p>
     <div class="row"><button id="shoot-cancel" class="outline">Cancel</button>

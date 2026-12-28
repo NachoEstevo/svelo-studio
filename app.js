@@ -2,6 +2,8 @@ import {toggleSelectionView} from './ui/selection-view.js'
 import {copySettings} from './lib/edit-media.js'
 import {addBitmapMask,resizeBrush} from './ui/brush.js'
 import {prepareMasks} from './render/brush.js'
+import {composeExample,connectCompose} from './ui/compose-open.js'
+import {icon} from './ui/icons.js'
 import {addPhotos} from './ui/import.js'
 import {setupStorage} from './ui/library-status.js'
 import {rawAccept} from './lib/raw.js'
@@ -33,6 +35,7 @@ function gallery() {
   $('photos').innerHTML=visiblePhotos().map((p,i)=>`
     <button class="thumb ${p===ctx.photo?'current':''}" title="${escape(p.name)}" aria-label="${escape(p.name)}" aria-current="${p===ctx.photo}" data-index="${i}">
       <img id="thumb-${p.id}" alt="${escape(p.name)}" src="${p.thumb}" draggable="false">
+      ${ctx.compositions?.has(p.id)?'<i class="has-layers" title="Open composition">'+icon('layers',13)+'</i>':''}
       ${p.rating?'<small>★ '+p.rating+'</small>':''}
     </button>`).join('')
   document.querySelector('.thumb.current')?.scrollIntoView({block:'nearest',inline:'nearest'})
@@ -165,10 +168,11 @@ function showMenu(visible) {
 
 function wire() {
   dialogs(ctx,library,select)
+  connectCompose(ctx)
   setupDisplay(ctx)
   setupProof(ctx)
   setupStorage(ctx)
-  $('files').accept+=','+rawAccept+',.svelo,.svelo-sidecar,.svelo-shoot,.luma,.luma-sidecar'
+  $('files').accept+=','+rawAccept+',.svelo,.svelo-sidecar,.svelo-shoot,.luma,.luma-sidecar,.svelo-compose'
   $('project').onclick=async()=> (await import('./ui/project.js')).openProject(ctx)
   $('library').onclick=async()=>{
     const {openLibraryGrid}=await import('./ui/library.js')
@@ -180,12 +184,14 @@ function wire() {
   $('import').onclick=$('add').onclick=()=>$('files').click()
   $('files').onchange=e=>{addPhotos([...e.target.files],ctx);e.target.value=''}
   window.ondragover=e=>{
+    if(ctx.composing)return e.preventDefault()
     if(!e.dataTransfer.types.includes('Files')||$('dialog').open) return
     e.preventDefault()
     $('drop').hidden=false
   }
   window.ondragleave=e=>{if(!e.relatedTarget) $('drop').hidden=true}
   window.ondrop=e=>{
+    if(ctx.composing)return e.preventDefault()
     e.preventDefault()
     $('drop').hidden=true
     if(!$('dialog').open) addPhotos([...e.dataTransfer.files],ctx)
@@ -196,9 +202,13 @@ function wire() {
     if(hideSamples&&ctx.photo.demo) select(visiblePhotos()[0])
     else gallery()
   }
-  $('photos').onclick=e=>{
+  $('photos').onclick=async e=>{
     const b=e.target.closest('button')
-    if(b) select(visiblePhotos()[b.dataset.index])
+    if(!b)return
+    const photo=visiblePhotos()[b.dataset.index]
+    const resume=e.target.closest('.has-layers')
+    await select(photo)
+    if(resume&&photo===ctx.photo)ctx.compose()
   }
   $('strip').onwheel=e=>{
     if(e.deltaY&&$('strip').scrollWidth>$('strip').clientWidth) {
@@ -231,7 +241,7 @@ function wire() {
 }
 
 function keyDown(e) {
-  if($('dialog').open||!ctx.photo||e.target.matches('input[type=text],input[type=number],textarea')) return
+  if(ctx.composing||$('dialog').open||!ctx.photo||e.target.matches('input[type=text],input[type=number],textarea,option')) return
   const key=e.key.toLowerCase()
   const mod=e.metaKey||e.ctrlKey
   if(e.target.matches('select,input[type=range]')&&key.startsWith('arrow')) return
@@ -240,6 +250,7 @@ function keyDown(e) {
     e.preventDefault()
     return
   }
+  if(!mod&&e.shiftKey&&key==='c')return ctx.compose()
   const shortcuts=mod?{z:e.shiftKey?'redo':'undo',y:'redo',e:'export',o:'import',c:'copy',v:'paste'}:
     {...tools,b:'library',f:'full',c:'compare',g:'film','+':'plus','=':'plus','-':'minus','?':'keys'}
   if(mod&&(key==='s'||Object.hasOwn(shortcuts,key)))cancelDrag()
@@ -312,6 +323,7 @@ async function boot() {
   if(example){
     url.searchParams.delete('example')
     history.replaceState(null,'',url)
+    if(example==='compose')return composeExample(ctx)
     const {openExample}=await import('./ui/project.js')
     await openExample(ctx,example)
   }

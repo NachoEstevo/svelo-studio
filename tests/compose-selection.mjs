@@ -29,6 +29,10 @@ async function manual(){
   check(alpha(mask,1,5)===255&&alpha(mask,99,5)===255,'clipped brush')
   const rect=shapeMask(100,100,'rectangle',[at(75,75),at(25,25)])
   const disk=shapeMask(100,100,'ellipse',[at(75,75),at(25,25)])
+  const linear=shapeMask(100,100,'linear',[at(25,50),at(75,50)])
+  const radial=shapeMask(100,100,'radial',[at(50,50),at(75,50)])
+  check(alpha(linear,10,20)===255&&Math.abs(alpha(linear,50,20)-128)<6&&!alpha(linear,92,20),'linear fade')
+  check(alpha(radial,50,50)>240&&Math.abs(alpha(radial,50,62)-128)<7&&!alpha(radial,17,50),'radial fade')
   const triangle=shapeMask(100,100,'lasso',[at(0,0),at(100,0),at(0,100)])
   check(alpha(rect,25,25)===255&&alpha(disk,25,25)===0&&alpha(disk,50,50)===255,'box and ellipse')
   check(alpha(triangle,40,40)===255&&alpha(triangle,60,60)===0,'closed lasso')
@@ -130,7 +134,18 @@ async function photoTests(){
   const {autoMaskCanvas}=await import('/lib/subject.js')
   const samples=[
     [1,'sky',null,[.2,.06],[.22,.8]],
+    [2,'subject',{box:[.74,.17,.18,.24]},[.82,.30],[.1,.1]],
+    [4,'vegetation',null,[.1,.38],[.9,.2]],
+    [4,'subject',{x:.426,y:.682},[.426,.682],[.1,.1]],
+    [5,'subject',{x:.72,y:.77},[.72,.77],[.55,.25]],
+    [5,'subject',{x:.137,y:.16},[.137,.16],[.72,.77]],
     [6,'sky',null,[.2,.06],[.22,.8]],
+    [6,'water',null,[.32,.78],[.15,.07]],
+    [7,'sky',null,[.45,.15],[.15,.55]],
+    [7,'water',null,[.81,.75],[.5,.1]],
+    [8,'vegetation',null,[.53,.88],[.12,.1]],
+    [8,'water',null,[.6,.7],[.2,.1]],
+    [8,'sky',null,[.2,.06],[.27,.85]],
     [8,'subject',{x:.44,y:.5},[.44,.5],[.2,.06]],
     [8,'subject',{box:[.37,.31,.16,.49]},[.44,.5],[.2,.06]],
     ['portrait','face',{x:.494,y:.517},[.494,.517],[.04,.04]],
@@ -142,6 +157,12 @@ async function photoTests(){
   const check=(pass,msg)=>{if(!pass)throw Error(msg)}
   const metrics=[]
   let bench
+  const scenes=[]
+  const post=Worker.prototype.postMessage
+  Worker.prototype.postMessage=function(msg,buffers){
+    if(msg.alpha&&msg.scene)scenes.push([msg.kind,msg.cached?.byteLength||0])
+    return post.call(this,msg,buffers)
+  }
   for(const [file,kind,point,positive,negative] of samples){
     const img=new Image()
     img.src='/assets/photos/'+file+'.jpg'
@@ -181,7 +202,14 @@ async function photoTests(){
       bench={color,shift,feather,brush100:Math.round(performance.now()-t)}
     }
   }
-  return {metrics,bench}
+  // A sky-free scene provides a negative control for the detector.
+  const dunes=new Image()
+  dunes.src='/assets/photos/3.jpg'
+  await dunes.decode()
+  const result=await selectObject(dunes,'sky').catch(error=>error.message)
+  Worker.prototype.postMessage=post
+  check(typeof result==='string'&&result.startsWith('No clear sky'),'Unexpected sky in dunes')
+  return {metrics,bench,scenes}
 }
 
 for(const name of process.argv.length>2?process.argv.slice(2):['chrome','webkit']){
@@ -194,7 +222,12 @@ for(const name of process.argv.length>2?process.argv.slice(2):['chrome','webkit'
     await page.waitForFunction(()=>['pass','fail'].includes(document.body.dataset.result),null,{timeout:90000})
     assert.equal(await page.locator('body').getAttribute('data-result'),'pass',await page.locator('pre').innerText())
     console.log(name,browser.version(),'Develop regression passed',await page.evaluate(manual))
-    const {metrics,bench}=await page.evaluate(photoTests)
+    const {metrics,bench,scenes}=await page.evaluate(photoTests)
+    const bytes=32*32*32
+    assert.deepEqual(scenes,[
+      ['sky',0],['vegetation',0],['sky',0],['water',bytes],
+      ['sky',0],['water',bytes],['vegetation',0],['water',bytes],['sky',bytes],['sky',0]
+    ])
     console.table(metrics)
     console.log('Timing in ms',bench)
     const {workers,sizes}=await page.evaluate(portraitState)

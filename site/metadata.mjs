@@ -11,7 +11,8 @@ const app={
   applicationSubCategory:'Photo editor',operatingSystem:'Any',browserRequirements:'JavaScript, WebGL 2 and WebAssembly',
   isAccessibleForFree:true,inLanguage:'en',image,screenshot:origin+'/docs/images/studio.jpg',
   featureList:['Local camera RAW development','Point Color and skin adjustments','Local masks and sky replacement',
-    'Patch repairs','3D LUT import and export','16-bit PNG and TIFF export','Offline editing'],
+    'Patch repairs','3D LUT import and export','16-bit PNG and TIFF export','Offline editing',
+    'Layer compositing and editable text','Object cutouts and transparent PNG export','Painting and adjustment layers'],
   softwareHelp:{'@id':origin+'/guide/#page'}
 }
 
