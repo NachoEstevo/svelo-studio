@@ -1,18 +1,23 @@
 import {saveToFolder} from '../../lib/folder-output.js'
 import {exportBase} from '../../lib/project-batch.js'
+import {isolateLayer} from '../../lib/compose/document.js'
 import {outputLimit,outputSize} from '../../render/compose/output.js'
 import {createCompositor} from '../../render/compose/index.js'
 import {destination,download,pickDestination} from '../dialogs.js'
 import {escape,modal} from '../shell.js'
 import {discardUnused,prepare} from './media.js'
 
-function fields(name,edge){
+function fields(name,edge,isolated){
   const sizes=[3840,2560,2048,1920,1350,1080].filter(n=>n<edge)
   return `<form id="cp-out">
     <div class="export-preview">
       <canvas class="cp-out-swatch" width="180" height="128" aria-label="Export preview"></canvas>
       <div><strong id="cp-out-size"></strong><span id="cp-out-space" class="hint"></span></div>
     </div>
+    ${isolated?`<label>Include<select name="scope">
+      <option value="all">Visible layers</option>
+      <option value="selected">${isolated.layers.length>1?'Clipping pair':'Selected layer'} only</option>
+    </select></label>`:''}
     <label>Filename<div class="cp-out-name">
       <input name="filename" required maxlength="54" spellcheck="false" value="${escape(name)}">
       <span id="cp-out-ext"></span>
@@ -82,8 +87,11 @@ async function deliver(s,doc,options,signal,onProgress){
 
 export function exportDialog(s){
   const doc=s.doc,edge=Math.max(doc.width,doc.height)
-  const basename=exportBase(s.ctx.photo.name.replace(/\.[^.]+$/,'').slice(0,45)+'-Compose')
-  modal('Export composition',fields(basename,edge),'cp-modal')
+  const isolated=isolateLayer(doc)
+  const stem=s.ctx.photo.name.replace(/\.[^.]+$/,'').slice(0,45)
+  const basename=exportBase(stem+'-Compose')
+  const layerName=exportBase(stem+'-Layer')
+  modal('Export composition',fields(basename,edge,isolated),'cp-modal')
   const form=document.getElementById('cp-out'),dialog=form.closest('dialog')
   const find=id=>form.querySelector('#cp-out-'+id)
   const controls=form.elements
@@ -92,8 +100,14 @@ export function exportDialog(s){
   const folder=()=>find('destination')?.value==='folder'
   const longEdge=()=>controls.edge.value==='-1'?Number(pixels.value):Number(controls.edge.value)
   const thumbnail=form.querySelector('canvas')
-  preview(doc,s.sources,thumbnail)
+  let output
   function update(){
+    const next=controls.scope?.value==='selected'?isolated:doc
+    if(next!==output){
+      if(filename.value===basename||filename.value===layerName)filename.value=next===doc?basename:layerName
+      preview(next,s.sources,thumbnail)
+      output=next
+    }
     const {width,height}=outputSize(doc,longEdge())
     const jpeg=format.value==='jpeg'
     const custom=controls.edge.value==='-1'
@@ -117,10 +131,11 @@ export function exportDialog(s){
     submit(false)
   }
   async function submit(develop){
+    const selected=output
     const base=filename.value.trim().replace(/\.(?:jpe?g|png)$/i,'')
     const options={
       type:'image/'+format.value,quality:Number(quality.value)/100,maxEdge:longEdge(),matte:matte.value,
-      name:exportBase(base||basename)+find('ext').textContent,develop
+      name:exportBase(base||(selected===doc?basename:layerName))+find('ext').textContent,develop
     }
     if(!develop&&folder()){
       save.disabled=send.disabled=true
@@ -133,6 +148,6 @@ export function exportDialog(s){
       if(!form.isConnected||!dialog.open)return
     }
     dialog.close()
-    await s.run(develop?'Adding to library…':'Exporting…',(signal,progress)=>deliver(s,doc,options,signal,progress))
+    await s.run(develop?'Adding to library…':'Exporting…',(signal,progress)=>deliver(s,selected,options,signal,progress))
   }
 }

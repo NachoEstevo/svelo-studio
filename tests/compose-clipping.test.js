@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFile} from 'node:fs/promises'
-import {createDocument,createLayer,clipToNewBase,clipping,toggleClip,addLayer,moveLayer,
+import {createDocument,createLayer,clipToNewBase,clipping,toggleClip,addLayer,moveLayer,isolateLayer,
   selectLayer,removeLayer,activeLayer,duplicateLayer,updateLayer,packComposition,readComposition} from '../lib/compose/document.js'
 
 const asset=new Blob([await readFile(new URL('../assets/photos/1-small.jpg',import.meta.url))],{type:'image/jpeg'})
@@ -11,6 +11,24 @@ const paper=createLayer('fill',{id:'paper'})
 const doc=clipToNewBase(source,type,paper)
 const ids=d=>d.layers.map(l=>l.id)
 const assertPair=(d,i)=>assert.equal(d.layers[i+1].clipTo,d.layers[i].id)
+
+test('Isolated exports preserve canvas coordinates and clipping without revealing hidden content',()=>{
+  for(const id of ['type','mountain']){
+    const original=selectLayer(doc,id),subset=isolateLayer(original)
+    assert.deepEqual(ids(subset),['type','mountain'])
+    assertPair(subset,0)
+    assert.equal(subset.width,doc.width)
+    assert.equal(subset.height,doc.height)
+    assert.equal(activeLayer(subset),activeLayer(original))
+    assert.equal(isolateLayer(updateLayer(original,id,{visible:false})),null)
+    assert.equal(isolateLayer(updateLayer(original,id,{opacity:0})),null)
+  }
+  assert.equal(isolateLayer(addLayer(doc,createLayer('adjustment'))),null)
+  assert.equal(isolateLayer(source),null)
+  assert.equal(isolateLayer(clipToNewBase(source,type)),null)
+  assert.deepEqual(ids(isolateLayer(selectLayer(doc,'paper'))),['paper'])
+  assert.deepEqual(ids(doc),['paper','type','mountain'])
+})
 
 test('Photo in text keeps the asset and text editable as a portable pair',async()=>{
   assert.deepEqual(ids(doc),['paper','type','mountain'])

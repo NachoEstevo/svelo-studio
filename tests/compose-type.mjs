@@ -35,6 +35,28 @@ async function check(page,mobile){
   const clip=el('[data-cmd=clip]')
   assert.equal(await clip.getAttribute('aria-pressed'),'true')
   assert.ok(await el('[data-cmd=delete]').isDisabled())
+  await run('export')
+  const scope=el('#cp-out [name=scope]')
+  await scope.selectOption('selected')
+  assert.equal(await scope.locator('option:checked').textContent(),'Clipping pair only')
+  await el('#cp-out [name=edge]').selectOption('1080')
+  const [cutout]=await Promise.all([page.waitForEvent('download'),el('#cp-out-save').click()])
+  assert.match(cutout.suggestedFilename(),/-Layer\.png$/)
+  const png=await readFile(await cutout.path())
+  const alpha=await page.evaluate(async bytes=>{
+    const bitmap=await createImageBitmap(new Blob([Uint8Array.from(atob(bytes),c=>c.charCodeAt(0))]))
+    const canvas=document.createElement('canvas')
+    canvas.width=108
+    canvas.height=72
+    const ctx=canvas.getContext('2d')
+    ctx.drawImage(bitmap,0,0,108,72)
+    bitmap.close()
+    const pixels=ctx.getImageData(0,0,108,72).data
+    return [pixels[3],pixels.filter((v,i)=>i%4===3&&v>250).length]
+  },png.toString('base64'))
+  assert.equal(alpha[0],0)
+  assert.ok(alpha[1]>300&&alpha[1]<4000,'Expected only the letters, without paper')
+  assert.deepEqual(await sample(),[245,241,232,255])
   await el('#cp-text').fill('CLOUD')
   await el('#cp-text').press('Escape')
   if(mobile)await run('layers')

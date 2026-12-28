@@ -67,9 +67,10 @@ async function inspect(encoded){
   ctx.drawImage(img,0,0)
   const edge=[...ctx.getImageData(0,0,1,1).data]
   const center=ctx.getImageData(width/2,height/2,1,1).data[3]
+  const quarter=ctx.getImageData(width/4,height/2,1,1).data[3]
   img.close()
   canvas.width=0
-  return {width,height,edge,center}
+  return {width,height,edge,center,quarter}
 }
 
 async function exercise(page,engine){
@@ -110,8 +111,24 @@ async function exercise(page,engine){
   assert(await page.locator('#dialog').isVisible())
   await field('pixels').fill('640')
   const rgba=await download('Print.png',()=>field('filename').press('Enter'))
-  assert.deepEqual(rgba,{width:640,height:427,edge:[0,0,0,0],center:255})
+  assert.deepEqual(rgba,{width:640,height:427,edge:[0,0,0,0],center:255,quarter:255})
   assert.equal(await page.evaluate(()=>delivery.state.adds),0)
+
+  await open()
+  const interior=()=>page.locator('#cp-out canvas').evaluate(c=>
+    c.getContext('2d').getImageData(c.width*.25,c.height*.5,1,1).data[3])
+  assert.equal(await interior(),255)
+  await field('scope').selectOption('selected')
+  assert.match(await field('filename').inputValue(),/-Layer$/)
+  assert.equal(await interior(),0)
+  await field('filename').fill('Subject')
+  await field('scope').selectOption('all')
+  assert.equal(await interior(),255)
+  await field('scope').selectOption('selected')
+  await field('edge').selectOption('1080')
+  const layer=await download('Subject.png',()=>click('save'))
+  assert.deepEqual(layer,{width:1080,height:720,edge:[0,0,0,0],center:255,quarter:0})
+  assert(await page.evaluate(()=>delivery.unchanged()))
 
   await open()
   await field('filename').fill('Laguna')

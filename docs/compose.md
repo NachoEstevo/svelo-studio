@@ -28,7 +28,9 @@ For a custom pair, place a photo above a text or paint layer. Select the photo a
 
 ## Save and find your work
 
-The layer icon in the filmstrip and **Library → Layers** reopen local compositions. Keep independent backups. Removing a library photo deletes its local composition. An exported image flattens the stack. **Send to Develop** adds a separate flattened photo to the library.
+Select the foreground layer and choose **Export → Include → Selected layer only** to save a cutout. For letters filled with a photo, choose **Clipping pair only** to leave the paper out. PNG keeps the transparency. The preview updates before you download. **Send to Develop** adds the result to the library as a separate photo.
+
+The layer icon in the filmstrip and **Library → Layers** reopen local compositions. Keep independent backups. Removing a library photo deletes its local composition.
 
 | What to keep | File |
 | --- | --- |
@@ -72,6 +74,7 @@ node tests/compose-document-paint.mjs
 node tests/compose-storage.mjs
 node tests/compose-cleanup.mjs
 node tests/compose-selection.mjs
+node tests/compose-selection-people.mjs
 node tests/compose-masking.mjs
 QA_MOBILE=1 node tests/compose-masking.mjs
 node tests/compose-render.mjs --stress --limits

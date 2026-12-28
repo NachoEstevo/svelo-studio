@@ -8,7 +8,9 @@ const alias='https://svelo-studio.vercel.app'
 const html=[...pages,credits].map(page=>page.path)
 const paths=[...html,'/robots.txt','/sitemap.xml','/llms.txt','/llms-full.txt','/manifest.webmanifest',
   '/sw.js','/assets/social/svelo.jpg','/assets/subject/NOTICE','/engine/color.wasm','/assets/pwa/svelo-512.png',
-  '/ui/controls.css','/ui/compose/index.js','/docs/images/compose.jpg']
+  '/ui/controls.css','/ui/compose/index.js','/docs/images/compose.jpg',
+  '/ui/view.js','/ui/compose/output.js','/ui/compose/paint.js','/ui/compose/panel.css',
+  '/lib/subject-worker.js','/lib/subject-refine.js','/lib/compose/document.js']
 
 function request(url,method='HEAD') {
   return fetch(url,{method,redirect:'manual',signal:AbortSignal.timeout(20000)})

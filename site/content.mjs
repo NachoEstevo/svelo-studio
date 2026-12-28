@@ -75,7 +75,7 @@ export const guides=[
       ['How do I mix two photos?', 'Choose the plus sign in Layers to place a file or another photo from your library. Drag the corners to scale it and the round handle to rotate. Choose a blend mode and lower Opacity. Add an adjustment layer above both photos to change brightness, contrast or saturation together.'],
       ['Can I draw over the image?', 'Press P to paint on a transparent layer. Pick a color with the eyedropper, choose a brush size and set the opacity. Hold Alt while painting to erase. You can hide or move the drawing and change its opacity independently.'],
       ['How do I keep the layers editable?', 'Choose Project → Save composition. A .svelo-compose file includes the current layers, masks, hidden pixels and placed images. It may contain embedded photo metadata. Undo history lasts for this session. Back up the original Develop project separately. Removing a photo from the library also removes its local composition.'],
-      ['How do I export a cutout or a finished design?', 'Choose Export and use PNG for transparency or JPEG for a solid background. Send to Develop adds a flattened copy to your library. Compose works in 8-bit sRGB. Use Develop directly for wide-gamut or 16-bit photo delivery.']
+      ['How do I export a cutout or a finished design?', 'Select your cutout and choose Export, then Selected layer only. For a photo inside letters, choose Clipping pair only. Keep Visible layers for the entire design. PNG preserves transparency. JPEG uses a solid background. Send to Develop adds a flattened copy to your library. Compose works in 8-bit sRGB. Use Develop directly for wide-gamut or 16-bit photo delivery.']
     ]
   },
   {

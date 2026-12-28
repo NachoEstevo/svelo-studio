@@ -3,7 +3,7 @@ import {createRequire} from 'node:module'
 import assert from 'node:assert/strict'
 
 const {chromium,webkit}=createRequire(import.meta.url)(process.env.PLAYWRIGHT||'playwright')
-const origin='http://127.0.0.1:'+Number(process.env.PORT||4173)
+const origin=process.env.SVELO_ORIGIN||'http://127.0.0.1:'+Number(process.env.PORT||4173)
 
 // Compare the glyph and the actual text range. Some buttons wrap their
 // labels in spans while others contain text nodes directly.

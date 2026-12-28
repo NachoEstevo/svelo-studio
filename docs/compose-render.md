@@ -2,7 +2,8 @@
 
 Use **Export** in Compose to create a flattened copy. Keep the layered project if you want to edit text, reposition photos or revise a mask later.
 
-- **PNG** preserves transparent pixels. Hide a background layer to export a cutout.
+- **Include** defaults to visible layers. Choose **Selected layer only** to save a cutout without changing the stack. If the selected layer clips to another, choose **Clipping pair only** to keep them together. The preview shows what will be included. These options preserve the canvas dimensions, position, masks and layer effects. Adjustments on other layers stay out of the isolated export. The choice appears when the selected content is visible and there are other layers to omit.
+- **PNG** preserves transparent pixels. Use it for lettering, logos and cutouts.
 - **JPEG** fills transparency with the chosen background after all layer blends. White is the default. The quality control starts at 94%.
 - **Size** defaults to the document dimensions. A preset or custom long edge scales the whole composition proportionally. A larger canvas requires resizing the document first.
 - **Download** saves a file through the browser. Browsers that support folder access also offer **Choose folder**. If a name is taken, Svelo adds a number.
