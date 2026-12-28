@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFile} from 'node:fs/promises'
-import {createDocument,createLayer,clipToNewBase,clipping,toggleClip,addLayer,moveLayer,isolateLayer,
+import {createDocument,createLayer,clipToNewBase,clipping,toggleClip,addLayer,moveLayer,isolateLayer,addBackdrop,
   selectLayer,removeLayer,activeLayer,duplicateLayer,updateLayer,packComposition,readComposition} from '../lib/compose/document.js'
 
 const asset=new Blob([await readFile(new URL('../assets/photos/1-small.jpg',import.meta.url))],{type:'image/jpeg'})
@@ -11,6 +11,20 @@ const paper=createLayer('fill',{id:'paper'})
 const doc=clipToNewBase(source,type,paper)
 const ids=d=>d.layers.map(l=>l.id)
 const assertPair=(d,i)=>assert.equal(d.layers[i+1].clipTo,d.layers[i].id)
+
+test('A backdrop goes below a masked photo and preserves the source, mask and neighboring layers',()=>{
+  const mask=new Blob(['mask'],{type:'image/png'})
+  const scene=updateLayer(selectLayer(addLayer(source,type),'mountain'),'mountain',{mask,x:78})
+  const next=addBackdrop(scene)
+  const fill=activeLayer(next)
+  assert.deepEqual(ids(next),[fill.id,'mountain','type'])
+  assert.equal(fill.width,source.width)
+  assert.equal(fill.height,source.height)
+  assert.equal(next.layers[1],activeLayer(scene))
+  assert.equal(addBackdrop(source),source)
+  const linked=updateLayer(selectLayer(doc,'mountain'),'mountain',{mask})
+  assert.equal(addBackdrop(linked),linked)
+})
 
 test('Isolated exports preserve canvas coordinates and clipping without revealing hidden content',()=>{
   for(const id of ['type','mountain']){

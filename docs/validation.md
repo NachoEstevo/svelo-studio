@@ -1,6 +1,6 @@
 # Verification and performance
 
-Results from a local Apple M4 Pro on December 26–27, 2026. The reference run used Node.js 26, Blood 0.0.24, Chrome 159 and WebKit 26. Browser checks used isolated profiles. A WebKit run alone cannot establish compatibility with a particular Safari or iOS release.
+Results from a local Apple M4 Pro on December 26–28, 2026. The reference run used Node.js 26, Blood 0.0.24, Chrome 159 and WebKit 26. Browser checks used isolated profiles. A WebKit run alone cannot establish compatibility with a particular Safari or iOS release.
 
 ## Run the checks
 
@@ -8,7 +8,7 @@ Results from a local Apple M4 Pro on December 26–27, 2026. The reference run u
 | --- | --- |
 | `(cd engine && blood check && blood test --release && blood lint)` | Type check, 26 native tests and lint. The reference build passed with zero findings. |
 | `npm run build` | Rebuilds the 81,642-byte WebAssembly binary with Blood and wasm-ld. The reference rebuild matched the committed file. |
-| `npm test` | 258 Node tests, followed by the compiled engine checks. Includes noise estimates, crop and mask transforms, history, Lab, CIEDE2000, export metadata, 56 global color controls and 96 tone ramps. |
+| `npm test` | 302 Node tests, followed by the compiled engine checks. Includes portrait edges, layer history, clipping, noise estimates, crop and mask transforms, Lab, CIEDE2000, export metadata, 56 global color controls and 96 tone ramps. |
 | `node tests/color-accuracy.mjs` | Compares an RGB16F interpolation model to an independent exposure reference. [Results and assumptions](color-accuracy.md). |
 | [Renderer and 24 MP benchmark](http://127.0.0.1:4173/tests/renderer.html?stress) | Geometry, alpha, split view, sample readings, overlays, masks, detail, supported encoders, seams, zoom versus export, and timings. |
 | [Verify X-Trans](http://127.0.0.1:4173/tests/raw-performance.html) | Select **Verify X-Trans** and choose a local RAF. Compare the preview, refined frame, direct development and serial reference at native and Fit resolution. |
@@ -42,7 +42,16 @@ node tests/patch-input.mjs
 node tests/gesture-input.mjs
 node tests/storage-leave.mjs
 node tests/examples.mjs
+node tests/controls.mjs
+node tests/compose-ui.mjs
+node tests/compose-type.mjs
+node tests/compose-cutout.mjs
+node tests/compose-rapid-paint.mjs
 ```
+
+The [Compose checks](compose.md#reproduce-the-browser-checks) open independent copies, export cutouts, reopen projects and exercise conflicting saves. The paint check pauses a 12 MP PNG encoder while ten strokes arrive, then verifies alpha after undo, redo, export and reload. The [portrait measurements](compose-matte.md) include examples of failures and background warnings.
+
+The control test measures icon and label centers, checks the space beside each visible selector and verifies that keyboard navigation leaves the layer in place. It covers 320, 390 and 1,440 CSS pixels. Supported desktop browsers use the styled menus. Touch and other browsers use their system picker.
 
 The stress run passed 32 pages in both Chrome and WebKit, including the [layer compositor](compose-render.md), a 24 MP render, 16 overlapping 128-point repairs, color checks, ZIP delivery and project storage. The input checks drive selection boxes, long brush histories, Patch, interrupted gestures and a reload during an outstanding IndexedDB transaction. The [example check](examples/README.md) compares every exported pixel of each of five photos opened two ways in each browser. All 20 comparisons matched within their browser.
 

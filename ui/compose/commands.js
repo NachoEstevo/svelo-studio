@@ -1,9 +1,9 @@
 import {$,modal,escape,notify,modKey} from '../shell.js'
 import {action,isSelection,toolNames,supportsMask} from './shell.js'
-import {addLayer,createLayer,removeLayer,duplicateLayer,moveLayer,clipping,toggleClip,clipToNewBase} from '../../lib/compose/document.js'
+import {addLayer,addBackdrop,createLayer,removeLayer,duplicateLayer,moveLayer,clipping,toggleClip,clipToNewBase} from '../../lib/compose/document.js'
 import {layerBounds} from '../../render/compose/index.js'
 import {developedAsset,newImage} from './media.js'
-import {behindDialog,maskCommand,textLayer} from './masks.js'
+import {behindDialog,maskCommand,selectAt,textLayer} from './masks.js'
 import {addPaint} from './paint.js'
 import {exportDialog} from './output.js'
 import {projectDialog,renameDialog,resizeDialog,saveProject} from './project.js'
@@ -122,6 +122,18 @@ export function command(s,cmd){
     case 'type-example':return photoType(s,true)
     case 'clip':return s.change(toggleClip(doc),clipping(doc).linked?'Release clipping mask':'Clip to layer below')
     case 'title-example':return behindDialog(s,true)
+    case 'cutout-example':
+      s.prefs.kind='people'
+      s.setTool('subject')
+      return selectAt(s)?.then(()=>{
+        if(s.layer.mask)s.command('backdrop')
+      })
+    case 'backdrop':{
+      const next=addBackdrop(doc)
+      if(next===doc)return
+      s.tool='move'
+      return s.change(next,'Add color backdrop')
+    }
     case 'text':
       s.tool='move'
       s.change(addLayer(doc,textLayer(doc,'Text',{inkBounds:true})),'Add text')

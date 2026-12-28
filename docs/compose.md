@@ -14,6 +14,7 @@ Choose **Open a copy in Compose**. Svelo renders the sample photo and estimates 
 
 ## Make a cutout or fade two photos together
 
+- [Change the background of a portrait](https://svelo.nachoestevo.com/?example=cutout). Open a copy and click the color swatch. To try your own photo, press **W**, choose **People** and click **Select**. Choose **Add color backdrop**. The color sits on a separate layer below the masked photo. Select the photo again to refine hair or export the person alone.
 - Choose a photo layer and press **W**. Click one subject or drag a box around it. Alternatively select a portrait or landscape region. Try **Add** or **Subtract** with a lasso and use **B** to refine an edge. A selection hides pixels outside the mask. **Lift selection** puts the visible subject on a new layer and restores the base.
 - Press **L** and choose **Linear gradient** to blend a second exposure into the first. Drag from the visible side toward the transparent side. Choose **Radial gradient** to fade out from the center. A solid color fill with a gradient mask can also darken one side of a photo behind a caption.
 - Press **P** to paint on a transparent layer. Hold Alt to erase. Mask brushes change visibility, while a paint layer adds color. Choose **Project → Start over** for a blank canvas at a chosen size.
@@ -66,6 +67,7 @@ Run `npm test` and `npm run build:site`. For interactive checks run `npm start` 
 ```sh
 node tests/compose-ui.mjs
 node tests/compose-type.mjs
+node tests/compose-cutout.mjs
 node tests/controls.mjs
 node tests/compose-project.mjs
 node tests/compose-document.mjs --stress

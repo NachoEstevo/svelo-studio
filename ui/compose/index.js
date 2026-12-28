@@ -224,6 +224,7 @@ export async function openCompose(ctx,file){
     if(file instanceof Blob)openProject(s,file)
     if(file==='title')s.command('title-example')
     if(file==='type')s.command('type-example')
+    if(file==='cutout')s.command('cutout-example')
     await closed
   }finally{
     lifecycle.abort()

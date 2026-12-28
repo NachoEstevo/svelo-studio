@@ -38,7 +38,7 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173/). No package installation or Blood 
 
 ## Compose with layers
 
-[Put a title behind Fitz Roy](https://svelo.nachoestevo.com/?example=compose) · [Fill letters with a photo](https://svelo.nachoestevo.com/?example=type) · [Layer guide](https://svelo.nachoestevo.com/guide/compose/) · [Keyboard shortcuts and tests](docs/compose.md)
+[Put a title behind Fitz Roy](https://svelo.nachoestevo.com/?example=compose) · [Fill letters with a photo](https://svelo.nachoestevo.com/?example=type) · [Change a portrait background](https://svelo.nachoestevo.com/?example=cutout) · [Layer guide](https://svelo.nachoestevo.com/guide/compose/) · [Keyboard shortcuts and tests](docs/compose.md)
 
 ![Svelo Compose with the title Patagonia between the sky and the summit of Fitz Roy. The layer panel shows the foreground mask, editable type and original photo.](docs/images/compose.jpg)
 

@@ -58,29 +58,40 @@ export function connectCompose(ctx){
   $('compose-open').onclick=()=>ctx.compose()
 }
 
+const examples={
+  compose:{mode:'title',name:'Fitz Roy · Layers',title:'A title behind Fitz Roy',
+    description:'Place a title behind the peaks. Svelo will separate the mountains from the sky on your device and add three editable layers to a new copy.'},
+  type:{mode:'type',name:'Fitz Roy · Type',title:'A mountain inside a word',
+    description:'Use the peaks of Fitz Roy to fill a word. Edit the letters and move the photo inside them independently.'},
+  cutout:{mode:'cutout',name:'Daylight · Cutout',title:'Change a portrait background',
+    description:'Svelo will separate the person on your device. Pick a background color or hide the Backdrop layer to see the cutout.'}
+}
+
 export function composeExample(ctx,example){
   if($('dialog').open)return
-  const type=example==='type'
-  const description=type?'Use the peaks of Fitz Roy to fill a word. Edit the letters and move the photo inside them independently.':
-    'Place a title behind the peaks. Svelo will separate the mountains from the sky on your device and add three editable layers to a new copy.'
-  modal(type?'A mountain inside a word':'A title behind Fitz Roy',`<img src="/assets/photos/1-small.jpg" alt="Fitz Roy at sunrise">
-    <p>${description}</p>
-    <p class="hint">Photo by Andrew Svk. Your current photo and any earlier composition stay untouched.</p>
+  const item=examples[example]
+  const portrait=example==='cutout'
+  const credit=portrait?'Kateryna Hliznitsova':'Andrew Svk'
+  const preview=portrait?'portrait':'1-small'
+  modal(item.title,`<img src="/assets/photos/${preview}.jpg" alt="${portrait?'Daylight portrait':'Fitz Roy at sunrise'}">
+    <p>${item.description}</p>
+    <p class="hint">Photo by ${credit}. Your current photo and any earlier composition stay untouched.</p>
     <button id="cp-demo" class="primary">Open a copy in Compose</button>`)
   const button=$('cp-demo')
   button.onclick=async()=>{
     button.disabled=true
     button.textContent='Opening a copy…'
     try{
-      const response=await fetch('/assets/photos/1.jpg')
+      const response=await fetch(portrait?'/assets/photos/portrait.jpg':'/assets/photos/1.jpg')
       if(!response.ok)throw Error('Could not load the sample photo.')
-      const file=new File([await response.blob()],type?'Fitz Roy · Type.jpg':'Fitz Roy · Layers.jpg',{type:'image/jpeg'})
+      const file=new File([await response.blob()],item.name+'.jpg',{type:'image/jpeg'})
       if(!button.isConnected||!$('dialog').open)return
-      const photo=await ctx.library.add(file,true,{data:newEdits('demo-1'),source:{width:2560,height:1707}})
+      const project=portrait?undefined:{data:newEdits('demo-1'),source:{width:2560,height:1707}}
+      const photo=await ctx.library.add(file,true,project)
       if(!button.isConnected||!$('dialog').open)return ctx.gallery()
       $('dialog').close()
       await ctx.select(photo)
-      if(ctx.photo===photo)await ctx.compose(type?'type':'title')
+      if(ctx.photo===photo)await ctx.compose(item.mode)
     }catch(error){
       button.disabled=false
       button.textContent='Try again'

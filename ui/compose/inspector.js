@@ -118,6 +118,7 @@ function selectionOptions(s){
 }
 function selection(s){
   const {layer:l,prefs:p}=s
+  const cutout=l.type==='image'&&!clipping(s.doc).linked
   return `${selectionOptions(s)}
     ${s.tool!=='brush'?`<div class="cp-tabs">${modes.map(([k,n])=>action('combine-'+k,n+' selection','',n,p.combine===k?'active':'')).join('')}</div>`:''}
     ${l.mask?`<div class="cp-mask-head"><h3>Layer mask</h3>
@@ -126,7 +127,8 @@ function selection(s){
       <div class="cp-row cp-fit">
         ${action('grow','Expand mask','','Grow')+action('shrink','Contract mask','','Shrink')+action('feather','Soften mask edges','','Feather')+action('invert','Invert mask','swap','Invert')}
       </div>
-      <div class="cp-row cp-quick">${action('brush','Refine mask','brush','Refine','outline')}${l.type==='image'&&!clipping(s.doc).linked?action('cutout','Copy visible area onto a new layer','layers','Lift selection','outline'):''}</div>`:
+      <div class="cp-row cp-quick">${action('brush','Refine mask','brush','Refine','outline')}${cutout?action('cutout','Copy visible area onto a new layer','layers','Lift selection','outline'):''}</div>
+      ${cutout?action('backdrop','Place an editable color behind the cutout','fill','Add color backdrop','outline'):''}`:
       '<p>Selections become editable masks. Hidden pixels stay in the original.</p>'}`
 }
 
