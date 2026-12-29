@@ -1,6 +1,7 @@
 import {$,modal,escape,notify,modKey} from '../shell.js'
 import {action,isSelection,toolNames,supportsMask} from './shell.js'
-import {addLayer,addBackdrop,createLayer,removeLayer,duplicateLayer,moveLayer,clipping,toggleClip,clipToNewBase} from '../../lib/compose/document.js'
+import {addLayer,addBackdrop,createLayer,removeLayer,duplicateLayer,moveLayer,
+  clipping,toggleClip,clipToNewBase,replaceClippedPhoto,clippedPhoto} from '../../lib/compose/document.js'
 import {layerBounds} from '../../render/compose/index.js'
 import {developedAsset,newImage} from './media.js'
 import {behindDialog,maskCommand,selectAt,textLayer} from './masks.js'
@@ -8,14 +9,17 @@ import {addPaint} from './paint.js'
 import {exportDialog} from './output.js'
 import {projectDialog,renameDialog,resizeDialog,saveProject} from './project.js'
 
-function placePhoto(s,photo){
-  return s.run('Developing photo',async(signal,progress)=>{
-    const asset=await developedAsset(s.ctx,photo,signal,progress)
+function placePhoto(s,photo,replace=false){
+  const file=photo instanceof File
+  return s.run(file?'Opening photo':'Developing photo',async(signal,progress)=>{
+    const asset=file?photo:await developedAsset(s.ctx,photo,signal,progress)
+    signal.throwIfAborted()
     const layer=await newImage(asset,photo.name,s.doc)
-    await s.load(addLayer(s.doc,layer),'Place from library',signal)
+    const next=replace?replaceClippedPhoto(s.doc,layer):addLayer(s.doc,layer)
+    await s.load(next,replace?'Replace photo':'Place from library',signal)
   })
 }
-function library(s){
+function library(s,replace=false){
   const photos=s.ctx.library.photos
   modal('Place from library',`<div class="cp-library">${photos.map((p,i)=>`<button type="button" data-photo="${i}">
     <img loading="lazy" src="${escape(p.thumb)}" alt=""><span>${escape(p.name)}</span></button>`).join('')}</div>`,'cp-modal cp-library-modal')
@@ -23,19 +27,32 @@ function library(s){
     const el=e.target.closest('button')
     if(!el)return
     $('dialog').close()
-    placePhoto(s,photos[+el.dataset.photo])
+    placePhoto(s,photos[+el.dataset.photo],replace)
   }
 }
 
-function place(s,all){
+function replaceFromFile(s){
+  const input=$('cp-replacement'),id=clippedPhoto(s.doc)?.id
+  input.onchange=()=>{
+    const file=input.files[0]
+    input.value=''
+    if(file&&id&&id===clippedPhoto(s.doc)?.id&&!s.signal.aborted&&!s.leaving)placePhoto(s,file,true)
+  }
+  input.click()
+}
+
+function place(s,mode){
+  const replace=mode==='replace-photo',all=mode==='add'
   const items=[['image','Choose image…','image'],['library','Place from library','grid'],['developed','Latest edit from Develop','edit']]
   if(all)items.push(['text','Text','type'],['new-paint','Paint','paint'],['fill','Color fill','fill'],['adjustment','Adjustment','edit'])
-  modal(all?'Add a layer':'Place photo',`<div id="cp-add-menu">${items.map(([cmd,title,glyph])=>action(cmd,title,glyph,title)).join('')}</div>`,'cp-modal')
+  modal(all?'Add a layer':replace?'Replace photo':'Place photo',`<div id="cp-add-menu">${items.map(([cmd,title,glyph])=>action(cmd,title,glyph,title)).join('')}</div>`,'cp-modal')
   $('cp-add-menu').onclick=e=>{
     const cmd=e.target.closest('[data-cmd]')?.dataset.cmd
     if(!cmd)return
     $('dialog').close()
-    if(cmd==='image')$('cp-images').click()
+    if(cmd==='image')replace?replaceFromFile(s):$('cp-images').click()
+    else if(cmd==='library')library(s,replace)
+    else if(cmd==='developed')placePhoto(s,s.ctx.photo,replace)
     else s.command(cmd)
   }
 }
@@ -114,8 +131,7 @@ export function command(s,cmd){
     case 'export':return exportDialog(s)
     case 'help':return help()
     case 'undo':case 'redo':return s.step(cmd)
-    case 'add':case 'image':return place(s,cmd==='add')
-    case 'library':return library(s)
+    case 'add':case 'image':case 'replace-photo':return place(s,cmd)
     case 'developed':return placePhoto(s,s.ctx.photo)
     case 'behind':return behindDialog(s)
     case 'photo-type':return photoType(s)

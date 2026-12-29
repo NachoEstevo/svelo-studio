@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFile} from 'node:fs/promises'
 import {createDocument,createLayer,clipToNewBase,clipping,toggleClip,addLayer,moveLayer,isolateLayer,addBackdrop,
-  selectLayer,removeLayer,activeLayer,duplicateLayer,updateLayer,packComposition,readComposition} from '../lib/compose/document.js'
+  selectLayer,removeLayer,activeLayer,duplicateLayer,updateLayer,packComposition,readComposition,
+  clippedPhoto,replaceClippedPhoto} from '../lib/compose/document.js'
 
 const asset=new Blob([await readFile(new URL('../assets/photos/1-small.jpg',import.meta.url))],{type:'image/jpeg'})
 const source=createDocument(createLayer('image',{asset,id:'mountain',width:350,height:233}))
@@ -11,6 +12,29 @@ const paper=createLayer('fill',{id:'paper'})
 const doc=clipToNewBase(source,type,paper)
 const ids=d=>d.layers.map(l=>l.id)
 const assertPair=(d,i)=>assert.equal(d.layers[i+1].clipTo,d.layers[i].id)
+
+test('Swapping a clipped image preserves the editable base and relative framing across orientations',async()=>{
+  const moved=updateLayer(doc,'mountain',{x:94,y:60,rotation:15,flipX:true,scale:1.3,opacity:.6})
+  const portrait=createLayer('image',{width:1600,height:2131,name:'Portrait',
+    asset:new Blob([await readFile(new URL('../assets/photos/portrait.jpg',import.meta.url))],{type:'image/jpeg'})})
+  const changed=replaceClippedPhoto(moved,portrait)
+  const image=activeLayer(changed)
+  assert.equal(changed.layers[1],moved.layers[1])
+  assert.equal(image.id,'mountain')
+  assert.equal(image.asset,portrait.asset)
+  assert.equal(image.scale*image.width,350*1.3)
+  assert.deepEqual([image.x,image.y,image.rotation,image.flipX,image.opacity],[94,60,15,true,.6])
+  assertPair(changed,1)
+  const restored=await readComposition(await packComposition(changed))
+  assert.equal(clippedPhoto(restored).name,'Portrait')
+  const back=replaceClippedPhoto(changed,activeLayer(source))
+  assert.equal(activeLayer(back).scale,1.3)
+  for(const patch of [{locked:true},{visible:false},{mask:new Blob(['x'],{type:'image/png'})}]){
+    const skip=updateLayer(doc,'mountain',patch)
+    assert.equal(replaceClippedPhoto(skip,portrait),skip)
+  }
+  assert.equal(clippedPhoto(source),undefined)
+})
 
 test('A backdrop goes below a masked photo and preserves the source, mask and neighboring layers',()=>{
   const mask=new Blob(['mask'],{type:'image/png'})

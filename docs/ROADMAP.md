@@ -40,8 +40,8 @@
 
 1. **Layer groups.** Extend clipping pairs to support several related elements. Check group opacity against a flattened reference, then test drag ordering, undo, archive round trips and memory use with nested images.
 2. **Color-managed composition.** Decide on a high-precision working space and blending rules. Verify wide-gamut edges, partial transparency and out-of-sRGB gradients against a numerical reference before offering a P3 or 16-bit export in Compose.
-3. **Editable source updates.** Preview a newer Develop edit under the original layer mask. Require an explicit alignment check when a crop or lens correction changes. Retain a recoverable previous version.
-4. **Selection detail.** Compare fine hair, backlit branches and semi-transparent edges against independently annotated images. Measure visible halos on both light and dark backgrounds at export size.
+3. **Editable source updates.** Extend [photo replacement](compose-render.md#photo-in-text) to images with a mask painted directly on the photo. Compare a new Develop edit with the prior version and check alignment when crop or lens correction changes.
+4. **Selection detail.** Extend the [portrait measurements](compose-matte.md) to fine branches, reflections and translucent fabric. Measure visible halos and background color spill on both light and dark backdrops at export size.
 
 ### 1. Photographs that still need manual correction
 

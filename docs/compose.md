@@ -19,9 +19,15 @@ Choose **Open a copy in Compose**. Svelo renders the sample photo and estimates 
 - Press **L** and choose **Linear gradient** to blend a second exposure into the first. Drag from the visible side toward the transparent side. Choose **Radial gradient** to fade out from the center. A solid color fill with a gradient mask can also darken one side of a photo behind a caption.
 - Press **P** to paint on a transparent layer. Hold Alt to erase. Mask brushes change visibility, while a paint layer adds color. Choose **Project → Start over** for a blank canvas at a chosen size.
 
+![Daylight portrait with an editable mask and a sand-colored backdrop on a separate layer](images/compose-cutout.jpg)
+
+Daylight portrait by [Kateryna Hliznitsova](../assets/photos/sources.md). The sample keeps natural stray hairs. Inspect the original background color between the strands when choosing a contrasting fill.
+
 ## Fill a word with a photo
 
 [Open an editable example](https://svelo.nachoestevo.com/?example=type) or select a photo and choose **Photo in text**. Start with a short word in a heavy typeface. Select the photo to move it inside the letters, or select the text to edit the word. Choose **Transparent** in the setup dialog on a single image to export the title as a cutout.
+
+To use your own shot in the example, click **Replace photo…** in Properties. Choose a local file or an edited photo from the library. Develop a RAW in the library first. The photo stays clipped to the editable letters. Drag it into position and export **Clipping pair only** to leave the paper out.
 
 ![The letters WILD filled with the peaks of Fitz Roy over a paper background](images/compose-type.jpg)
 

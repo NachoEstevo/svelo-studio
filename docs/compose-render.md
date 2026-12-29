@@ -15,6 +15,8 @@ Compose renders in 8-bit sRGB. Develop the RAW and adjust highlight recovery, ca
 
 Select a photo and choose **Photo in text**. Enter a title and choose a background. Select the photo to move it inside the letters, or select the text layer beneath it to change the title. A transparent background carries through to PNG. Paper or Charcoal adds an editable fill.
 
+**Replace photo…** swaps the upper photo while keeping its offset, rotation, flips, opacity and scale relative to filling the canvas. Repeated swaps between portrait and landscape keep the same relative zoom. Both layers must be visible. The upper image must be unlocked and free of its own layer mask. The lower silhouette can have a mask. Undo restores the previous photo.
+
 To make a clipping mask manually, place the layer you want to show directly above the shape that should contain it. Choose **Clip to layer below**. The lower layer supplies the silhouette, including soft edges, mask, outline and shadow. The upper layer supplies color. Lowering its opacity reveals the base. Hiding the base hides both layers. **Release clipping mask** separates the pair.
 
 A clipping mask links two adjacent layers. Nested pairs and adjustment layers are excluded. All 16 blend modes work inside the pair. With white text, a dark outline and a photo above it, try Multiply to keep the outline dark. The renderer applies the base layer's opacity and blend mode once to the combined pair. Normal uses a single additional tile. Other upper blend modes use a second tile and WebGL 2 to preserve partial coverage.

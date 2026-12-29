@@ -39,6 +39,17 @@ async function check(page,mobile){
   assert.equal(new URL(page.url()).search,'')
   assert.deepEqual(await names(),['Daylight · Cutout','Backdrop'])
   await checkEdge([220,199,172])
+  if(mobile){
+    for(const [width,height] of [[568,320],[700,390],[844,390],[810,690],[390,844]]){
+      await page.setViewportSize({width,height})
+      await settle()
+      const reachable=await el('[data-grip=rotate]').evaluate(handle=>{
+        const r=handle.getBoundingClientRect()
+        return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===handle
+      })
+      assert.ok(reachable,'Rotation handle obscured at '+width+' × '+height)
+    }
+  }
   if(process.env.QA_DIR)await page.screenshot({path:process.env.QA_DIR+'/cutout-'+page.viewportSize().width+'.jpg',quality:91})
 
   await run('undo')

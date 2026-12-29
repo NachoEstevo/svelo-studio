@@ -87,7 +87,9 @@ export function createBoard(s){
   function layout(){
     const w=board.clientWidth,h=board.clientHeight
     if(!w||!h)return
-    const pad=w<500||h<380?19:46
+    const compact=w<500||h<380
+    const pad=compact?19:46
+    frame.classList.toggle('cp-compact',compact)
     const {doc}=s
     if(view.fit){
       view.k=Math.max(.0001,Math.min((w-2*pad)/doc.width,(h-2*pad)/doc.height))

@@ -94,6 +94,7 @@ export function shell(name){
     </div>
   </div>
   <input hidden type="file" multiple id="cp-images" accept="${imageTypes}">
+  <input hidden type="file" id="cp-replacement" accept="${imageTypes}">
   <input hidden type="file" id="cp-archive" accept=".svelo-compose">`
 }
 
