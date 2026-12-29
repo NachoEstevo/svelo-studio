@@ -34,9 +34,12 @@ function infer(runner,tensor){
   return rgb
 }
 
+export function prepareGenerator(){
+  return session??=Promise.all([reconstructionEngine(),modelRunner(base,'reconstruct')])
+}
+
 export async function generate(pixels,holes,box,count){
-  session??=Promise.all([reconstructionEngine(),modelRunner(base,'reconstruct')])
-  const [engine,runner]=await session
+  const [engine,runner]=await prepareGenerator()
   const {width,height,w,h}=box,x=box.left-box.x,y=box.top-box.y
   const size=Math.max(width,height)
   const view={edge:64,size,x:Math.round((width-size)/2),y:Math.round((height-size)/2)}

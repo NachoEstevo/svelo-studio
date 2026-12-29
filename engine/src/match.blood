@@ -16,16 +16,19 @@ pub fn match_patch(bytes: [u8], words: [u16], offsets: [u32], taps: [f64],
     for i in 0..(candidates.len()/2) {
         let start = candidates[2*i].to_u64()
         let priority = candidates[2*i+1]
-        // The squared weighted mean is bounded by the weighted mean of
-        // squares. Even perfect bias correction can remove at most 40%
-        // of the final error. Leave a small tolerance for roundoff.
-        let limit = (best/priority-floor)/0.599999
-        if limit < 0.0 { continue }
+        // Leave a small tolerance for roundoff near a tied score.
+        let cutoff = (best/priority-floor)*1.0000001
+        if cutoff < 0.0 { continue }
         let red: f64 = 0.0
         let green: f64 = 0.0
         let blue: f64 = 0.0
         let cost: f64 = 0.0
         let skip = false
+        // Minimize over every possible remaining RGB difference. For
+        // weighted sum S so far and unseen weight W, the lowest possible
+        // final error is cost - |S|²/(total/0.4 - W). Update that divisor
+        // as taps become known and check the bound every eight samples.
+        let denom = 1.5*total
         for j in 0..offsets.len() {
             let k = start+offsets[j].to_u64()
             let p = 4*j
@@ -46,7 +49,8 @@ pub fn match_patch(bytes: [u8], words: [u16], offsets: [u32], taps: [f64],
             green += b*weight
             blue += c*weight
             cost += weight*(a*a+b*b+c*c)
-            if cost > limit {
+            denom += weight
+            if j%8 == 7 && (cost-cutoff)*denom > red*red+green*green+blue*blue {
                 skip = true
                 break
             }
