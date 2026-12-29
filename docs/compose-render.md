@@ -9,7 +9,7 @@ Use **Export** in Compose to create a flattened copy. Keep the layered project i
 - **Download** saves a file through the browser. Browsers that support folder access also offer **Choose folder**. If a name is taken, Svelo adds a number.
 - **Send to Develop** adds the rendered image to the local library. The composition stays open. When you return to Develop, the original photo is still selected.
 
-Compose renders in 8-bit sRGB. Develop the RAW and adjust highlight recovery, camera profile and white balance before placing a photo. The flattened files carry sRGB color tags. Scene-linear RAW data, Develop history and editable layers stay outside the exported image.
+The canvas and standard exports use 8-bit sRGB. Choose [PNG 16-bit](compose-deep.md) for linear compositing with alpha in sRGB or Display P3. Develop the RAW and adjust highlight recovery, camera profile and white balance before placing a photo. The flattened files carry the chosen color tag. Scene-linear RAW data, Develop history and editable layers stay outside the exported image.
 
 ## Photo in text
 

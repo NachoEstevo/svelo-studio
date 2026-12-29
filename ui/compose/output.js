@@ -2,6 +2,7 @@ import {saveToFolder} from '../../lib/folder-output.js'
 import {exportBase} from '../../lib/project-batch.js'
 import {isolateLayer} from '../../lib/compose/document.js'
 import {outputLimit,outputSize} from '../../render/compose/output.js'
+import {deepLimit,exportDeep} from '../../render/compose/deep.js'
 import {createCompositor} from '../../render/compose/index.js'
 import {destination,download,pickDestination} from '../dialogs.js'
 import {escape,modal} from '../shell.js'
@@ -24,13 +25,19 @@ function fields(name,edge,isolated){
     </div></label>
     <div class="cp-out-pair">
       <label>Format<select name="format">
-        <option value="png">PNG</option><option value="jpeg">JPEG</option>
+        <option value="png">PNG</option><option value="png16">PNG 16-bit</option><option value="jpeg">JPEG</option>
       </select></label>
       <label>Size<select name="edge">
         <option value="0">Full resolution</option>
         ${sizes.map(size=>`<option value="${size}">${size} px long edge</option>`).join('')}
         <option value="-1">Custom</option>
       </select></label>
+    </div>
+    <div hidden id="cp-out-deep">
+      <label>Color space<select name="colorSpace">
+        <option value="srgb">sRGB</option><option value="display-p3">Display P3</option>
+      </select></label>
+      <p class="hint">Layers blend in linear light. Colors and blends can differ from the 8-bit preview. Existing 8-bit layers keep their original precision.</p>
     </div>
     <label hidden>Long edge in pixels
       <input type="number" name="pixels" min="1" max="${edge}" value="${Math.min(1600,edge)}" required>
@@ -65,12 +72,15 @@ function preview(doc,sources,target){
 
 async function deliver(s,doc,options,signal,onProgress){
   const {name,folder,develop}=options
-  const sources=new Map()
   let blob
-  try{
-    await prepare(sources,doc,signal,true,options.maxEdge)
-    blob=await s.renderer.exportImage(doc,sources,{...options,signal,onProgress})
-  }finally{discardUnused(sources)}
+  if(options.bitDepth===16)blob=await exportDeep(doc,{...options,signal,onProgress})
+  else{
+    const sources=new Map()
+    try{
+      await prepare(sources,doc,signal,true,options.maxEdge)
+      blob=await s.renderer.exportImage(doc,sources,{...options,signal,onProgress})
+    }finally{discardUnused(sources)}
+  }
   signal.throwIfAborted()
   if(develop){
     const photo=await s.ctx.library.add(new File([blob],name,{type:blob.type}),false)
@@ -95,7 +105,7 @@ export function exportDialog(s){
   const form=document.getElementById('cp-out'),dialog=form.closest('dialog')
   const find=id=>form.querySelector('#cp-out-'+id)
   const controls=form.elements
-  const {filename,format,pixels,quality,matte}=controls
+  const {filename,format,pixels,quality,matte,colorSpace}=controls
   const send=find('develop'),save=find('save'),error=find('error')
   const folder=()=>find('destination')?.value==='folder'
   const longEdge=()=>controls.edge.value==='-1'?Number(pixels.value):Number(controls.edge.value)
@@ -109,18 +119,20 @@ export function exportDialog(s){
       output=next
     }
     const {width,height}=outputSize(doc,longEdge())
-    const jpeg=format.value==='jpeg'
+    const jpeg=format.value==='jpeg',deep=format.value==='png16'
     const custom=controls.edge.value==='-1'
     pixels.disabled=pixels.closest('label').hidden=!custom
     find('size').textContent=width+' × '+height+' px'
-    find('space').textContent=jpeg?'sRGB · 8-bit · Flattened':'sRGB · 8-bit · Alpha'
+    find('space').textContent=deep?colorSpace.selectedOptions[0].textContent+' · 16-bit · Alpha':
+      jpeg?'sRGB · 8-bit · Flattened':'sRGB · 8-bit · Alpha'
     find('ext').textContent=jpeg?'.jpg':'.png'
     find('jpeg').hidden=!jpeg
+    find('deep').hidden=!deep
     find('quality').textContent=quality.value+'%'
     find('hex').textContent=matte.value.toUpperCase()
     thumbnail.style.background=jpeg?matte.value:''
     save.textContent=folder()?'Choose folder…':'Download'
-    error.textContent=outputLimit('image/'+format.value,width,height)
+    error.textContent=deep?deepLimit(output,longEdge()):outputLimit('image/'+format.value,width,height)
     save.disabled=send.disabled=!!error.textContent
   }
   form.oninput=update
@@ -132,9 +144,11 @@ export function exportDialog(s){
   }
   async function submit(develop){
     const selected=output
+    const deep=format.value==='png16'
     const base=filename.value.trim().replace(/\.(?:jpe?g|png)$/i,'')
     const options={
-      type:'image/'+format.value,quality:Number(quality.value)/100,maxEdge:longEdge(),matte:matte.value,
+      type:deep?'image/png':'image/'+format.value,quality:Number(quality.value)/100,maxEdge:longEdge(),matte:matte.value,
+      bitDepth:deep?16:8,colorSpace:deep?colorSpace.value:'srgb',
       name:exportBase(base||(selected===doc?basename:layerName))+find('ext').textContent,develop
     }
     if(!develop&&folder()){

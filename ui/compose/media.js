@@ -139,8 +139,14 @@ export async function prepare(sources,doc,signal,full=false,maxEdge=0) {
 // The original photo and Develop history stay in the library.
 export async function developedAsset(ctx,photo,signal,onProgress) {
   const options={type:'image/png',maxEdge:0,signal,onProgress}
-  if(photo===ctx.photo)return ctx.exportPhoto(options)
   const data=photo.data
+  // Preserve high-depth Develop revisions in the immutable layer itself.
+  // Later exports and portable projects cannot recover a quantized snapshot.
+  if(['rgb16','p3-16','scene','p3'].includes(data?.process)){
+    options.bitDepth=16
+    options.colorSpace=data.process==='rgb16'?'srgb':'display-p3'
+  }
+  if(photo===ctx.photo)return ctx.exportPhoto(options)
   const settings=data?copySettings(data.history[data.cursor].settings):defaults()
   const raw=await loadPhoto(ctx.library,photo,{signal})
   let source

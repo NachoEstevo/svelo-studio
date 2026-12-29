@@ -44,7 +44,9 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173/). No package installation or Blood 
 
 Press **Shift C** to move between the RAW editor and Compose. The first visit renders your current Develop edit, including its crop, local masks and repairs. Change the type, lift a person into a separate layer, paint on transparency or drag a gradient across a second photo. Use one of 16 blend modes and place an adjustment above the layers you want it to affect.
 
-**Save both parts of a RAW project.** The [Develop project](docs/project.md) keeps the original and its edit history. The [composition file](docs/compose-document.md) keeps the layers, placed images and masks. Compose uses 8-bit sRGB and [exports](docs/compose-render.md) transparent PNG or JPEG. Choose Develop for 16-bit or Display P3 output from the original.
+**Save both parts of a RAW project.** The [Develop project](docs/project.md) keeps the original and its edit history. The [composition file](docs/compose-document.md) keeps the layers, placed images and masks. [Standard export](docs/compose-render.md) offers transparent PNG and JPEG. [PNG 16-bit](docs/compose-deep.md) blends supported stacks in linear light and delivers sRGB or Display P3 with alpha. The interactive canvas uses an 8-bit sRGB preview.
+
+Press **Cmd/Ctrl K** to find a tool. In Compose, **Cmd/Ctrl G** groups a range of layers. Set its opacity once, mask a local adjustment and refine smart selections with **High detail**. In Develop, try **Patch → Auto → Snap new strokes to wires** for thin cables.
 
 ## Develop a RAW
 

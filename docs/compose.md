@@ -44,6 +44,7 @@ The layer icon in the filmstrip and **Library → Layers** reopen local composit
 | Original camera file and Develop history | `.svelo` |
 | Current layers, masks and placed photos, including hidden content | `.svelo-compose` |
 | Finished 8-bit sRGB composite | PNG for alpha or JPEG with a chosen background |
+| High-precision composite with alpha | [Export PNG 16-bit in sRGB or Display P3](compose-deep.md) |
 | High-precision photo before compositing | Export 16-bit PNG or TIFF in Develop |
 
 Compose uses a rendered snapshot. Later edits in Develop can be added from **Project → Add latest edit from Develop**. Session undo ends when you leave Compose. The layer project does not include RAW sensor data, an undo timeline or font files.
