@@ -1,9 +1,10 @@
 import {patchPins} from '../lib/patch.js'
+import {snapWire} from '../lib/wire-snap.js'
 import {wireSignal} from '../lib/wire-signal.js'
 
 // Compare three rendered frames in the same color space. The clean frame
 // supplies ground truth including the detail outside the injected defects.
-export async function measureRepairs(renderer,display,file,wireDetail=true,wireWidth=10) {
+export async function measureRepairs(renderer,display,file,wireDetail=true,wireWidth=10,snap=false,offset=.9) {
   const image=await createImageBitmap(file)
   const source=document.createElement('canvas'),copy=document.createElement('canvas')
   const scale=Math.min(1,1280/Math.max(image.width,image.height))
@@ -35,7 +36,7 @@ export async function measureRepairs(renderer,display,file,wireDetail=true,wireW
       if(n)c.lineTo(x*w,y*h)
       else c.moveTo(x*w,y*h)
       // A hand-drawn centerline can miss the wire by a fraction of a pixel.
-      points.push([x,y+.9*Math.sin(t*Math.PI*7)/h])
+      points.push([x,y+offset*Math.sin(t*Math.PI*7)/h])
     }
     c.stroke()
     add(points,wireWidth/2)
@@ -49,7 +50,10 @@ export async function measureRepairs(renderer,display,file,wireDetail=true,wireW
     add([[x,y]],6)
   }
   renderer.setSource(source)
-  for(const mark of heals)mark.wireSignal=wireSignal(mark,source)
+  for(const mark of heals){
+    if(snap)Object.assign(mark,snapWire(mark,source))
+    mark.wireSignal=wireSignal(mark,source)
+  }
   const marked=frame([]),fixed=frame(heals)
   const error=(p,j)=>Math.abs(p[j]-clean[j])+Math.abs(p[j+1]-clean[j+1])+Math.abs(p[j+2]-clean[j+2])
   let before=0,after=0,rest=0

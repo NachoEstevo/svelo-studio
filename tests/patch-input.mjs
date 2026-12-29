@@ -93,6 +93,7 @@ async function exercise(page) {
   await page.waitForFunction(()=>document.querySelector('#filename').textContent==='Crossed wires.png')
   await loc('#zoom').selectOption('100')
   await key('q')
+  assert.equal(await loc('#patch-snap').isChecked(),false)
   const width=loc('#patch-controls input[aria-label="Width (px) value"]')
   await width.fill('8')
   await width.press('Enter')
@@ -204,6 +205,14 @@ async function exercise(page) {
   const both=await marks()
   assert.deepEqual(both.map(h=>h.radius),[14/1.28,14/1.28])
   assert.ok(both[0].wireSignal?.[1]<-.035&&both[1].wireSignal?.[1]>.035)
+  await loc('#patch-snap').check()
+  await loc('#patch-pins').uncheck()
+  await drag('#surface',.08,243/640,.92,243/640)
+  const snapped=await marks()
+  assert.deepEqual(snapped.slice(0,2),both)
+  assert.ok(Math.abs(snapped[2].y*640-240)<.25)
+  await key('Control+z')
+  assert.deepEqual(await marks(),both)
   assert.deepEqual(errors,[])
   return {mean:clean.mean,edge:clean.edge}
 }

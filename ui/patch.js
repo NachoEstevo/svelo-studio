@@ -47,6 +47,12 @@ export function patchPanel(area,ctx,current,update) {
     source.setAttribute('aria-pressed',pick)
     source.onclick=()=>{ctx.patchSource=pick?null:current;ctx.refresh()}
   }
+  if(active&&target.mode==='auto'){
+    choose.insertAdjacentHTML('beforeend','<label><input id="patch-snap" type="checkbox"> Snap new strokes to wires</label>')
+    const snap=choose.querySelector('#patch-snap')
+    snap.checked=!!ctx.snapWire
+    snap.onchange=()=>{ctx.snapWire=snap.checked;ctx.refresh()}
+  }
   const px=2*scale(ctx)
   const pixels=r=>Math.max(1,Math.round(px*r))
   const width={width:pixels(target.radius)}
@@ -80,6 +86,7 @@ export function patchHint(ctx,current) {
   if(current && ctx.patchSource===current) return 'Click clean texture to place the source.'
   if(current && mode!=='auto')return 'Drag the colored pin or Alt-click to set the source. '+(mode==='heal'?'Heal matches local color.':'Clone copies exact texture.')
   if(mode!=='auto')return 'Mark the area first. Then move the colored pin to choose clean texture.'
+  if(ctx.snapWire)return 'Use a 2–16 px brush. Release to center the stroke on a distinct wire.'
   return ctx.patchLine?'Drag from end to end along a wire. Set the width just wider than the wire.':
     'Paint over a wire or tap a blemish. Keep the brush just wider than the mark.'
 }
@@ -173,7 +180,7 @@ export function paintPatch(ctx,view,e,rect,current) {
       if(settings!==ctx.s || ctx.opticTool!=='patch')return
       if(canceled){draft?.removeAttribute('d');return}
       const patch={...stroke(),mode,radius,feather,opacity,match,enabled:true,wireDetail:true}
-      ctx.fitWire(patch)
+      ctx.fitWire(patch,ctx.snapWire)
       ctx.healIndex=settings.heals.push(patch)-1
       ctx.commit('Add patch')
       ctx.refresh()
