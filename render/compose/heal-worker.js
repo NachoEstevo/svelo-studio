@@ -4,12 +4,13 @@ self.onmessage=async({data})=>{
   try{
     // Let the browser fetch the repair modules and decode the original
     // while Generate loads its model. Both paths reuse one initialization.
-    let ready
-    if(data.options?.generate){
+    function prepare(){
       importScripts('../../assets/subject/tflite_web_api_cc_simd.js')
-      ready=import('./generate.js').then(({prepareGenerator})=>prepareGenerator())
+      return import('./generate.js').then(({prepareGenerator})=>prepareGenerator())
     }
-    const repair=import('./heal-patch.js').then(({makeRepair})=>makeRepair(data.asset,data.mask,data.options))
+    let ready
+    if(data.options?.generate)ready=prepare()
+    const repair=import('./heal-patch.js').then(({makeRepair})=>makeRepair(data.asset,data.mask,data.options,prepare))
     const [patch]=await Promise.all([repair,ready])
     self.postMessage(patch)
   }catch(error){

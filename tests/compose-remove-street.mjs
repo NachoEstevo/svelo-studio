@@ -3,6 +3,7 @@
 // Put instances_val2017.json alongside the JPEG folder, or set COCO_INSTANCES.
 // STREET_OUTPUT saves rows and before/smooth/texture/generated crops.
 // STREET_PAIRED=1 also saves the corresponding known-background crops.
+// STREET_AUTO=1 records Auto's choice without including it in engine timings.
 // Set STREET_BASELINE=1 to skip generation. Exclude first call from warm timings.
 // STREET_NEUTRAL=1 zeros scene logits only. Use a separate STREET_OUTPUT
 // directory for these neutral-* controls. Their timings include interception.
@@ -40,7 +41,7 @@ const prefix=neutral?'neutral-':planarOff?'no-planes-':''
 if(planarOff)assert.ok(!neutral&&modes.includes('generate'))
 if(neutral)assert.ok(modes.includes('generate'),'STREET_NEUTRAL requires Generate.')
 
-async function measure({id,polygons,shift,modes,save,offset}){
+async function measure({id,polygons,shift,modes,save,offset,auto}){
   const {repair}=await import('/render/compose/heal-patch.js')
   const {source,mask,clean,inside}=await window.streetInput({id,polygons,shift})
   const {width,height,pixels}=source,alpha=mask.pixels
@@ -109,6 +110,11 @@ async function measure({id,polygons,shift,modes,save,offset}){
     return {ms,rgb:rgb/(3*covered),outside:outside/(3*covered),g1:gradient(1),g4:gradient(4),line:line(frame.data)}
   }
   const scores={}
+  if(auto){
+    const {autoFill}=await import('/lib/compose/auto-fill.js')
+    scores.choice=autoFill(source,mask,3).fill
+    if(!modes.includes(scores.choice))throw Error('Unavailable Auto fill')
+  }
   // Rotate execution order while keeping preview columns fixed.
   for(let i=0;i<modes.length;i++){
     const mode=modes[(offset+i)%modes.length]
@@ -178,7 +184,7 @@ try{
   for(const [id,annotation,dx] of samples[split]){
     const person=annotations.find(a=>a.id===annotation)
     assert.ok(person?.image_id===id&&person.category_id===1&&!person.iscrowd)
-    const params={id,polygons:person.segmentation,modes,save:!!out,offset:rows.length}
+    const params={id,polygons:person.segmentation,modes,save:!!out,auto:process.env.STREET_AUTO==='1',offset:rows.length}
     const {area,scores,crop}=await page.evaluate(measure,{...params,shift:0})
     if(neutral||planarOff)assert.ok(overridden,'Control override was not applied.')
     const paired=await page.evaluate(measure,{...params,shift:dx,save:!!out&&process.env.STREET_PAIRED==='1'})

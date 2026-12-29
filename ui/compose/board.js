@@ -93,6 +93,15 @@ export function createBoard(s){
         tinted=s.stroke||s.removeBrush?null:key
         const display=tintMask(removal||s.stroke||s.sources.get(l.mask),removal?'#ff5062':undefined,tint.firstElementChild)
         if(display!==tint.firstElementChild)tint.replaceChildren(display)
+        const shield=removal&&(s.removeBrush?s.removeShield:s.removal.protection)
+        const overlay=tint.children[1]
+        if(shield){
+          const protectedArea=tintMask(shield,'#50e5d1',overlay)
+          if(protectedArea!==overlay){
+            overlay?.remove()
+            tint.append(protectedArea)
+          }
+        }else overlay?.remove()
       }
       Object.assign(tint.style,{...pos,transform:pos.transform+' scale('+(l.flipX?-1:1)+','+(l.flipY?-1:1)+')'})
     }else if(tint.firstElementChild){

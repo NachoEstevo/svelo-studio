@@ -1,3 +1,4 @@
+import {removalLimit,removalBounds,smaller} from '../../lib/compose/remove-limit.js'
 import {filterAlpha} from '../../lib/compose/selection-filter.js'
 import {fillTexture} from '../../lib/compose/texture-fill.js'
 import {heal} from '../../lib/compose/heal.js'
@@ -5,27 +6,11 @@ import {createPng16} from '../../lib/png16.js'
 import {removeAlpha} from './remove-mask.js'
 import {loadSources} from './deep-source.js'
 
-const smaller='Select a smaller object. Try one area at a time.'
 const border='Leave a little clean space between the selection and each edge.'
 
-function region(source,mask,margin){
+function region(source,margin,bounds){
   const {width,height}=source
-  let l=width,t=height,r=0,b=0
-  const sx=width/mask.width,sy=height/mask.height,threshold=mask.max*.125
-  for(let y=0;y<mask.height;y++)for(let x=0;x<mask.width;x++){
-    if(mask.pixels[4*(y*mask.width+x)+3]<threshold)continue
-    l=Math.min(l,x*sx)
-    t=Math.min(t,y*sy)
-    r=Math.max(r,(x+1)*sx)
-    b=Math.max(b,(y+1)*sy)
-  }
-  if(l>=r||t>=b)throw Error('Select the object you want to remove first.')
-  // Legacy Heal compensates for matte resolution and blurs three pixels.
-  // Remove uses the requested native margin plus two pixels of feather.
-  const pad=margin===undefined?Math.min(8,Math.ceil(Math.max(sx,sy)))+3:margin+2
-  const left=Math.floor(l)-pad,top=Math.floor(t)-pad
-  const w=Math.ceil(r)+pad-left,h=Math.ceil(b)+pad-top
-  if(w>1200||h>1200)throw Error(smaller)
+  const {left,top,w,h}=bounds
   // Texture checks three pixels past each hole. The outermost row and
   // column of Remove's feather are already clear, so two more suffice.
   // Keep the original clearance for Heal's different blur footprint.
@@ -38,7 +23,7 @@ function region(source,mask,margin){
   }
   const x=Math.max(0,left-mx),y=Math.max(0,top-my)
   return {x,y,width:Math.min(width,left+w+mx)-x,height:Math.min(height,top+h+my)-y,
-    left,top,w,h,pad,sx,sy,threshold}
+    ...bounds}
 }
 
 function legacyAlpha(mask,box){
@@ -62,7 +47,12 @@ export function repair(source,mask,options){
   if(margin!==undefined&&(!Number.isInteger(margin)||margin<0||margin>32)){
     throw Error('Choose a whole-pixel margin from 0 to 32.')
   }
-  const box=region(source,mask,margin)
+  return fill(source,mask,options,removalBounds(source,mask,margin))
+}
+
+function fill(source,mask,options,bounds){
+  const margin=options?.margin
+  const box=region(source,margin,bounds)
   if(options?.generate){
     // Center a square around the hole. Shift at the frame boundaries so
     // real pixels take precedence over padding on the shorter dimension.
@@ -73,7 +63,7 @@ export function repair(source,mask,options){
     box.y=Math.max(0,Math.min(source.height-size,Math.round(box.top+(box.h-size)/2)))
   }
   const {x,y,width,height,left,top,w,h}=box
-  const alpha=margin===undefined?legacyAlpha(mask,box):removeAlpha(mask,box,margin)
+  const alpha=margin===undefined?legacyAlpha(mask,box):removeAlpha(mask,box,margin,options?.protection)
   // Exclude the entire feather from the donor search. A partly covered
   // pixel can still contain the object's color.
   const holes=new Uint8Array(width*height)
@@ -84,7 +74,7 @@ export function repair(source,mask,options){
     count++
   }
   if(!count)throw Error('This selection is too thin to repair.')
-  if(count>Math.min(500000,.2*source.width*source.height))throw Error(smaller)
+  if(count>removalLimit(source))throw Error(smaller)
   const pixels=new source.pixels.constructor(4*width*height)
   for(let j=0;j<height;j++){
     const start=4*((j+y)*source.width+x)
@@ -95,7 +85,7 @@ export function repair(source,mask,options){
   }
   if(options?.generate){
     return import('./generate.js').then(async({generate})=>{
-      await generate(pixels,holes,box,count)
+      await generate(pixels,holes,box,count,options.variation)
       return overlay(box,pixels,holes,alpha,source.max)
     })
   }
@@ -119,15 +109,26 @@ function overlay(box,pixels,holes,alpha,max){
   return {pixels:output,x:left,y:top,width:w,height:h}
 }
 
-export async function makeRepair(asset,mask,options){
-  const sources=await loadSources(new Set([mask,asset]))
-  const source=sources.get(asset)
-  const {x,y,width,height,pixels}=await repair(source,sources.get(mask),options)
+export async function makeRepair(asset,mask,options,prepare){
+  const files=new Set([mask,asset])
+  if(options?.protection)files.add(options.protection)
+  const sources=await loadSources(files)
+  const source=sources.get(asset),selection=sources.get(mask)
+  let choice,bounds
+  if(options?.auto){
+    const {autoFill}=await import('../../lib/compose/auto-fill.js')
+    bounds=removalBounds(source,selection,options.margin)
+    choice=autoFill(source,selection,options.margin,bounds)
+    options={...options,generate:choice.fill==='generate',texture:choice.fill==='texture'}
+    if(options.generate)await prepare()
+  }
+  if(options?.protection)options={...options,protection:sources.get(options.protection)}
+  const {x,y,width,height,pixels}=await (bounds?fill(source,selection,options,bounds):repair(source,selection,options))
   sources.clear()
   const png=createPng16(width,height,source.colorSpace)
   try{
     await png.write({x:0,y:0,w:width,h:height},pixels)
-    return {asset:await png.finish(),x,y,width,height,frameWidth:source.width,frameHeight:source.height}
+    return {choice,asset:await png.finish(),x,y,width,height,frameWidth:source.width,frameHeight:source.height}
   }catch(error){
     png.abort()
     throw error

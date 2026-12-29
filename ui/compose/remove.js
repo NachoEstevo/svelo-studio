@@ -1,12 +1,14 @@
 import {removalDraft} from '../../lib/compose/removal.js'
 import {canRetouch,previewRemoval} from '../../lib/compose/repair.js'
-import {selectObject,shapeMask,combineMask,createMask,brush} from '../../lib/compose/selection.js'
+import {removalSubject} from '../../lib/compose/remove-subject.js'
+import {shapeMask,combineMask,createMask,brush} from '../../lib/compose/selection.js'
 import {prepare,discardUnused} from './media.js'
 import {action} from './shell.js'
 import {hasAlternateWindow} from '../../lib/subject-box.js'
 import {notify} from '../shell.js'
 
 const tools={object:'Object',lasso:'Lasso',add:'Add',erase:'Erase'}
+const variations={natural:'Natural',detail:'Detail',soft:'Soft'}
 const fills={smooth:'Smooth',texture:'Texture',generate:'Generate'}
 const tab=(id,name,active)=>action('remove-'+id,name,'',name,active?'active':'')
 const editing=s=>s.tool==='retouch'&&s.prefs.patchMode==='remove'
@@ -34,6 +36,10 @@ export function removePanel(s,range){
     <div class="cp-tabs cp-brush-tabs" role="group" aria-label="Background fill">
       ${Object.entries(fills).map(([id,name])=>tab(id,name,d.fill===id)).join('')}
     </div>
+    ${d.fill==='generate'?`<div class="cp-tabs cp-brush-tabs" role="group" aria-label="Generated variation">
+      ${Object.entries(variations).map(([id,name])=>tab(id,name,d.variation===id)).join('')}
+    </div>`:''}
+    ${d.choice?.fill===d.fill?`<p role="status">Auto picked ${fills[d.fill]}. ${d.choice.reason}</p>`:''}
     ${action('remove-refine','Refine the removal selection','brush','Refine selection','outline')}
     <p>${d.fill==='generate'?'Generated on this device. Check patterns, edges and lettering before applying.':'Try Smooth for sky, Texture for foliage or Generate for a complex background.'} Apply adds a separate layer.</p>`
   const alternate=tool==='object'&&d?.prompt?.box&&(!d.prompt.square||d.canUndo)&&
@@ -41,23 +47,25 @@ export function removePanel(s,range){
   const touch=matchMedia('(pointer: coarse)').matches
   const hint=tool==='object'?(touch?'Tap':'Click')+' a small object or draw a box around it. A new box replaces the selection.':
     tool==='lasso'?'Draw around the object. Each loop adds to the selection.':
-    tool==='erase'?'Brush away any extra selection. '+(touch?'Tap Add to select more.':'Hold Alt or Option to add.'):
+    tool==='erase'?'Brush over people or details to protect them, even inside the margin. '+(touch?'Tap Add to select more.':'Hold Alt or Option to add.'):
     'Paint over the object and its shadow. '+(touch?'Tap Erase to trim the selection.':'Hold Alt or Option to erase.')
   return `<div class="cp-tabs cp-brush-tabs cp-remove-tools">
       ${Object.entries(tools).map(([id,name])=>tab(id,name,tool===id)).join('')}
     </div>
     ${paintingRemoval(s)?range(p,'removeSize',2,240,' px',1,true):''}
-    ${d?.mask?`<div class="cp-row cp-remove-key"><span>Selected area</span>
+    ${d?.mask?`<div class="cp-row cp-remove-key"><span>Selected</span>
+      ${d.protection?'<span class="cp-shield">Protected</span>':''}
       ${action('remove-clear','Clear selection','reset','Clear')}</div>`:''}
     ${alternate?action('remove-alternate','Switch object selection','',d.prompt.square?'Use first selection':'Try another selection','outline'):''}
-    <p aria-live="polite">${hint}</p>
+    <p aria-live="polite">${tool==='object'&&d?.prompt?.person?'Large selection narrowed to a person. Check the outline before previewing.':hint}</p>
     ${range(p,'removeMargin',0,32,' px',1,true)}
-    <p>Margin covers faint edges. Choose Preview to compare Smooth, Texture and Generate.</p>`
+    ${d?.mask?action('remove-auto','Choose a fill from nearby detail and preview it','','Auto fill','outline'):''}
+    <p>Margin covers faint edges.${d?.mask?' Auto fill reads the surroundings. Preview starts with Smooth.':''}</p>`
 }
 
-function mark(s,mask,prompt){
+function mark(s,mask,prompt,protection){
   s.removal??=removalDraft()
-  s.removal.mark(mask,prompt)
+  s.removal.mark(mask,prompt,protection)
   s.refresh()
 }
 
@@ -65,16 +73,18 @@ function detect(s,point){
   const asset=s.layer.asset
   return s.run('Finding object',async signal=>{
     const prompt=point.box?{...point,removal:true}:point
-    const mask=await selectObject(s.sources.get(asset),'subject',prompt,signal,null,asset)
+    const {mask,person}=await removalSubject(s.sources.get(asset),asset,prompt,s.layer,s.prefs.removeMargin,signal)
     signal.throwIfAborted()
-    mark(s,mask,point.box?point:null)
+    mark(s,mask,point.box?{...point,person}:null)
   })
 }
 
-function preview(s,fill=s.removal?.fill||'smooth'){
+function preview(s,fill='smooth',variation=s.removal?.variation||'natural'){
   const d=s.removal
   if(!d?.mask)return
-  if(d.preview&&d.fill===fill){
+  if(fill==='auto')variation='natural'
+  const key=mode=>mode==='generate'?mode+'-'+variation:mode
+  if(d.preview&&d.fill===fill&&(fill!=='generate'||d.variation===variation)){
     d.before=false
     return s.refresh()
   }
@@ -83,18 +93,25 @@ function preview(s,fill=s.removal?.fill||'smooth'){
       // Keep inactive fills compressed to switch fills without loading
       // and processing the entire RAW master on every comparison.
       const cache=d.fills??=new Map()
-      let next=cache.get(fill)
+      let next=cache.get(key(fill)),choice=d.choice
       if(!next){
-        const blob=await d.encode()
+        const [blob,shield]=await Promise.all([d.encode(),d.encodeProtection()])
         signal.throwIfAborted()
-        next=await previewRemoval(s.doc,blob,s.prefs.removeMargin,signal,fill)
+        const result=await previewRemoval(s.doc,blob,s.prefs.removeMargin,signal,fill,variation,shield)
+        next=result.doc
+        if(result.choice){
+          choice=result.choice
+          fill=choice.fill
+        }
       }
       // Crossing a preview budget threshold must not downsample the
       // original layers while comparing the two views.
       const layers=next.layers.filter(l=>l.asset&&!s.sources.has(l.asset))
       await prepare(s.sources,{...next,layers},signal)
       signal.throwIfAborted()
-      cache.set(fill,next)
+      cache.set(key(fill),next)
+      d.choice=choice
+      d.variation=variation
       d.preview=next
       d.fill=fill
       d.before=false
@@ -116,6 +133,8 @@ export async function removeExample(s){
 function refine(s){
   s.removal.preview=null
   s.removal.fills.clear()
+  s.removal.choice=null
+  s.removal.variation='natural'
   discardUnused(s.sources,s.doc)
   s.refresh()
 }
@@ -143,6 +162,7 @@ export function removalCommand(s,cmd){
   if(!removing(s))return
   if(d?.preview){
     if(Object.hasOwn(fills,key))return preview(s,key)
+    if(d.fill==='generate'&&Object.hasOwn(variations,key))return preview(s,'generate',key)
     if(key==='apply')return s.run('Applying removal',async signal=>{
       await prepare(s.sources,d.preview,signal)
       finish(s,true)
@@ -163,11 +183,13 @@ export function removalCommand(s,cmd){
     return detect(s,{box:d.prompt.box,square:true})
   }
   if(key==='preview')return preview(s)
+  if(key==='auto')return preview(s,'auto')
   if(key==='clear'&&d?.mask)return mark(s,null)
   if(d&&(cmd==='undo'||cmd==='redo')){
     return s.run('Restoring selection',async signal=>{
-      await d.step(cmd,signal)
+      const warning=await d.step(cmd,signal)
       s.refresh()
+      if(warning)notify(warning)
     })
   }
 }
@@ -180,11 +202,14 @@ export function removeGesture(s,first,screen,e,toLocal,trace){
     const erase=(tool==='erase')!==e.altKey
     if(erase&&!d?.mask)return notify('Mark the object before erasing part of the selection.')
     const mask=d?.mask?combineMask(null,d.mask):createMask(l.width,l.height,false,true)
+    const shield=d?.protection?combineMask(null,d.protection):erase?createMask(mask.width,mask.height,false,true):null
     const radius=s.prefs.removeSize*.5*mask.width/(l.width*l.scale*s.board.view.k)
     let last=first
     function draw(to){
       brush(mask,last,to,{radius,erase,hardness:1})
+      if(shield)brush(shield,last,to,{radius,erase:!erase,hardness:1})
       last=to
+      s.removeShield=shield
       s.removeBrush=mask
       s.board.paint()
     }
@@ -192,9 +217,13 @@ export function removeGesture(s,first,screen,e,toLocal,trace){
     return {
       update:p=>draw(toLocal(p)),
       finish(cancel){
-        s.removeBrush=null
-        if(cancel||changed()){mask.width=mask.height=0;return}
-        mark(s,mask)
+        s.removeShield=s.removeBrush=null
+        if(cancel||changed()){
+          mask.width=mask.height=0
+          if(shield)shield.width=shield.height=0
+          return
+        }
+        mark(s,mask,null,shield)
       }
     }
   }
@@ -210,7 +239,8 @@ export function removeGesture(s,first,screen,e,toLocal,trace){
       if(lasso){
         if(points.length<3)return
         const drawn=shapeMask(l.width,l.height,'lasso',path)
-        return mark(s,d?.mask?combineMask(d.mask,drawn,'add'):drawn)
+        const shield=d?.protection?combineMask(d.protection,drawn,'subtract'):null
+        return mark(s,d?.mask?combineMask(d.mask,drawn,'add'):drawn,null,shield)
       }
       const last=path.at(-1),end=points.at(-1)
       const x=Math.min(1,Math.max(0,last.x)),y=Math.min(1,Math.max(0,last.y))

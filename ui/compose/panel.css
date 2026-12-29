@@ -201,6 +201,8 @@ dialog.cp-group-edit{width:min(95vw,680px)}
 .cp-remove-key{font-size:12px;justify-content:space-between}
 .cp-remove-key>span{display:flex;gap:8px;align-items:center}
 .cp-remove-key>span:before{content:"";background:#ff5062;width:10px;height:10px;border-radius:50%}
+.cp-remove-key .cp-shield:before{background:#50e5d1}
+.cp-remove-key:has(.cp-shield){flex-wrap:wrap;gap:4px 8px}
 .cp-remove-key button{font-size:12px;gap:5px}
 .cp-remove-key button .i{width:14px}
 @media(max-height:550px) and (min-width:560px){
