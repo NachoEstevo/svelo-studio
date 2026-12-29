@@ -228,6 +228,7 @@ export async function openCompose(ctx,file){
     const closed=new Promise(resolve=>handleExit(s,resolve))
     $('cp-board').focus({preventScroll:true})
     s.beginRaw?.()
+    s.beginRaw=null
     if(file instanceof Blob)openProject(s,file)
     if(file==='title')s.command('title-example')
     if(file==='type')s.command('type-example')

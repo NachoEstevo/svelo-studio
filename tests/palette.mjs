@@ -4,7 +4,7 @@ import {createRequire} from 'node:module'
 
 const require=createRequire(import.meta.url)
 const {chromium,webkit}=require(process.env.PLAYWRIGHT||'playwright')
-const origin='http://127.0.0.1:'+Number(process.env.PORT||4173)
+const origin=process.env.SVELO_ORIGIN||'http://127.0.0.1:'+Number(process.env.PORT||4173)
 
 async function exercise(page){
   const errors=[]
@@ -46,6 +46,8 @@ async function exercise(page){
   await choose('sky')
   await page.waitForSelector('#new-sky:focus')
   assert.equal(await page.locator('#mask-list > *').count(),0)
+  await choose('borrar cable')
+  await page.waitForSelector('#patch-tool[aria-pressed=true]')
   await choose('patch')
   await page.waitForSelector('#patch-tool[aria-pressed=true]')
   await choose('export')
@@ -59,6 +61,10 @@ async function exercise(page){
   await chooser('import','files')
   await choose('compose')
   await page.waitForSelector('#cp-board:focus')
+  await choose('borrar')
+  await page.waitForSelector('[data-cmd=erase].active')
+  await choose('erase object')
+  await page.waitForSelector('[data-cmd=subject].active')
   await search('lasso')
   await active.click()
   await page.waitForSelector('[data-cmd=shape].active')

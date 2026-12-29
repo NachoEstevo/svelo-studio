@@ -43,11 +43,12 @@ export function developSearch(ctx){
       items.push({label:labels[id],tags:label+' '+id,run:()=>reveal(name,`:is(${cls}) input[type=range]`)})
     }
   }
-  for(const [id,label,key] of [
-    ['patch-tool','Patch','Q'],['repair-tool','Spot repair']
-  ])items.push({label,key,tags:'heal retouch',run:()=>{
+  for(const [id,label,key,tags] of [
+    ['patch-tool','Patch','Q','heal retouch erase eraser remove object wire cable borrar objeto'],
+    ['repair-tool','Spot repair',null,'heal retouch erase remove blemish dust borrar mancha']
+  ])items.push({label,key,tags,run:()=>{
     reveal('optics','#'+id)
-    $(id).click()
+    if($(id).getAttribute('aria-pressed')!=='true')$(id).click()
   }})
   for(const [id,label,key] of [
     ['library','Photo library','B'],['import','Import photos',modKey+' O'],

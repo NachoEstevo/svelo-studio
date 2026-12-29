@@ -1,5 +1,6 @@
 import {$,escape,modal,notify} from '../shell.js'
 import {icon} from '../icons.js'
+import {groupDrag} from './group-drag.js'
 import {options,blendOptions} from './shell.js'
 import {clipping} from '../../lib/compose/document.js'
 import {createCompositor,layerBounds} from '../../render/compose/index.js'
@@ -51,7 +52,13 @@ function settings(s,id){
   const box=groupGeometry(doc,id,layerBounds)
   const mask=folder.mask||{x:box.x,y:box.y,width:box.width*.8,height:box.height*.8,rotation:0,feather:.2}
   modal('Edit group',`<form id="cp-group">
-    <canvas id="cp-group-preview" aria-label="Composition preview"></canvas>
+    <div class="cp-group-view">
+      <canvas id="cp-group-preview" aria-label="Composition preview"></canvas>
+      <span id="cp-group-drag" class="hint"></span>
+      <div id="cp-group-target" role="group" aria-label="Drag in preview" hidden>
+        <button type="button">Move group</button><button type="button">Move mask</button>
+      </div>
+    </div>
     <div class="cp-group-body">
     <div class="cp-group-main">
       <label>Name<input id="cp-group-name" required maxlength="256" value="${escape(folder.name)}"></label>
@@ -106,7 +113,9 @@ function settings(s,id){
   const scale=Math.min(600/doc.width,420/doc.height)
   const size={width:Math.max(1,Math.round(doc.width*scale)),height:Math.max(1,Math.round(doc.height*scale))}
   let frame
+  const syncDrag=groupDrag(form,doc,value,!!box.blocked)
   form.oninput=()=>{
+    syncDrag()
     const fields=$('cp-group-shape')
     fields.hidden=$('cp-group-note').hidden=!shape.value
     for(const el of fields.querySelectorAll('input'))el.disabled=fields.hidden

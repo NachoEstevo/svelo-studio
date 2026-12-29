@@ -170,3 +170,10 @@ dialog.cp-group-edit{width:min(95vw,680px)}
   .cp-group-edit .cp-group-moves button{padding-inline:6px}
   #cp-group-preview{height:min(17dvh,130px)}
 }
+
+.cp-group-view{display:grid;gap:6px;align-content:start;text-align:center}
+#cp-group-preview.movable{cursor:grab;touch-action:none}
+#cp-group-preview.movable:active{cursor:grabbing}
+#cp-group-target:not([hidden]){display:flex;gap:3px;background:var(--bg);padding:3px;border-radius:9px}
+#cp-group-target button{font-size:12px;min-height:27px;border-radius:6px;flex:1}
+#cp-group-target button[aria-pressed=true]{background:#323338;color:var(--text)}

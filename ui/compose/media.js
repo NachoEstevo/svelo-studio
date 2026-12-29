@@ -35,12 +35,46 @@ async function readImage(asset) {
   }
 }
 
+// WebKit can decode a large PNG synchronously on the calling thread even
+// though createImageBitmap returns a promise. Keep this off the UI thread.
+export async function decodeFrame(blob,{width,height},signal){
+  signal.throwIfAborted()
+  const worker=new Worker(new URL('../../render/raw-preview-worker.js',import.meta.url),{type:'module'})
+  let stop
+  try{
+    return await new Promise(resolve=>{
+      stop=()=>resolve(null)
+      signal.addEventListener('abort',stop,{once:true})
+      worker.onerror=worker.onmessageerror=stop
+      worker.onmessage=({data})=>resolve(data)
+      worker.postMessage({blob,width,height})
+    })
+  }finally{
+    signal.removeEventListener('abort',stop)
+    worker.terminate()
+  }
+}
+
 const decodedSizes=new WeakMap()
 const memoryError='These layers need too much memory. Hide unused layers or reduce the export size.'
 
 function scaledSize({width,height},edge) {
   const scale=Math.min(1,edge/Math.max(width,height))
   return {width:Math.max(1,Math.round(width*scale)),height:Math.max(1,Math.round(height*scale))}
+}
+
+// A linked Develop master is already upright. Request its final preview
+// dimensions during decoding, avoiding a full-size bitmap on the UI thread.
+// External images must still honor EXIF orientation before resizing.
+async function linkedPreview(asset,limit,signal){
+  const blob=await originalAsset(asset,signal)
+  const original=await assetSize(blob)
+  const size=scaledSize(original,limit)
+  const frame=await decodeFrame(blob,size,signal).catch(()=>null)
+  if(signal.aborted)release(frame)
+  signal.throwIfAborted()
+  if(frame)decodedSizes.set(asset,original)
+  return frame
 }
 
 async function decode(asset,limit,cached) {
@@ -135,7 +169,10 @@ export async function prepare(sources,doc,signal,full=false,maxEdge=0) {
     }
     signal.throwIfAborted()
     if(isDeveloping(asset))await originalAsset(asset,signal)
-    const source=await decode(asset,limit,cached)
+    const linked=!full&&!cached&&edge>limit&&asset.type==='image/png'&&
+      layers.some(layer=>layer.asset===asset&&layer.link)
+    const frame=linked?await linkedPreview(asset,limit,signal):null
+    const source=frame??await decode(asset,limit,cached)
     sources.set(asset,source)
     if(cached!==source)release(cached)
     pixels+=source.width*source.height

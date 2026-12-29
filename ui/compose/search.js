@@ -5,9 +5,17 @@ import {keys,toolNames,isSelection,supportsMask} from './shell.js'
 
 export function composeSearch(s){
   const items=[]
+  const repair=canRepair(s.doc)&&isSelection(s.tool)
+  if(!s.layer.locked&&supportsMask(s.layer,'brush')){
+    const paint=s.layer.paint
+    items.push({label:paint?'Erase paint':'Erase with layer mask',tags:'borrar eraser hide pixels transparent',run:()=>{
+      s.command(paint?'paint':'brush')
+      s.command(paint?'paint-off':'erase')
+    }})
+  }
   for(const [key,id] of Object.entries(keys)){
     if(isSelection(id)&&!supportsMask(s.layer,id))continue
-    const tags=({subject:'subject people',wand:'wand',shape:'lasso rectangle ellipse',hand:'hand'})[id]
+    const tags=({subject:repair?'subject people':'subject people erase remove object borrar objeto',wand:'wand',shape:'lasso rectangle ellipse',hand:'hand'})[id]
     items.push({label:toolNames[id]||'Add text',tags,key:key.toUpperCase(),run:()=>s.command(id)})
   }
   for(const [id,label,key] of [
@@ -25,8 +33,8 @@ export function composeSearch(s){
   if(s.layer.type==='image'&&!s.layer.locked&&!s.layer.paint&&(s.layer.link||!s.layer.mask)){
     items.push({label:s.layer.link?'Update from Develop':'Link to Develop',tags:'source refresh RAW',run:()=>s.command('source')})
   }
-  if(canRepair(s.doc)&&isSelection(s.tool)){
-    items.push({label:'Heal selection',tags:'remove object patch',run:()=>s.command('heal-selection')})
+  if(repair){
+    items.push({label:'Heal selection',tags:'remove erase object patch borrar objeto',run:()=>s.command('heal-selection')})
   }
   findTools('Compose',items)
 }

@@ -4,28 +4,8 @@ import {developingAsset,originalAsset} from '../../lib/compose/original.js'
 import {assetSize} from '../../lib/compose/archive.js'
 import {dimensions} from '../../render/geometry.js'
 import {prepareMasks} from '../../render/brush.js'
-import {developedAsset,release,seedSource} from './media.js'
+import {developedAsset,release,seedSource,decodeFrame} from './media.js'
 import {notify} from '../shell.js'
-
-// WebKit can decode a large PNG synchronously on the calling thread even
-// though createImageBitmap returns a promise. Keep this off the UI thread.
-async function decodeFrame(blob,{width,height},signal){
-  signal.throwIfAborted()
-  const worker=new Worker(new URL('../../render/raw-preview-worker.js',import.meta.url),{type:'module'})
-  let stop
-  try{
-    return await new Promise(resolve=>{
-      stop=()=>resolve(null)
-      signal.addEventListener('abort',stop,{once:true})
-      worker.onerror=worker.onmessageerror=stop
-      worker.onmessage=({data})=>resolve(data)
-      worker.postMessage({blob,width,height})
-    })
-  }finally{
-    signal.removeEventListener('abort',stop)
-    worker.terminate()
-  }
-}
 
 // The frame is disposable. Geometry and all edits use the full pixel grid.
 // A second decode may finish during a gesture or a mask prediction. Only

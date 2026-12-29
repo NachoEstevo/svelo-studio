@@ -104,7 +104,20 @@ A Nikon D810 NEF at 7,380 × 4,928 and ISO 6400 completed the Develop project, l
 
 In the earlier 8-bit workflow, the [Fujifilm X-T4 reference file](fuji-pressure.md) produced a 6,246 × 4,170 canvas. One local run from a restored RAW project to a visible canvas took 2.91 s in Chrome 159 and 3.35 s in WebKit 26. Timing begins at the Compose button, after opening the Develop project. This measures the workspace transition, including the full-resolution PNG snapshot. It excludes the initial RAF import. After adding text, browser storage estimates stayed at 71 MiB and 66 MiB respectively through archive import, undo and reload.
 
-## High-precision RAW checks
+## Progressive RAW checks
+
+Button press to a visible, sampled frame on an Apple M4 Pro after restoring a Develop project. Each trial added a title immediately, waited for autosave, verified the PNG16 master in the archive, restored it, undid that restore and reopened the document. The previous workflow waited for the entire snapshot before enabling edits.
+
+| Camera | Browser | Earlier entry | First sampled frame | First complete save with text |
+| --- | --- | ---: | ---: | ---: |
+| Fujifilm X-H1, 24 MP | Chrome 159 | 6.65 s | 122 ms | 5.77 s |
+| Nikon D810, 36 MP | WebKit 26 | 11.05 s | 101 ms | 9.48 s |
+
+The 95th percentile frame interval during the first save was 17 ms and 18 ms respectively. Reopening those saved compositions took 0.93 s and 1.45 s. A stored document uses its saved layers even if the Develop settings have changed. Large linked previews decode in a worker. Runtime depends on hardware, edits, available storage and the browser. The timings exclude importing the original camera data.
+
+Run `node tests/compose-document-raw.mjs path/to/file.RAF --linear` with the local server and Playwright available. Set `QA_ENGINE=webkit` for WebKit. Add `--cancel` to exercise the early return to Develop, then reopen. The synthetic `node tests/compose-png-background.mjs` check compares PNG bytes and resized P3 pixels with the main-thread path.
+
+## Earlier high-precision RAW checks
 
 The Nikon D810 and Fujifilm X-H1 [concert photographs](portrait-raw.md) passed the layer archive, undo and reload sequence in Chrome 159 and WebKit 26 on an Apple M4 Pro. The following baseline predates progressive opening and used the local production build for the extra linear export check. These are individual timings. Opening Compose starts after the RAW project has opened in Develop. It includes rendering and encoding the first full-size P3 layer, so it measures a different operation from [RAF decoding](fuji.md).
 
