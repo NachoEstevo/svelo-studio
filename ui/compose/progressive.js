@@ -7,6 +7,26 @@ import {prepareMasks} from '../../render/brush.js'
 import {developedAsset,release,seedSource} from './media.js'
 import {notify} from '../shell.js'
 
+// WebKit can decode a large PNG synchronously on the calling thread even
+// though createImageBitmap returns a promise. Keep this off the UI thread.
+async function decodeFrame(blob,{width,height},signal){
+  signal.throwIfAborted()
+  const worker=new Worker(new URL('../../render/raw-preview-worker.js',import.meta.url),{type:'module'})
+  let stop
+  try{
+    return await new Promise(resolve=>{
+      stop=()=>resolve(null)
+      signal.addEventListener('abort',stop,{once:true})
+      worker.onerror=worker.onmessageerror=stop
+      worker.onmessage=({data})=>resolve(data)
+      worker.postMessage({blob,width,height})
+    })
+  }finally{
+    signal.removeEventListener('abort',stop)
+    worker.terminate()
+  }
+}
+
 // The frame is disposable. Geometry and all edits use the full pixel grid.
 // A second decode may finish during a gesture or a mask prediction. Only
 // replace the preview when it is still in use and the editor is idle.
@@ -14,10 +34,8 @@ async function refine(s,asset,frame,blob){
   if(s.signal.aborted||s.sources.get(asset)!==frame)return
   let image
   try{
-    image=await createImageBitmap(blob,{
-      resizeWidth:frame.width,resizeHeight:frame.height,resizeQuality:'high'
-    })
-    if(image.width!==frame.width||image.height!==frame.height)return
+    image=await decodeFrame(blob,frame,s.signal)
+    if(!image)return
     while(!s.signal.aborted&&(s.dragging||s.busy))await new Promise(resolve=>setTimeout(resolve,100))
     if(s.signal.aborted||s.sources.get(asset)!==frame)return
     s.sources.set(asset,image)

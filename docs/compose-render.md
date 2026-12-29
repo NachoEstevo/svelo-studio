@@ -1,6 +1,6 @@
 # Rendering and exporting a composition
 
-Use **Export** in Compose to create a flattened copy. Keep the layered project if you want to edit text, reposition photos or revise a mask later.
+Use **Export** in Compose to create a flattened copy. Choose [**Project → Export layered PSD**](compose-psd.md) for a raster layer stack. Keep the layered project if you want to edit text, reposition photos or revise a mask later.
 
 - **Include** defaults to visible layers. Choose **Selected layer only** to save a cutout without changing the stack. If the selected layer clips to another, choose **Clipping pair only** to keep them together. The preview shows what will be included. These options preserve the canvas dimensions, position, masks and layer effects. Adjustments on other layers stay out of the isolated export. The choice appears when the selected content is visible and there are other layers to omit.
 - **PNG** preserves transparent pixels. Use it for lettering, logos and cutouts.
@@ -13,7 +13,7 @@ Standard PNG and JPEG exports use 8-bit sRGB. Choose [PNG 16-bit](compose-deep.m
 
 ## Preview color
 
-Compose follows **Preview color space** in Develop. Choose **Display P3** to edit a tagged wide-gamut photo, **sRGB** to preview standard delivery, or **Auto** to follow the screen. The label next to the canvas dimensions shows the active space. A P3 preview can contain colors that a particular display cannot show. If the browser fails the canvas color check, the preview uses sRGB.
+Click the **P3** or **sRGB** badge next to the canvas dimensions. Compose and Develop share this preview preference. Choose **Display P3** to edit a tagged wide-gamut photo, **sRGB** to preview standard delivery, or **Auto** to follow the screen. The label next to the canvas dimensions shows the active space. A P3 preview can contain colors that a particular display cannot show. If the browser fails the canvas color check, the preview uses sRGB.
 
 The interactive canvas blends 8-bit channels in the selected space. Changing the preview can change how blends and saturation look. It preserves the original layer files and edit history. Text, fills and paint use sRGB hex colors. The eyedropper converts the selected pixel to sRGB before showing its hex value. Choose the 16-bit Display P3 export to keep a wide gamut in a flattened file and use **Compare linear preview** to check how linear blending changes the result.
 
@@ -68,6 +68,17 @@ The standard sRGB render suite checks actual pixels, all 16 blend modes, transfo
 A separate 18-layer fixture compares the renderer with a full-frame Canvas 2D reference using independently derived transform matrices. It also rerenders the same file after switching the active layer, resizing the preview and changing the cached backdrop. Small differences can occur at antialiased edges. The repeatability test allows a mean difference below 0.01 and a peak of five channel levels on a 0–255 scale.
 
 The P3 suite measures wide-gamut pixels in both browsers, including a saturated red that would change from (255, 38, 51) to about (234, 51, 49) after an sRGB round trip. It also places a tagged 3,100 px image in the editor, grades it, undoes the edit, switches preview spaces and checks the eyedropper. The optional `--bench` compares sRGB and P3 on a 1,536 × 1,024 preview of a 2,560 px photo over two cached layers. Each operation reports 20 frames after ten warm-ups, with a one-pixel readback to include pending rendering work.
+
+With a 2,560 px P3 photo on a 1,536 × 1,024 stage, the following interactions used the same refresh cadence in both preview spaces. The medians include synchronized pixel readback. All median frame intervals were 16.6–17.0 ms. Motion with blur and a mask reached 17 ms at the 95th percentile in WebKit P3. A slower GPU or a larger preview may miss frames.
+
+| Interaction | Chrome sRGB / P3, ms | WebKit sRGB / P3, ms |
+| --- | ---: | ---: |
+| Move | 1.6 / 1.2 | 1 / 1 |
+| Drag mask | 1.6 / 2.4 | 3 / 3 |
+| Move with blur and mask | 6.1 / 5.0 | 13 / 15 |
+| Photo brightness | 3.5 / 3.3 | 1 / 5 |
+| Adjustment brightness | 2.7 / 2.3 | 2 / 5 |
+
 
 The output suite exercises the dialogs in disposable profiles, including the local library, size limits, custom background color, folder cancellation and filename collisions. It also opens Compose from the studio, sends a JPEG to the library, downloads a PNG and returns to the active photo.
 

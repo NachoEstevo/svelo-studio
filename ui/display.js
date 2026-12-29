@@ -37,15 +37,22 @@ function updateSettings(){
   }
 }
 
+export function previewMenu(id){
+  const select=document.createElement('select')
+  select.id=id
+  select.setAttribute('aria-label','Preview color space')
+  for(const [i,value] of modes.entries())select.add(new Option(names[i],value))
+  select.onchange=()=>choose(select.value)
+  return select
+}
+
 export function setupDisplay(ctx) {
   display=ctx.display
   const badge=document.createElement('div')
   badge.id='display-badge'
-  badge.innerHTML='<span></span><select aria-label="Preview color space" id="preview-space">'+
-    modes.map((value,i)=>'<option value="'+value+'">'+names[i]+'</option>').join('')+'</select>'
+  const select=previewMenu('preview-space')
+  badge.append(document.createElement('span'),select)
   $('stars').before(badge)
-  const select=$('preview-space')
-  select.onchange=()=>choose(select.value)
   display.onchange=()=>{
     const wide=display.space==='display-p3'
     badge.firstChild.textContent=wide?'P3':'sRGB'

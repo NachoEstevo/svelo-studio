@@ -1,5 +1,6 @@
 import {isShown} from '../../lib/compose/document-layer.js'
 import {$,notify} from '../shell.js'
+import {previewMenu} from '../display.js'
 import {createCompositor,layerBounds} from '../../render/compose/index.js'
 import {tintMask} from '../../lib/compose/selection.js'
 import {gestures} from './gestures.js'
@@ -30,10 +31,14 @@ export function createBoard(s){
   // and cached tiles together when Develop changes mode or Auto follows
   // the window to a different monitor. Retain sources and history.
   const display=s.ctx.display
+  const menu=previewMenu('cp-preview-space')
+  const badge=$('cp-space').parentElement
+  badge.append(menu)
   let requested
   function stage(){
     const wide=display?.mode==='display-p3'||display?.mode==='auto'&&display.wideScreen
     const colorSpace=wide?'display-p3':'srgb'
+    menu.value=display?.mode||'auto'
     if(requested===colorSpace)return
     let canvas=$('cp-canvas')
     if(requested){
@@ -50,6 +55,9 @@ export function createBoard(s){
     label.textContent=p3?'P3':'sRGB'
     label.title=p3?'Display P3 preview'+(display.wideScreen?'':'. This screen may limit some colors.'):
       wide?'sRGB preview. Display P3 could not be verified.':'sRGB preview'
+    menu.title='Preview color space · '+label.title
+    menu.setAttribute('aria-description',label.title)
+    badge.classList.toggle('wide',p3)
     canvas.setAttribute('aria-label','Composite image · '+label.title)
   }
   stage()

@@ -48,7 +48,7 @@ Press **Shift C** to move between the RAW editor and Compose. The first visit re
 
 **Move a layout into another editor.** [Export a layered PSD](docs/compose-psd.md) from the Compose Project menu. The file carries tagged sRGB pixel layers and a merged preview. Groups, clipping pairs and text are rasterized. Keep the composition to edit them in Svelo.
 
-Press **Cmd/Ctrl K** to find a tool. In Compose, **Cmd/Ctrl G** groups a range of layers. Set its opacity once, mask a local adjustment and refine smart selections with **High detail**. Choose [Heal selection](docs/compose-selection.md#remove-a-small-object) to cover a distraction with nearby texture on a separate layer. In Develop, try **Patch → Auto → Snap new strokes to wires** for thin cables.
+Press **Cmd/Ctrl K** to find a tool. In Compose, **Cmd/Ctrl G** groups a range of layers. Move, rotate or scale the group, mask it with a rectangle or ellipse, mask a local adjustment and refine smart selections with **High detail**. Choose [Heal selection](docs/compose-selection.md#remove-a-small-object) to cover a distraction with nearby texture on a separate layer. In Develop, try **Patch → Auto → Snap new strokes to wires** for thin cables.
 
 ## Develop a RAW
 
@@ -108,6 +108,7 @@ For a new repair, choose **Line** for a straight cable, **Freehand** for a curve
 
 - Open the filename menu and choose [Soft proofing](docs/proof.md) to simulate a lab and paper ICC profile, inspect gamut warnings, create a print copy and save a comparison sheet. The simulation stays out of the exported image.
 - Use **Export** for full size or a long edge. JPEG and PNG support print-density tags and a physical-size preview. Changing ppi alone leaves pixel dimensions unchanged. [Prepare a lab print](docs/lab-workflows.md).
+- For HDR grading, choose [**OpenEXR · 32-bit linear RAW**](docs/linear-raw.md) in Develop to preserve negative and above-white samples before tone mapping.
 - For high precision, choose [**PNG · 16-bit** or **TIFF · 16-bit**](docs/raster.md). Select sRGB or **Display P3** to match your intended delivery. Both outputs use the same linear camera samples on new RAW edits. [RAW and precision guide](docs/raw.md).
 
 [Color inspector](docs/images/inspector.jpg) · [Saved LUTs](docs/images/luts.jpg) · [Library](docs/images/library.jpg) · [Three-way grading](docs/images/grading.jpg) · [Print export](docs/images/export.jpg) · [Mobile crop](docs/images/mobile.jpg)
@@ -163,8 +164,8 @@ Use Ctrl in place of ⌘ on Windows and Linux.
 | --- | --- |
 | Browser | WebAssembly, WebGL 2 with hardware acceleration, IndexedDB and local storage. [Tested on macOS](docs/browser-check/README.md) with Chrome, Brave, Firefox and WebKit. Mobile checks include iOS Simulator and emulated touch layouts. |
 | Import | JPEG, PNG, WebP and AVIF through browser decoders. The [16-bit reader](docs/raster.md) supports PNG and classic RGB TIFF in sRGB or Display P3. HEIC and HEIF depend on browser and OS. LibRaw handles supported camera formats, including tested CR2, ARW, NEF, RAF and generated DNG fixtures. Model, shooting mode and compression matter. |
-| Export | Tagged sRGB JPEG and PNG. WebP and 16-bit exports depend on browser and GPU capabilities. Tagged 16-bit PNG and TIFF support sRGB and Display P3 for individual photos and batches. Source EXIF is omitted from rendered photos. |
-| Color | New RAWs use a floating-point linear P3 transform. Native P3 preview depends on browser and display support. Tagged P3 JPEG, PNG and WebP can retain their gamut through browser decoding. [Printer proofing](docs/proof.md) accepts sRGB and Display P3. Output is SDR. |
+| Export | Tagged sRGB JPEG and PNG. WebP and 16-bit exports depend on browser and GPU capabilities. Tagged 16-bit PNG and TIFF support sRGB and Display P3 for individual photos and batches. Use OpenEXR for scene-linear RAW and layered PSD for rasterized Compose layouts. Source EXIF is omitted from rendered photos. |
+| Color | New RAWs use a floating-point linear P3 transform. Native P3 preview depends on browser and display support. Tagged P3 JPEG, PNG and WebP can retain their gamut through browser decoding. [Printer proofing](docs/proof.md) accepts sRGB and Display P3. The preview is SDR. |
 | Library | Original plus up to 80 history steps per photo. Editing from an earlier step replaces later steps. The studio can continue in memory when browser storage fails. |
 
 **Keep your original files and download finished work.** IndexedDB holds the library, imported camera calibrations and LUTs. Local storage holds presets and interface preferences. Reopen the same browser profile, host and port. Changing origins opens a different library. Clearing site data removes local work.

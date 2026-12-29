@@ -51,13 +51,15 @@ function exportDialog(ctx) {
     <label>Filename<input id="base" required maxlength="180" value="${escape(basename)}"></label>
     <label>Format<select id="format"><option value="jpeg">JPEG</option><option value="png">PNG</option>
       ${ctx.highPrecision?'<option value="png16">PNG · 16-bit</option><option value="tiff16">TIFF · 16-bit</option>':''}
+      ${ctx.scene?'<option value="exr">OpenEXR · 32-bit linear RAW</option>':''}
       ${webp?'<option value="webp">WebP</option>':''}</select></label>
     <label id="space-box" hidden>Color space<select id="output-space">
       <option value="srgb">sRGB · Standard</option><option value="display-p3">Display P3 · Wide gamut</option></select>
       <span id="wide-note" class="hint" hidden>${ctx.scene?'Uses the same linear camera data as the editor. Choose Display P3 in the preview to check your colors.':photo.rasterColor?'Use a color-managed viewer to check Display P3 exports.':'Re-renders the original in Display P3. Colors may differ from the standard edit.'}</span></label>
+    <p id="exr-note" class="hint" hidden>Scene-linear HDR at full crop resolution. Includes camera matrix, white balance, calibration, exposure and framing. Skips lens corrections, retouching, masks, looks and tone mapping.</p>
     <label id="quality-box"><span class="quality">Quality <span id="percent">94%</span></span>
       <input type="range" id="quality" min="1" max="100" value="94"></label>
-    <label>Size<select id="edge"><option value="0">Full resolution</option>
+    <label id="size-box">Size<select id="edge"><option value="0">Full resolution</option>
       ${[3840,2560,2048,1920,1350,1080].filter(n=>n<Math.max(width,height)).map(n=>'<option value="'+n+'">Long edge · '+n+' px</option>').join('')}
       <option value="-1">Custom</option></select></label>
     <label hidden id="custom-box">Long edge in pixels<input type="number" min="1" max="${Math.max(width,height)}" value="${Math.min(1600,Math.max(width,height))}" id="custom"></label>
@@ -96,23 +98,30 @@ function exportDialog(ctx) {
     submit.title=action
     submit.setAttribute('aria-label',action)
     const format=$('format').value,deep=format.endsWith('16')
-    $('quality-box').hidden=deep||format==='png'
+    const exr=format==='exr'
+    $('exr-note').hidden=!exr
+    $('size-box').hidden=exr
+    $('quality-box').hidden=exr||deep||format==='png'
     $('ppi').options[0].textContent=format==='tiff16'?'Default · 300 ppi':'Use browser default'
     $('percent').textContent=$('quality').value+'%'
-    $('custom-box').hidden=$('edge').value!=='-1'
+    $('custom-box').hidden=exr||$('edge').value!=='-1'
     $('custom').disabled=$('custom-box').hidden
     $('custom').required=!$('custom').disabled
-    const scale=Math.min(1,(size()||Infinity)/Math.max(width,height))
+    const scale=exr?1:Math.min(1,(size()||Infinity)/Math.max(width,height))
     const w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale))
     const isWebP=format==='webp'
     const density=+ $('ppi').value
     $('output-size').textContent=w+' × '+h+' px'
-    $('space-box').hidden=!deep||(!ctx.scene&&!ctx.wide&&!photo.rasterColor)
+    $('space-box').hidden=!(deep||exr)||(!ctx.scene&&!ctx.wide&&!photo.rasterColor)
     const wide=!$('space-box').hidden&&$('output-space').value==='display-p3'
-    $('wide-note').hidden=!wide
+    $('wide-note').hidden=exr||!wide
     $('download-size').textContent=(wide?'Display P3 · ':'sRGB · ')+(deep?'16':'8')+'-bit'+(isWebP?'':' · Tagged')
-    $('density').hidden=isWebP
-    $('print-size').hidden=isWebP||!density
+    if(exr){
+      const mib=Math.ceil((w*h*12+h*16+420)/1048576)
+      $('download-size').textContent=(wide?'Linear P3':'Linear sRGB')+' · Float32 · '+mib+' MiB'
+    }
+    $('density').hidden=exr||isWebP
+    $('print-size').hidden=exr||isWebP||!density
     if(density) {
       const cm=n=>(2.54*n/density).toFixed(1)
       $('print-size').textContent=cm(w)+' × '+cm(h)+' cm at '+density+' ppi. Changing ppi alone keeps the same pixels.'
@@ -126,15 +135,22 @@ function exportDialog(ctx) {
     const base=$('base').value.trim()||basename
     let name=(toFolder()?exportBase(base):base)+'.'+(format==='jpeg'?'jpg':format)
     const options={type:'image/'+format,quality,maxEdge:size(),bitDepth:$('format').value.endsWith('16')?16:8,ppi:Number($('ppi').value)}
-    if(options.bitDepth===16&&!$('space-box').hidden) options.colorSpace=$('output-space').value
+    options.signal=controller.signal
+    if((options.bitDepth===16||format==='exr')&&!$('space-box').hidden) options.colorSpace=$('output-space').value
     const submit=$('download')
     $('export-error').textContent=''
-    submit.textContent=ctx.rawStatus?'Developing at full quality…':'Exporting…'
+    submit.lastChild.textContent=ctx.rawStatus?'Developing at full quality…':'Exporting…'
     for(const el of form.elements) el.disabled=true
     try{
       const folder=toFolder()?await pickDestination():null
       if(!form.isConnected||!$('dialog').open) return
-      const blob=await tagOutput(await ctx.exportPhoto(options),options.ppi)
+      let blob
+      if(format==='exr'){
+        const {linearRaw}=await import('../render/linear-raw.js')
+        const source=await ctx.fullSource(options.signal)
+        options.onProgress=f=>{submit.lastChild.textContent='Exporting HDR · '+Math.round(f*100)+'%'}
+        blob=await linearRaw(ctx.engine,source,s,options)
+      }else blob=await tagOutput(await ctx.exportPhoto(options),options.ppi)
       if(!form.isConnected||!$('dialog').open) return
       if(folder) name=await saveToFolder(folder,name,blob,controller.signal)
       else download(blob,name)

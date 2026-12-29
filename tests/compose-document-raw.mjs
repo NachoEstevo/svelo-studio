@@ -144,7 +144,9 @@ try{
   await page.waitForSelector('#compose',{state:'detached'})
   await page.reload()
   await selected()
+  const reopening=Date.now()
   assert.equal(await compose(),size)
+  console.log('Reopened editable document',Date.now()-reopening,'ms')
   assert.equal(await page.inputValue('#cp-text'),'Updated')
   const final=await visibleSample()
   const mae=quick.reduce((a,v,i)=>a+Math.abs(v-final[i]),0)/quick.length

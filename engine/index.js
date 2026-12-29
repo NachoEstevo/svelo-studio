@@ -150,6 +150,26 @@ export async function createEngine(bytes) {
 
   return {
     cameraPlan: camera.solve,
+    // The returned view borrows scratch memory until the next engine call.
+    linearTile(pixels,stride,rect,tile,coordinates,matrix) {
+      const {x,y,w,h}=rect
+      const count=w*h*4, length=tile.w*tile.h*3
+      if(!(pixels instanceof Uint16Array)||count>4194304||length>1048576||
+        ![x,y,w,h,stride,tile.w,tile.h].every(Number.isInteger)||x<0||y<0||w<1||h<1||
+        tile.w<1||tile.h<1||x+w>stride||(y+h)*stride*4>pixels.length||
+        coordinates.length!==6||matrix.length!==9)throw RangeError('Invalid linear RAW tile.')
+      reserve(80+count*2+length*4)
+      const data=input+80, result=data+count*2
+      const src=new Uint16Array(wasm.memory.buffer,data,count)
+      for(let j=0;j<h;j++){
+        const start=((y+j)*stride+x)*4
+        src.set(pixels.subarray(start,start+4*w),j*4*w)
+      }
+      const args=new Float32Array(wasm.memory.buffer,input,19)
+      args.set([w,h,tile.w,tile.h,...coordinates,...matrix])
+      if(!wasm.linear_tile(data,count,input,args.length,result,length))throw Error('Invalid scene transform.')
+      return new Float32Array(wasm.memory.buffer,result,length)
+    },
     scenePlan(settings = {}, scene = {}) {
       const {map,transform} = sceneParameters(settings,scene)
       const length = map ? 58 : 40

@@ -87,7 +87,41 @@ for(const engine of ['chrome','webkit']){
       }
       const a=await measure(false),b=await measure(true)
       await equal(a.blob,b.blob)
-      return {gpu,bytes:b.blob.size,main:a.stats,worker:b.stats}
+      const preview=new Worker('/render/raw-preview-worker.js',{type:'module'})
+      async function resize(blob){
+        return new Promise((resolve,reject)=>{
+          preview.onmessage=e=>resolve(e.data)
+          preview.onerror=reject
+          preview.postMessage({blob,width:640,height:320})
+        })
+      }
+      try{
+        const reference=await createImageBitmap(b.blob,{resizeWidth:640,resizeHeight:320,resizeQuality:'high'})
+        const image=await resize(b.blob)
+        check(image?.width===640&&image.height===320,'Missing worker preview')
+        const canvas=document.createElement('canvas')
+        canvas.width=640
+        canvas.height=320
+        const colorSpace='display-p3'
+        const ctx=canvas.getContext('2d',{colorSpace,willReadFrequently:true})
+        function samples(bitmap){
+          ctx.globalCompositeOperation='copy'
+          ctx.drawImage(bitmap,0,0)
+          bitmap.close()
+          return ctx.getImageData(0,0,640,320,{colorSpace}).data
+        }
+        const p=samples(reference),q=samples(image)
+        let max=0,count=0,total=0
+        for(let i=0;i<p.length;i++){
+          const diff=Math.abs(p[i]-q[i])
+          max=Math.max(max,diff)
+          count+=diff>0
+          total+=diff
+        }
+        check(total/p.length<.01,'Transferred preview differs from the reference P3 decode')
+        check(await resize(new Blob())===null,'Invalid preview needs the quick frame fallback')
+        return {gpu,bytes:b.blob.size,main:a.stats,worker:b.stats,preview:{max,count,mae:total/p.length}}
+      }finally{preview.terminate()}
     })
     assert.deepEqual(errors,[])
     console.log(engine,result)

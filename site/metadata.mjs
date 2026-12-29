@@ -12,6 +12,7 @@ const app={
   isAccessibleForFree:true,inLanguage:'en',image,screenshot:origin+'/docs/images/studio.jpg',
   featureList:['Local camera RAW development','Point Color and skin adjustments','Local masks and sky replacement',
     'Patch repairs','3D LUT import and export','16-bit PNG and TIFF export','Offline editing',
+    'Live Display P3 preview','Linear RAW OpenEXR export','Layered PSD export','Group masks and transforms',
     'Layer compositing and editable text','Object cutouts and transparent PNG export','Painting and adjustment layers'],
   softwareHelp:{'@id':origin+'/guide/#page'}
 }

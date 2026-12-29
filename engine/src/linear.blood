@@ -1,0 +1,65 @@
+namespace color
+
+@inline
+priv fn linear_sample(src: [u16], i: u64, j: u64, k: u64, x: f32, y: f32) -> f32 {
+    let a = src[i].to_f32()
+    let b = src[i+j].to_f32()
+    let c = src[i+k].to_f32()
+    let d = src[i+j+k].to_f32()
+    let top = a + x * (b - a)
+    let bottom = c + x * (d - c)
+    (top + y * (bottom - top)) / 65535.0
+}
+
+// Resample the unsigned camera tile before applying the signed scene matrix.
+// The output is planar B, G, R within each scan line. Exposure and WB already
+// belong to the matrix. No display transfer, gamut fitting or highlight cap.
+@export("linear_tile")
+pub fn linear_tile(src: [u16], p: [f32], mut out: [f32]) -> i32 {
+    if p.len() != 19 { return 0 }
+    for n in 0..19 {
+        if !p[n].is_finite() { return 0 }
+        if n < 4 && (p[n] < 1.0 || p[n] > 65536.0) { return 0 }
+    }
+    let sw = p[0].to_u64()
+    let sh = p[1].to_u64()
+    let w = p[2].to_u64()
+    let h = p[3].to_u64()
+    if src.len() != 4*sw*sh || out.len() != 3*w*h { return 0 }
+    for row in 0..h {
+        let x0 = p[4] + p[8] * row.to_f32()
+        let y0 = p[5] + p[9] * row.to_f32()
+        for col in 0..w {
+            let x = (x0 + p[6] * col.to_f32()).clamp(0.0, (sw-1).to_f32())
+            let y = (y0 + p[7] * col.to_f32()).clamp(0.0, (sh-1).to_f32())
+            let u = x.to_u64()
+            let v = y.to_u64()
+            let i = (v*sw + u)*4
+            let j = if u+1 < sw { 4 } else { 0 }
+            let k = if v+1 < sh { 4*sw } else { 0 }
+            let fx = x-u.to_f32()
+            let fy = y-v.to_f32()
+            let r = linear_sample(src,i,j,k,fx,fy)
+            let g = linear_sample(src,i+1,j,k,fx,fy)
+            let b = linear_sample(src,i+2,j,k,fx,fy)
+            let q = row*3*w + col
+            out[q] = p[12]*r + p[15]*g + p[18]*b
+            out[q+w] = p[11]*r + p[14]*g + p[17]*b
+            out[q+2*w] = p[10]*r + p[13]*g + p[16]*b
+        }
+    }
+    1
+}
+
+test "linear tiles keep signed HDR and sample between adjacent pixels" {
+    let src: [u16; 8] = [65535,0,0,65535,0,65535,0,65535]
+    let p: [f32; 19] = [2.0,1.0,3.0,1.0,0.0,0.0,0.5,0.0,0.0,1.0,
+        4.0,0.0,-0.2,0.0,1.0,0.0,0.0,0.0,1.0]
+    let result: [f32; 9] = [0.0; 9]
+    assert linear_tile(src,p,mut result) == 1
+    assert result[0] == -0.2 && result[1] == -0.1 && result[2] == 0.0
+    assert result[3] == 0.0 && result[4] == 0.5 && result[5] == 1.0
+    assert result[6] == 4.0 && result[7] == 2.0 && result[8] == 0.0
+    p[0] = 0.0
+    assert linear_tile(src,p,mut result) == 0
+}
