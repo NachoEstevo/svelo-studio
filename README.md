@@ -32,7 +32,7 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173/). No package installation or Blood 
 1. Start with **Fitz Roy** or drop photos onto the studio. The first sample has a reversible edit called *Andean light*. Imported photos start untouched. The filename menu includes photo information, copy and paste, sample visibility and removal.
 2. Choose **Edit**. Click **Auto** for a starting exposure, then drag sliders or type exact values. Double-click a label to reset its control. Hold the backslash key to see the original with the current framing.
 3. Press **I** and click a point. The inspector compares RGB, Lab and ΔE₀₀ before and after editing. Shift-click to move the sample. Use the eyedropper beside **Color** to neutralize a gray area.
-4. Choose **Crop** to reframe, rotate, flip or straighten. Use [Optics & repair](docs/optics.md) to fix distortion, guide verticals, align color fringes and repair spots. Press **Q** to open **Patch**. Choose **Line** for a cable, or trace a curved distraction with **Freehand**. Try **Heal** or **Clone** with an Alt-clicked source for precise details.
+4. Choose **Crop** to reframe, rotate, flip or straighten. Use [Optics & repair](docs/optics.md) to fix distortion, guide verticals, align color fringes and repair spots. Choose **Retouch** beside **Auto** or press **Q**. Try **Wire preset** for a straight cable or trace a curve with **Freehand**. Try **Heal** or **Clone** with an Alt-clicked source for precise details.
 5. Press **B** to search, filter by stars, sync a look or [export a selection](docs/project.md#export-a-shoot). Choose a naming pattern, check output sizes and [download a ZIP](docs/batch-zip.md). Large shoots stream to temporary browser storage when available. To move the edits, select at least two photos and click [Save shoot](docs/shoot.md). Keep the originals and any external DCPs with the file. Each photo keeps its crop, masks, repairs, history and rating.
 6. Press **⌘ S** to open [Projects](docs/project.md). Save one photo with its original, history and LUTs, save a sidecar for the exact original, or set a local recovery point. Reopening creates a separate copy.
 
@@ -50,7 +50,7 @@ Press **Shift C** to move between the RAW editor and Compose. The first visit re
 
 **Right-click a layer** or use **…** for the [layer menu](docs/compose.md#erase-or-edit-a-title). Press **E** to erase with a mask on editable type or photos. Use **Smart Text** for linked copies with independent masks and placement.
 
-Press **Cmd/Ctrl K** to find a tool. In Compose, **Cmd/Ctrl G** groups a range of layers. Move, rotate or scale the group, mask it with a rectangle or ellipse, mask a local adjustment and refine smart selections with **High detail**. Choose [Heal selection](docs/compose-selection.md#remove-a-small-object) to cover a distraction with nearby texture on a separate layer. In Develop, try **Patch → Auto → Snap new strokes to wires** for thin cables.
+Press **Cmd/Ctrl K** to find a tool. In Compose, **Cmd/Ctrl G** groups a range of layers. Move, rotate or scale the group, mask it with a rectangle or ellipse, mask a local adjustment and refine smart selections with **High detail**. Choose [Heal selection](docs/compose-selection.md#remove-a-small-object) to cover a distraction with nearby texture on a separate layer. For thin lines or spots, open [Retouch](docs/compose.md#retouch-a-photo) directly from the Compose toolbar.
 
 ## Develop a RAW
 
@@ -100,11 +100,13 @@ Choose **Masks → Sky → Replace sky**. Drag one of four skies into place or a
 
 ## Patch
 
+**Retouch (Q)** opens Patch, Heal and Clone in both workspaces. In Develop you can move a pin and refine the path later. In Compose, each stroke creates a separate layer above the selected photo. Toggle its eye to compare, lower its opacity or mask the edges.
+
 [Try the three wires over Shinjuku](https://svelo.nachoestevo.com/?example=patch). Open a copy and press **Q**. Each wire has its own path. Toggle a repair to check the lettering behind it at 100%.
 
 ![A split view of the Shinjuku signs before and after removing three overhead wires](docs/images/patch-examples.jpg)
 
-For a new repair, choose **Line** for a straight cable, **Freehand** for a curve or click once for a small spot. Use **[** and **]** to set the width just beyond the edges. For a 3 px wire, [try 5–6 px](docs/optics.md#choosing-a-brush-width). **Auto** samples the surroundings. If a wire crosses a repeating pattern, try **Heal** or **Clone** and Alt-click a matching source. Each photo holds up to 16 repairs. [See the controls, tests and limitations](docs/optics.md).
+In Develop, choose **Line** for a straight cable, **Freehand** for a curve or click once for a small spot. Use **[** and **]** to set the width just beyond the edges. For a 3 px wire, [try 5–6 px](docs/optics.md#choosing-a-brush-width). **Auto** samples the surroundings. If a wire crosses a repeating pattern, try **Heal** or **Clone** and Alt-click a matching source. Each photo holds up to 16 repairs. [See the controls, tests and limitations](docs/optics.md).
 
 ## Deliver a photo
 
@@ -145,7 +147,7 @@ You can rename LUTs. Removing a referenced LUT archives it so existing edits and
 | Keys | Action |
 | --- | --- |
 | E · D · R · M · P · L · H | Edit · Point Color · Crop · Masks · Presets · LUTs · History |
-| Q · [ / ] | Open or close Patch · Resize a patch or [brush](docs/masks/painting.md) |
+| Q · [ / ] | Open or close Retouch · Resize a patch or [brush](docs/masks/painting.md) |
 | O · Shift O in Point Color or Masks | Toggle the selection preview · Change preview style |
 | I or Shift-click in Edit | Pin a color sample |
 | C · hold `\` · J | Split comparison · Original · Clipping warnings |

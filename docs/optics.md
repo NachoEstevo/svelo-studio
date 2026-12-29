@@ -1,14 +1,14 @@
 # Patch, spot repair and optics
 
-Open **Edit → Optics & repair**. All changes are reversible. A photo keeps these settings when another photo's color grade is pasted or synchronized.
+Choose **Retouch** beside Auto in the Edit panel, click the bandage in the toolbar or press **Q**. **Edit → Optics & repair** also includes the lens controls. For layers, see [Retouch in Compose](compose.md#retouch-a-photo). All changes are reversible. A photo keeps these settings when another photo's color grade is pasted or synchronized.
 
 Hold **Alt** or **Option** and scroll over the image to resize a mask brush, a patch or a selected spot repair. Scroll up to enlarge it and down to shrink it. One continuous wheel gesture on a repair takes one undo. With a selected patch, this changes the existing repair. Choose **New patch** to set the width for the next stroke instead.
 
 ## Remove a wire or a small distraction
 
-Try the [Tokyo wire repair example](http://127.0.0.1:4173/?example=patch) with the local development server running. Select a patch and toggle its eye icon to compare the cable with the repaired background.
+Try the [Tokyo wire repair example](https://svelo.nachoestevo.com/?example=patch) and open a copy. Select a patch and toggle its eye icon to compare the cable with the repaired background.
 
-1. Press **Q** to open **Patch** and leave **Auto** on. Zoom to 100% to check the edges. Hold Space and drag to pan while zoomed in.
+1. Press **Q** to open **Retouch → Patch** and leave **Auto** on. **Wire preset** starts a new 8 px line with snapping enabled. It leaves existing repairs alone. Zoom to 100% to check the edges. Hold Space and drag to pan while zoomed in.
 2. Set **Width (px)** a little wider than the mark. Width uses the original photo's pixels. For a wire about 3 px wide, try 5–6 px first. Press **[** to shrink it or **]** to enlarge it. Trace the wire with **Freehand**, drag between its ends with **Line**, or tap a blemish. Release to apply the correction.
 3. Drag the white pin to reposition the patch. Adjust **Feather** to soften the edge and **Opacity** to bring back some of the original. Clear **Pins** to inspect the image or place a second stroke close to the first.
 4. Draw again to add another repair with the same settings. To change the brush without modifying the selected patch, choose **New patch** in the repair menu. Each stroke is one undo step. Use the eye to bypass a repair or the trash button to delete it. **Done** or Escape hides the controls.
@@ -21,7 +21,7 @@ Try the [Tokyo wire repair example](http://127.0.0.1:4173/?example=patch) with t
 
 Auto compares strips on opposite sides of the stroke along nine directions. It looks for a continuation of local edges and transfers fine texture from nearby pixels. For a faint mark over texture, it also measures the color difference across four nearby sections of the line. It drops the extremes in each channel and can apply the remaining correction to the original detail. A tap searches around the spot.
 
-**Snap new strokes to wires** is optional in Auto. Choose a 2–16 px brush and keep the cable inside the stroke. With Line or Freehand, release to center the path on a distinct dark or light wire. Turn snapping off for adjacent cables, tight corners or an exact straight line. The toggle leaves existing patches unchanged. Undo removes the entire new stroke.
+**Snap to wires** applies to new strokes in Auto. Choose a 2–16 px brush and keep the cable inside the stroke. With Line or Freehand, release to center the path on a distinct dark or light wire. Turn snapping off for adjacent cables, tight corners or an exact straight line. The toggle leaves existing patches unchanged. Undo removes the entire new stroke.
 
 Snapping checks up to 96 cross-sections of the original. It accounts for gradual changes in brightness and checks that neighboring sections agree on the cable’s position. It can bridge up to five missing sections between consistent detections. Longer gaps and transparent areas keep the original trace. Short marks, uncertain signals and unfinished RAW previews keep the drawn path. The adjusted path uses the same project format as any other patch.
 
