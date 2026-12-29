@@ -188,7 +188,8 @@ function about(){
     <p><a href="/guide/" target="_blank" rel="noopener">Read the studio guide ↗</a></p>
     <p><a href="/guide/compose/" target="_blank" rel="noopener">Work with layers in Compose ↗</a></p>
     <p><a href="/docs/examples/" target="_blank" rel="noopener">Explore five editable photos ↗</a></p>
-    <p><a href="/portrait/" target="_blank" rel="noopener">Compare skin texture on a RAW portrait ↗</a></p>`)
+    <p><a href="/portrait/" target="_blank" rel="noopener">Compare skin texture on a RAW portrait ↗</a></p>
+    <p><a href="/LICENSE.txt" target="_blank" rel="noopener">Svelo license ↗</a> · <a href="/credits/" target="_blank" rel="noopener">Third-party credits ↗</a></p>`)
 }
 
 export function dialogs(ctx,library,select) {

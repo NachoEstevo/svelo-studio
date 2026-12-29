@@ -11,7 +11,7 @@ const fonts=[...typefaces.keys()].flatMap(name=>{
   const base='/assets/fonts/compose/'+name.toLowerCase().replaceAll(' ','')
   return [base+'.woff2',base+'-OFL.txt']
 })
-const paths=[...html,'/robots.txt','/sitemap.xml','/llms.txt','/llms-full.txt','/manifest.webmanifest',
+const paths=[...html,'/robots.txt','/sitemap.xml','/llms.txt','/llms-full.txt','/manifest.webmanifest','/LICENSE.txt',
   '/sw.js','/assets/social/svelo.jpg','/assets/subject/NOTICE','/engine/color.wasm','/assets/pwa/svelo-512.png',
   ...fonts,'/assets/fonts/compose/sources.md','/lib/compose/fonts.js',
   '/assets/subject/reconstruct.tflite','/engine/reconstruct.js','/render/compose/generate.js','/lib/compose/guided-fill.js',
@@ -63,6 +63,7 @@ for(const path of paths){
   assert.equal(response.status,200,path)
   if(path!==credits.path)assert.doesNotMatch(response.headers.get('x-robots-tag')||'',/noindex/i)
   if(path.endsWith('.wasm'))assert.match(response.headers.get('content-type'),/^application\/wasm/)
+  if(path==='/LICENSE.txt')assert.match(response.headers.get('content-type'),/^text\/plain/)
   const file=new URL('../dist'+path+(path.endsWith('/')?'index.html':''),import.meta.url)
   const bytes=Buffer.from(await response.arrayBuffer())
   assert.ok(bytes.equals(await readFile(file)),path+' differs from the local build')

@@ -8,7 +8,7 @@ const digest=bytes=>createHash('sha256').update(bytes).digest('base64')
 // Only public editor resources belong here. A new page or an extra file in
 // the deploy directory must never silently enter the offline package.
 export async function offlineAssets(root) {
-  const files=['index.html','app.js','manifest.webmanifest','engine/color.wasm']
+  const files=['index.html','app.js','manifest.webmanifest','engine/color.wasm','LICENSE.txt']
   for(const [dir,allowed] of [
     ['engine',/^[^/]+\.js$/],
     ['lib',/\.js$/],

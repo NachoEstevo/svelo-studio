@@ -9,12 +9,12 @@ const assets=await offlineAssets(root)
 
 test('offline package includes the editor, local decoders, models, workers and examples',async()=>{
   const expected=[
-    '/','/app.js','/lib/offline.js','/ui/offline.css','/manifest.webmanifest','/docs/examples/',
+    '/','/app.js','/lib/offline.js','/ui/offline.css','/manifest.webmanifest','/docs/examples/','/LICENSE.txt',
     '/lib/raw-worker.js','/lib/raster-worker.js','/lib/proof-worker.js','/lib/subject-worker.js',
     '/lib/batch-file-worker.js','/lib/xtrans-worker.js',
     '/engine/color.wasm','/assets/raw/wlibraw.wasm','/assets/raw/xtrans/decoder.wasm',
     '/assets/proof/lcms.wasm','/assets/subject/tflite_web_api_cc_simd.wasm',
-    ...['sky','magic_touch','landscape','people'].map(model=>'/assets/subject/'+model+'.tflite')
+    ...['sky','magic_touch','landscape','people','reconstruct'].map(model=>'/assets/subject/'+model+'.tflite')
   ]
   for(const url of expected)assert.ok(assets[url]?.[1]>0,url)
   for(const path of Object.keys(assets)){

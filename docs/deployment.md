@@ -2,7 +2,7 @@
 
 [Open the editor](https://svelo.nachoestevo.com/) · [Read the guide](https://svelo.nachoestevo.com/guide/) · [Deployment history](https://vercel.com/rely-team/svelo-studio/deployments)
 
-The private GitHub repository `NachoEstevo/svelo-studio` is connected to the `svelo-studio` Vercel project in the Rely team. A push to `main` triggers a production build. The editor and guides are public. Keep private files out of the web assets. Browser JavaScript, Wasm, models, sample photos and associated notices are downloadable.
+The public [GitHub repository](https://github.com/NachoEstevo/svelo-studio) is connected to the `svelo-studio` Vercel project in the Rely team. A push to `main` triggers a production build. The editor, guides and [Svelo Studio License](https://svelo.nachoestevo.com/LICENSE.txt) are public. Keep private files out of the web assets. Browser JavaScript, Wasm, models, sample photos and associated notices are downloadable.
 
 ## Build and inspect
 

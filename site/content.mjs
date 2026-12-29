@@ -27,7 +27,8 @@ export const guides=[
       ['How do I crop and export?', 'Press R to crop, rotate or straighten the frame. Choose Export and set the format and long edge. For a small copy to share, try a 2048 px JPEG. For a print, check pixel dimensions first. Changing the ppi tag alone leaves the pixel count unchanged.'],
       ['How can I add text or combine photos?', 'Press Shift C to open Compose. Place a second photo, add type and move the layers on the canvas. Save the layers as a separate .svelo-compose file.', ['Learn to work with layers','/guide/compose/']],
       ['How do I keep the original and edit together?', 'Choose Projects from the filename menu and select Save project. The .svelo file includes the original and edit history. Open it to continue on a separate copy. Keep any external camera profiles alongside the project.'],
-      ['Where did the sample photos go?', 'Importing your own photos hides samples from the filmstrip. Open the filename menu and choose Show samples to bring them back. You can also press B and choose Samples in the library.']
+      ['Where did the sample photos go?', 'Importing your own photos hides samples from the filmstrip. Open the filename menu and choose Show samples to bring them back. You can also press B and choose Samples in the library.'],
+      ['Can I use Svelo for client work?', 'Yes. You can use Svelo and its filters for personal and commercial projects, including paid work. You can deliver and sell your finished images without crediting Svelo. Separate terms apply to third-party photographs and other included resources.', ['Read the Svelo Studio License','/LICENSE.txt']]
     ]
   },
   {

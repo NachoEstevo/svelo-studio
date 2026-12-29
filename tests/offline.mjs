@@ -15,7 +15,7 @@ const require=createRequire(import.meta.url)
 const {chromium,webkit}=require(process.env.PLAYWRIGHT||'playwright')
 const root=fileURLToPath(new URL(process.argv.includes('--dist')?'../dist/':'../',import.meta.url))
 const paths=Object.keys(await offlineAssets(root))
-const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm',
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm','.txt':'text/plain',
   '.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.woff2':'font/woff2','.jpg':'image/jpeg','.png':'image/png'}
 const file=path=>path.endsWith('/')?path+'index.html':path
 const temporary=await mkdtemp(join(tmpdir(),'svelo-offline-'))
@@ -108,6 +108,7 @@ async function exercise(browser) {
     await page.goto(base+'/index.html?source=test')
     await settings()
     await phase('ready')
+    assert.equal(await page.evaluate(()=>fetch('/LICENSE.txt').then(r=>r.text())),data.get('/LICENSE.txt').toString())
     const result=await page.evaluate(async encoded=>{
       const {autoMask}=await import('/lib/subject.js')
       const photo=new Image()

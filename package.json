@@ -1,6 +1,7 @@
 {
   "name": "svelo-studio",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE.txt",
   "type": "module",
   "scripts": {
     "start": "node server.js",

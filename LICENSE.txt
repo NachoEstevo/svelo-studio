@@ -1,0 +1,47 @@
+Svelo Studio License
+
+Copyright (c) 2026 Ignacio Estevo. All rights reserved except as granted below.
+
+Scope
+
+This license covers the original Svelo software, documentation, interface,
+artwork, reconstruction model and filters, including the Film & street LUTs.
+Third-party materials are covered by their own terms.
+
+Using Svelo
+
+You may use Svelo free of charge for personal and commercial work, including
+client work. You may download, install, cache, build and run an unmodified
+copy on your own devices for that purpose, including offline.
+
+You may apply Svelo's presets, filters and LUTs in Svelo or other editors,
+adjust them for your projects and share your edits as part of those projects.
+You may publish, deliver and sell your finished work without paying royalties
+or crediting Svelo. This license gives Svelo no rights in your photos or
+other content. You remain responsible for permissions for material you use.
+
+Reserved rights
+
+Except as permitted above, by applicable law or by separate terms that apply
+to a component, no permission is granted to copy, modify, redistribute,
+sublicense or sell the original Svelo materials, incorporate them into
+another product, or operate a hosted copy for others. The filters and LUTs
+may not be repackaged or redistributed as standalone assets or collections.
+No permission is granted to use Svelo's name or logo to imply endorsement.
+
+Public access to this repository does not grant an open-source license.
+This notice does not limit rights under GitHub's Terms of Service, including
+viewing and forking the public repository on GitHub.
+
+Third-party materials
+
+The included third-party software, models, fonts, photographs and profiles
+retain their own licenses and notices. Nothing here restricts the rights
+those licenses grant, including rights to modify, replace, relink or debug
+covered libraries. See the notices accompanying the files and the credits
+at https://svelo.nachoestevo.com/credits/.
+
+Warranty
+
+Svelo is provided as is, without warranties of any kind, to the extent
+permitted by law. Keep backups of your originals and projects.

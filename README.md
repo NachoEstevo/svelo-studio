@@ -1,31 +1,23 @@
 <div align="center">
   <h1><a href="docs/brand/README.md"><img src="docs/images/svelo.png" width="260" alt="Svelo"></a></h1>
-  <p><strong>A local photo studio for the browser.</strong><br>
-  Develop camera files, measure color and build layered images.</p>
-  <p><a href="https://svelo.nachoestevo.com/">Open Svelo ↗</a> · <a href="https://svelo.nachoestevo.com/guide/">Studio guide</a> · <a href="#develop-a-raw">RAW</a> · <a href="#point-color-and-skin">Point Color</a> · <a href="#looks-and-luts">LUTs</a> · <a href="docs/color-science.md">Color science</a> · <a href="docs/ROADMAP.md">Roadmap</a></p>
+  <p><strong>A RAW photo studio in your browser.</strong><br>
+  Develop an album, retouch a portrait or build a layered composition. Your photos stay on your device.</p>
+  <p><a href="https://svelo.nachoestevo.com/">Open Svelo ↗</a> · <a href="https://svelo.nachoestevo.com/guide/">Studio guide</a> · <a href="#compose-with-layers">Compose</a> · <a href="#film--street">Film &amp; street</a> · <a href="#development">Development</a> · <a href="docs/ROADMAP.md">Roadmap</a> · <a href="#license">License</a></p>
 </div>
 
-![Svelo editing the sunrise on Mount Fitz Roy, with the RGB histogram, light adjustments and filmstrip visible](docs/images/studio.jpg)
+![The Patagonia folder open as a three-photo album in Svelo, with the Fitz Roy sunrise in Develop](docs/images/album.jpg)
 
-Svelo uses **Blood compiled to WebAssembly** for color calculations and **WebGL 2** for preview and tiled export. Photos, adjustments, presets and LUTs stay in your browser. The engine, fonts, eight sample scenes and an optional portrait ship with the studio. Camera decoding, subject selection and printer proofing run on demand in local workers.
+**Develop** brings together [scene-linear RAW processing](#develop-a-raw), [Point Color and skin controls](#point-color-and-skin), [local masks](#masks) and [3D LUTs](#looks-and-luts). **Compose** adds layers, editable type and [object removal](#patch). Blood runs the color calculations in WebAssembly. WebGL 2 renders the preview and tiled exports.
 
 ## Start editing
 
-[Open Svelo](https://svelo.nachoestevo.com/) on a device with WebGL 2. On your first visit, choose **Open photos**, drop files onto the welcome screen, open a folder or choose **Try sample photos**. No account is needed. In the editor, click the Svelo logo for the [guide](https://svelo.nachoestevo.com/guide/).
+[Open Svelo](https://svelo.nachoestevo.com/) on a device with WebGL 2. Choose **Open photos**, drop files on the welcome screen or select **Open folder**. You can start without an account. The first visit downloads no sample photos. Once you start editing, Svelo reopens the last active photo in the same browser profile.
 
-- **Install and work offline.** In Studio settings, choose **Save offline** and wait for **Ready offline**. [Install Svelo](docs/offline.md) to open it in its own window. The editor and models use about 50 MB.
-- **Open a folder as an album.** Choose **Open folder** on the welcome screen or press **B → Open folder** in the editor. Review photos from the folder and its subfolders, then import your selection. Press **B** to switch between folder albums and **My photos**. [Rescan or export to a folder](docs/folders.md) on supported browsers.
+- **Work offline.** In Studio settings, choose **Save offline** and wait for **Ready offline**. [Install Svelo](docs/offline.md) to open it in its own window. The editor and models use about 50 MB.
+- **Open a folder as an album.** Review photos across subfolders and import your selection. Svelo checks for duplicates, opens the first photo and continues importing the rest. Click the album name beside the filmstrip or press **B** to switch between albums and **My photos**. [Rescan or export to a folder](docs/folders.md) on supported browsers.
 - **Protect your library.** Check **Projects → Browser storage** to request persistent storage. Keep separate project backups. A local server and the public site have separate libraries. [Move an edit between them](docs/offline.md#protect-your-edits-when-changing-addresses).
 
-### Run locally
-
-On macOS, double-click **Open Svelo.command**. On any platform with Node.js and npm, run the following from the project folder.
-
-```sh
-npm start
-```
-
-Open [127.0.0.1:4173](http://127.0.0.1:4173/). No package installation or Blood compiler is needed to use the editor. The server listens on the loopback interface. Keep the terminal open while you work.
+### Try the controls
 
 [Explore five editable examples](https://svelo.nachoestevo.com/docs/examples/). Move the divider to compare the original and the result. Choose **Edit in Svelo → Open copy** to inspect the steps or try a different edit.
 
@@ -54,9 +46,11 @@ Press **Cmd/Ctrl K** to find a tool. In Compose, **Cmd/Ctrl G** groups a range o
 
 ## Film & street
 
+![Six Film and street looks with the original at left, compared across a portrait, city lights, a forest, the ocean and mountains](docs/images/film-street.jpg)
+
 Press **P** in Develop to preview six looks on your photo. Try **Rice Paper** on a portrait, **Marigold** in afternoon light, **Sea Glass** on the coast, **Brick Lane** on a city street, **Last Train** under neon or **Newsprint** for monochrome. Set **Look intensity** from 0 to 100. Each recipe replaces curves, mixer, grading and the applied LUT while preserving exposure, white balance, masks and crop. Undo restores the previous grade.
 
-[Download the six sRGB LUTs](https://svelo.nachoestevo.com/assets/looks/Film-and-Street.zip) for use with developed photos in other editors. The 33³ cubes capture the full-strength looks. Intermediate strengths can differ because Svelo interpolates the editable settings.
+[Download the six sRGB LUTs](https://svelo.nachoestevo.com/assets/looks/Film-and-Street.zip) for use with developed photos in other editors. The ZIP includes six full-strength 33³ cubes and the [usage terms](#license). Intermediate strengths can differ because Svelo interpolates the editable settings.
 
 ## Develop a RAW
 
@@ -109,6 +103,8 @@ Choose **Masks → Sky → Replace sky**. Drag one of four skies into place or a
 **Retouch (Q)** opens Patch, Heal and Clone in both workspaces. In Develop you can move a pin and refine the path later. In Compose, each stroke creates a separate layer above the selected photo. Toggle its eye to compare, lower its opacity or mask the edges.
 
 [**Try Remove in Misty Forest**](https://svelo.nachoestevo.com/?example=remove) or start with your own photo in Compose. Press **Q** and choose **Remove**. Drag a box around a small distraction, brush in its shadow with **Add**, then choose **Preview**. Try **Smooth** for sky, **Texture** for foliage or [**Generate**](docs/reconstruct/README.md) for a neural fill based on the surrounding photo. Check edges, lettering and repeated patterns before choosing **Apply**. The repair goes on a separate layer.
+
+**When to refine a removal.** Generate predicts missing structure and borrows texture from intact parts of the photo. Overlapping people, crosswalks and lettering can leave visible artifacts. Zoom in and check the mask before applying. The [80-photo street test](docs/reconstruct/README.md#testing-on-urban-photographs) separates fill quality from object detection and reports timings for small selections.
 
 [Try the three wires over Shinjuku](https://svelo.nachoestevo.com/?example=patch). Open a copy and press **Q**. Each wire has its own path. Toggle a repair to check the lettering behind it at 100%.
 
@@ -180,11 +176,23 @@ Use Ctrl in place of ⌘ on Windows and Linux.
 | Color | New RAWs use a floating-point linear P3 transform. Native P3 preview depends on browser and display support. Tagged P3 JPEG, PNG and WebP can retain their gamut through browser decoding. [Printer proofing](docs/proof.md) accepts sRGB and Display P3. The preview is SDR. |
 | Library | Original plus up to 80 history steps per photo. Editing from an earlier step replaces later steps. The studio can continue in memory when browser storage fails. |
 
-**Keep your original files and download finished work.** IndexedDB holds the library, imported camera calibrations and LUTs. Local storage holds presets and interface preferences. Reopen the same browser profile, host and port. Changing origins opens a different library. Clearing site data removes local work.
+**Keep your original files and download finished work.** IndexedDB holds the library, imported camera calibrations and LUTs. Local storage holds album names and membership, presets and interface preferences. Reopen the same browser profile, host and port. Changing origins opens a different library. Clearing site data removes local work.
 
 If the preview fails, check WebGL 2 and hardware acceleration. If an export runs out of memory, reduce the long edge. Tiled rendering still needs a decoded original. The 16-bit encoder streams rows, while the browser encoders need an output canvas. See [verification and troubleshooting](docs/validation.md).
 
 ## Development
+
+### Run locally
+
+On macOS, double-click **Open Svelo.command**. On any platform with Node.js 22 or later and npm, run the following from the project folder.
+
+```sh
+npm start
+```
+
+Open [127.0.0.1:4173](http://127.0.0.1:4173/). No package installation or Blood compiler is needed to use the editor. The server listens on the loopback interface. Keep the terminal open while you work.
+
+### Build and test
 
 Production deploys from `main`. Run `npm run build:site` and `npm run preview` to inspect the static build. See [Vercel deployment and checks](docs/deployment.md).
 
@@ -211,6 +219,22 @@ The bundled [LibRaw decoder](assets/raw/README.md) with [parallel X-Trans suppor
 - [Paper comparison](docs/paper-comparison.md) simulates five lab profiles on 4,913 colors.
 - [Roadmap](docs/ROADMAP.md) covers project portability, selective color, RAW, proofing and retouching.
 
-### Credits
+## License
 
-[Sample photographs and authors](assets/photos/sources.md) · [DM Sans, SIL Open Font License](assets/fonts/OFL.txt) · [Compose font sources and licenses](assets/fonts/compose/sources.md) · Compact [sRGB](assets/profiles/srgb.js) and [Display P3](assets/profiles/p3.js) profiles by Clinton Ingram, CC0 · [Tool switcher inspiration by Fabian Albert](https://x.com/fabiuix/status/2136933518768795814)
+**Svelo is free to use for personal and commercial work.** You can edit client photos, use the bundled LUTs in other editors and sell your finished images without crediting Svelo. You retain your rights to your photographs.
+
+The [Svelo Studio License](LICENSE.txt) reserves the rights to the original code, model, artwork and standalone filters. The public repository lets you inspect the implementation and run your own local copy. Republishing the app, operating a hosted copy for others or redistributing a LUT pack requires separate permission.
+
+### Third-party materials
+
+The components below keep their own licenses. The deployed [credits and licenses](https://svelo.nachoestevo.com/credits/) include the notices and upstream sources.
+
+| Component | Terms and sources |
+| --- | --- |
+| Camera decoding | [wlibraw and LibRaw notices](assets/raw/README.md#notices), [modified X-Trans decoder and rebuild instructions](assets/raw/xtrans/README.md#license) |
+| Selection and inference | [Model sources and modifications](assets/subject/NOTICE), [Apache 2.0](assets/subject/LICENSE), [SkySeg MIT](assets/subject/SKY-LICENSE) |
+| Color management | [Little CMS](assets/proof/LICENSE), [WASI notices](assets/proof/WASI-NOTICES), [sRGB](assets/profiles/srgb.js) and [Display P3](assets/profiles/p3.js) profiles by Clinton Ingram under CC0 |
+| Fonts | [DM Sans](assets/fonts/OFL.txt) and [eight Compose typefaces](assets/fonts/compose/sources.md) under SIL Open Font License 1.1 |
+| Photography | [Sample photographers and Unsplash sources](assets/photos/sources.md), [sky photographs under CC0](assets/skies/README.md) |
+
+[Tool switcher inspiration by Fabian Albert](https://x.com/fabiuix/status/2136933518768795814)
