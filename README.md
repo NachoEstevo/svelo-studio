@@ -104,7 +104,7 @@ Choose **Masks → Sky → Replace sky**. Drag one of four skies into place or a
 
 [**Try Remove in Misty Forest**](https://svelo.nachoestevo.com/?example=remove) or start with your own photo in Compose. Press **Q** and choose **Remove**. Drag a box around a small distraction, brush in its shadow with **Add**, then choose **Preview**. Try **Smooth** for sky, **Texture** for foliage or [**Generate**](docs/reconstruct/README.md) for a neural fill based on the surrounding photo. Check edges, lettering and repeated patterns before choosing **Apply**. The repair goes on a separate layer.
 
-**When to refine a removal.** Generate predicts missing structure and borrows texture from intact parts of the photo. Overlapping people, crosswalks and lettering can leave visible artifacts. Zoom in and check the mask before applying. The [80-photo street test](docs/reconstruct/README.md#testing-on-urban-photographs) separates fill quality from object detection and reports timings for small selections.
+**When people overlap.** Draw a tight box around the person to remove. Check the red mask, especially hands and feet. If it grabs a neighbor, choose **Try another selection** or brush with **Erase**. **Add** covers missing details. Lower **Margin** if the preview affects a nearby face. Generate can follow edges across a gap, but repeated patterns and hidden body parts still need inspection. See the [80-photo comparison](docs/reconstruct/README.md#testing-on-urban-photographs) for measured tradeoffs.
 
 [Try the three wires over Shinjuku](https://svelo.nachoestevo.com/?example=patch). Open a copy and press **Q**. Each wire has its own path. Toggle a repair to check the lettering behind it at 100%.
 
