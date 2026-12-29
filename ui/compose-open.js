@@ -1,5 +1,4 @@
 import {$,cancelDrag,modal,notify} from './shell.js'
-import {importInProgress} from './import.js'
 import {newEdits} from '../lib/settings.js'
 
 // Keep the editor's first render independent of the second workspace.
@@ -36,7 +35,7 @@ export function connectCompose(ctx){
   refreshIndex()
   window.addEventListener('focus',refreshIndex)
   ctx.compose=async file=>{
-    if(ctx.composing||importInProgress()||!ctx.photo||!$('busy').hidden)return
+    if(ctx.composing||$('compose-open').disabled)return
     cancelDrag()
     ctx.composing=true
     $('studio').inert=true

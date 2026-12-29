@@ -28,9 +28,15 @@ async function exercise(page,engine){
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.setDefaultTimeout(20000)
+  // A click while Develop still loads used to be silently discarded.
+  let disabledDuringLoad
+  await page.route('**/assets/photos/1.jpg',async route=>{
+    disabledDuringLoad=await el('#compose-open').isDisabled()
+    await route.continue()
+  },{times:1})
   await page.goto(origin)
-  await page.waitForFunction(()=>document.querySelector('#filename')?.textContent&&document.querySelector('#busy')?.hidden)
   await open()
+  assert.equal(disabledDuringLoad,true)
   await command('text')
   await edit('HHH')
   await action('smart-text')

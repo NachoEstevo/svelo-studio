@@ -129,7 +129,7 @@ dialog h3{font-size:13px;margin:20px 0 8px}
 @media(max-width:355px){#display-badge{width:31px}#display-badge span{min-width:30px}}
 
 #compose-open{border-radius:20px;padding:0 11px;gap:6px;font-weight:600;color:var(--accent);height:36px;background:color-mix(in srgb,var(--accent) 7%,transparent)}
-#compose-open:hover{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+#compose-open:enabled:hover{background:color-mix(in srgb,var(--accent) 14%,transparent)}
 @media(max-width:1280px){
   #compose-open{width:32px;height:32px;padding:0}
   #compose-open span{display:none}

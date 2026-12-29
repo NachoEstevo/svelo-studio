@@ -9,7 +9,7 @@ const html=[...pages,credits].map(page=>page.path)
 const paths=[...html,'/robots.txt','/sitemap.xml','/llms.txt','/llms-full.txt','/manifest.webmanifest',
   '/sw.js','/assets/social/svelo.jpg','/assets/subject/NOTICE','/engine/color.wasm','/assets/pwa/svelo-512.png',
   '/ui/controls.css','/ui/compose/index.js','/docs/images/compose.jpg',
-  '/ui/view.js','/ui/compose/output.js','/ui/compose/paint.js','/ui/compose/panel.css',
+  '/ui/view.js','/ui/import.js','/ui/workspace.css','/ui/compose/output.js','/ui/compose/paint.js','/ui/compose/panel.css',
   '/app.js','/ui/compose-open.js','/ui/compose/commands.js','/ui/compose/board.js','/ui/compose/studio.css',
   '/ui/compose/linear-preview.js','/ui/compose/groups.js','/ui/compose/linked.js','/ui/palette.js',
   '/render/compose/deep-worker.js','/render/compose/deep-color.js','/render/compose/heal-worker.js',

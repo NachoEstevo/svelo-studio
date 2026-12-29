@@ -6,7 +6,7 @@ import {addBitmapMask,resizeBrush} from './ui/brush.js'
 import {prepareMasks} from './render/brush.js'
 import {composeExample,connectCompose} from './ui/compose-open.js'
 import {icon} from './ui/icons.js'
-import {addPhotos} from './ui/import.js'
+import {addPhotos,updateComposeButton} from './ui/import.js'
 import {setupStorage} from './ui/library-status.js'
 import {rawAccept} from './lib/raw.js'
 import {setupDisplay} from './ui/display.js'
@@ -122,6 +122,11 @@ function toggleClip(flag) {
   ctx.draw()
 }
 
+function setLoading(active) {
+  $('busy').hidden=!active
+  updateComposeButton(ctx)
+}
+
 async function select(photo) {
   if(hideSamples&&photo?.demo) {
     const mine=visiblePhotos()
@@ -134,7 +139,7 @@ async function select(photo) {
   loading=new AbortController()
   const {signal}=loading
   const token=++loadId
-  $('busy').hidden=false
+  setLoading(true)
   try {
     const original=await loadPhoto(library,photo,{preview:true,active:true,signal})
     await prepareMasks(photo.data?.history[photo.data.cursor].settings||{})
@@ -160,7 +165,7 @@ async function select(photo) {
     if(signal.aborted)return
     if(!ctx.photo) problem(e)
     else { console.error(e);notify('Could not open photo. '+e.message) }
-  }finally{if(token===loadId) $('busy').hidden=true}
+  }finally{if(token===loadId) setLoading(false)}
 }
 
 function showMenu(visible) {
@@ -297,11 +302,11 @@ function problem(error) {
   console.error(error)
   $('problem').hidden=false
   $('problem').textContent=error.message
-  $('busy').hidden=true
+  setLoading(false)
 }
 
 async function boot() {
-  $('busy').hidden=false
+  setLoading(true)
   const [db,renderer]=await Promise.all([openLibrary(message=>notify(message,7000)),createRenderer($('preview'))])
   library=db
   Object.assign(ctx,connectPreview(ctx,renderer,library),{engine:renderer.engine})

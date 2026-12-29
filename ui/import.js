@@ -4,6 +4,11 @@ import {$,notify} from './shell.js'
 
 let importing=false
 export const importInProgress=()=>importing
+
+export function updateComposeButton(ctx){
+  $('compose-open').disabled=importing||!ctx.photo||!$('busy').hidden
+}
+
 export async function addPhotos(files,ctx) {
   if(!files.length||importing) return
   if(files.length===1&&/\.svelo-compose$/i.test(files[0].name))return ctx.compose(files[0])
@@ -14,6 +19,7 @@ export async function addPhotos(files,ctx) {
   let cancel=false,index=0
   stop.onclick=()=>{cancel=true;stop.hidden=true}
   importing=true
+  updateComposeButton(ctx)
   let first,failed=0,failure='',assumed=0,temporary=0
   for(const file of files) {
     index++
@@ -34,6 +40,7 @@ export async function addPhotos(files,ctx) {
   }
   status.hidden=true
   importing=false
+  updateComposeButton(ctx)
   if(first&&files.length>1) ctx.gallery()
   if(temporary) notify((cancel?'Import stopped. ':'')+(failed?failed+' failed. ':'')+
     temporary+(temporary===1?' photo is':' photos are')+' only in this tab. Save a project before closing.',8000)
