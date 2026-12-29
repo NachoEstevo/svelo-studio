@@ -50,6 +50,7 @@ test('Duplicates use the original bytes across filenames. Same name and size can
   const stored={photos,original:async id=>{reads++;assert.equal(id,1);return first}}
   const result=await scanFolder([first,other,untouched,file('copy.jpg',other)],stored)
   assert.equal(result.existing,1)
+  assert.deepEqual(result.existingIds,[1])
   assert.equal(result.duplicates,1)
   assert.deepEqual(paths(result),['a.jpg','solo.jpg'])
   assert.equal(result.items[0].file,other)

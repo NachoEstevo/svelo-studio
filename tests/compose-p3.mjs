@@ -162,7 +162,7 @@ async function editor(page){
     assert.ok(expected.every((v,i)=>Math.abs(v-pixel.bytes[i])<=3),JSON.stringify(pixel))
     assert.equal(await page.locator('#cp-space').textContent(),space==='srgb'?'sRGB':'P3')
   }
-  await page.goto(base)
+  await page.goto(base+'?sample=1')
   await page.waitForSelector('#hist')
   await preview('display-p3')
   await page.click('#compose-open')

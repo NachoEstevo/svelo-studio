@@ -211,7 +211,7 @@ async function inWorkspace(browser){
     const page=await context.newPage()
     page.on('pageerror',e=>errors.push(e.message))
     page.setDefaultTimeout(20000)
-    await page.goto(base)
+    await page.goto(base+'?sample=1')
     await page.waitForFunction(()=>document.querySelector('#filename')?.textContent&&document.querySelector('#busy')?.hidden)
     await page.click('#compose-open')
     await page.waitForSelector('#cp-board')

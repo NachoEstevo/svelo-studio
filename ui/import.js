@@ -1,3 +1,4 @@
+import {activeAlbum,openAlbum,selectAlbum} from '../lib/albums.js'
 import {isRaw} from '../lib/raw.js'
 import {isPhotoFile} from '../lib/photo-file.js'
 import {$,notify} from './shell.js'
@@ -9,13 +10,21 @@ export function updateComposeButton(ctx){
   $('compose-open').disabled=importing||!ctx.photo||!$('busy').hidden
 }
 
-export async function addPhotos(files,ctx) {
-  if(!files.length||importing) return
-  if(files.length===1&&/\.svelo-compose$/i.test(files[0].name))return ctx.compose(files[0])
-  if(files.length===1&&/\.(?:(?:svelo|luma)(?:-sidecar)?|svelo-shoot)$/i.test(files[0].name)) {
-    return (await import('./project.js')).openProject(ctx,files[0])
+export async function addPhotos(files,ctx,folder) {
+  if((!files.length&&!folder)||importing) return
+  if(files.length===1&&/\.(?:(?:svelo|luma)(?:-sidecar)?|svelo-shoot|svelo-compose)$/i.test(files[0].name)) {
+    if(ctx.photo&&/\.svelo-compose$/i.test(files[0].name))return ctx.compose(files[0])
+    const {openProject,openFirstProject}=await import('./project.js')
+    return ctx.photo?openProject(ctx,files[0]):openFirstProject(ctx,files[0])
   }
   const status=$('import-status'),stop=$('stop-import')
+  const previous=ctx.photo,previousAlbum=folder&&activeAlbum(ctx.library.photos)
+  const added=[]
+  function updateAlbum(activate=true){
+    const album=openAlbum(ctx.library.photos,folder.name,[...folder.existingIds,...added],folder.id,activate)
+    if(album)folder.id=album.id
+    return album
+  }
   let cancel=false,index=0
   stop.onclick=()=>{cancel=true;stop.hidden=true}
   importing=true
@@ -25,7 +34,7 @@ export async function addPhotos(files,ctx) {
     index++
     try {
       if(!isPhotoFile(file)) throw Error()
-      if(files.length>1||isRaw(file)||/\.(png|tiff?)$/i.test(file.name)){
+      if(!ctx.photo||files.length>1||isRaw(file)||/\.(png|tiff?)$/i.test(file.name)){
         status.hidden=false
         stop.hidden=index===files.length
         status.firstChild.textContent=(isRaw(file)?'Developing ':'Importing ')+file.name+
@@ -34,14 +43,31 @@ export async function addPhotos(files,ctx) {
       const photo=await ctx.library.add(file,!first)
       if(ctx.library.status(photo)==='temporary')temporary++
       if(photo.rasterColor==='sRGB (assumed)')assumed++
-      if(!first) {first=photo;await ctx.select(first)}
+      if(folder)added.push(photo.id)
+      if(!first) {
+        first=photo
+        if(folder)updateAlbum()
+        else selectAlbum(null)
+        await ctx.select(first)
+      }
     }catch(error){failed++;failure=error.message}
     if(cancel)break
   }
   status.hidden=true
+  if(folder&&!files.length){
+    const album=updateAlbum()
+    if(album)await ctx.select(ctx.library.photos.find(p=>p.id===album.ids[0]))
+  }else if(added.length>1){
+    // The editor is already live. Don't switch back if the user moved on.
+    updateAlbum(false)
+  }
+  if(cancel&&first&&folder&&previous&&ctx.photo===first&&ctx.library.photos.includes(previous)){
+    selectAlbum(previousAlbum?.id??null)
+    await ctx.select(previous)
+  }
   importing=false
   updateComposeButton(ctx)
-  if(first&&files.length>1) ctx.gallery()
+  if(ctx.photo&&(files.length>1||folder)) ctx.gallery()
   if(temporary) notify((cancel?'Import stopped. ':'')+(failed?failed+' failed. ':'')+
     temporary+(temporary===1?' photo is':' photos are')+' only in this tab. Save a project before closing.',8000)
   else if(cancel)notify('Import stopped. Photos already added are in the library.')

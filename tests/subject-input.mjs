@@ -35,7 +35,7 @@ async function exercise(page) {
   const click=s=>loc(s).click()
   const key=s=>page.keyboard.press(s)
   const rows=loc('.mask-row')
-  await page.goto(origin)
+  await page.goto(origin+'?sample=1')
   await loc('#hist').waitFor()
   await click('.thumb[title="Torres del Paine.jpg"]')
   await loc('#busy').waitFor({state:'hidden'})

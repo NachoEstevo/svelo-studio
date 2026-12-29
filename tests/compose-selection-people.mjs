@@ -21,7 +21,7 @@ async function warning(page){
       return rect.height>0&&rect.top>=0&&rect.bottom<=innerHeight&&node.scrollWidth<=node.clientWidth
     }),'The advisory must fit in the viewport')
   }
-  await page.goto(origin)
+  await page.goto(origin+'?sample=1')
   await page.waitForFunction(()=>document.getElementById('filename')?.textContent.includes('Fitz Roy')&&document.getElementById('busy').hidden)
   await click('#masks')
   await click('#new-portrait')

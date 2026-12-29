@@ -10,6 +10,7 @@
 #library-import{padding:0 14px 0 11px;border-radius:20px;min-height:34px}
 .library-tools,.library-bottom{display:flex;align-items:center;gap:10px;padding:0 var(--pad) 18px}
 #library-source{display:flex;gap:2px;padding:3px;background:#101113;border:1px solid var(--edge);border-radius:24px}
+#library-album{max-width:min(300px,32vw);text-overflow:ellipsis}
 #library-source button{padding:0 15px;border-radius:20px;font-size:12.5px;font-weight:600;color:#bcbfc4}
 #library-source button[aria-pressed=true]{background:#f2f3f1;color:#17181a}
 .library-dialog .library-tools select,.library-tools .library-search input{
@@ -49,19 +50,19 @@
 .library-check{
   position:absolute;display:grid;place-items:center;left:1px;top:1px;cursor:pointer;width:41px;height:41px
 }
-.library-dialog input[type=checkbox]{
+:is(.library-dialog,#folder-dialog) input[type=checkbox]{
   cursor:pointer;margin:0;padding:0;width:17px;height:17px;
   border-radius:5px;appearance:none;color:#191a1d;background:#18191bbf;
   border:1.5px solid #ffffffc7;box-shadow:0 1px 6px #0002
 }
-.library-dialog input[type=checkbox]:is(:checked,:indeterminate){
+:is(.library-dialog,#folder-dialog) input[type=checkbox]:is(:checked,:indeterminate){
   background:var(--accent);border-color:var(--accent)
 }
-.library-dialog input[type=checkbox]:checked:after{
+:is(.library-dialog,#folder-dialog) input[type=checkbox]:checked:after{
   content:"";display:block;width:7px;height:4px;
   border:solid currentColor;border-width:0 0 2px 2px;transform:translate(3px,3px) rotate(-45deg)
 }
-.library-dialog input[type=checkbox]:indeterminate:after{content:"";display:block;margin:6px 3px;border-top:2px solid}
+:is(.library-dialog,#folder-dialog) input[type=checkbox]:indeterminate:after{content:"";display:block;margin:6px 3px;border-top:2px solid}
 .library-tile:has(input:checked) img{outline:2px solid var(--accent);outline-offset:1px}
 .library-stars{
   position:absolute;right:1px;bottom:5px;height:34px;padding:0 7px;border-radius:6px;
@@ -97,6 +98,7 @@
 #library-confirm button{margin:0;flex:1;min-height:40px;border-radius:22px}
 @media(max-width:880px){
   .library-tools{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px}
+  .library-dialog .library-tools #library-album{grid-column:1/-1;max-width:100%;width:100%;min-width:0}
   #library-source{grid-column:1/-1;justify-self:start}
   .library-search{max-width:none;margin:0}
   #library-grid{grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:18px 10px}
@@ -190,7 +192,7 @@
 }
 /* Short viewports have less room above the filmstrip than the file menu needs. */
 @media(max-width:760px), (max-height:540px){
-  #menu{position:fixed;top:calc(var(--head) + 8px);bottom:auto;left:12px;max-height:calc(100dvh - var(--head) - 16px);overflow:auto;z-index:10}
+  #menu{position:fixed;top:var(--menu-top);bottom:auto;left:12px;max-height:var(--menu-room);overflow:auto;z-index:10}
 }
 
 #recovery-point{margin:14px 0;border-block:1px solid #393b40;padding:12px 0}

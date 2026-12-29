@@ -10,7 +10,7 @@ async function exercise(page) {
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.setDefaultTimeout(10000)
-  await page.goto(origin)
+  await page.goto(origin+'?sample=1')
   await page.locator('#storage-warning').waitFor({state:'attached'})
   await page.evaluate(()=>{
     window.requests=0

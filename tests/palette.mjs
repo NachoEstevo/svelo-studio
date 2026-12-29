@@ -24,7 +24,7 @@ async function exercise(page){
     const [file]=await Promise.all([page.waitForEvent('filechooser'),choose(text)])
     assert.equal(await file.element().getAttribute('id'),id)
   }
-  await page.goto(origin)
+  await page.goto(origin+'?sample=1')
   await page.locator('#hist').waitFor()
   await page.focus('#edit')
   await search('','Meta')

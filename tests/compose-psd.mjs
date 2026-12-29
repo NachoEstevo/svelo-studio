@@ -114,7 +114,7 @@ for(const engine of ['chrome','webkit']){
     const page=await browser.newPage({viewport:{width:1440,height:900}})
     const errors=[]
     page.on('pageerror',e=>errors.push(e.message))
-    await page.goto(base)
+    await page.goto(base+'?sample=1')
     await page.waitForSelector('#hist')
     await complex(page)
     await page.setInputFiles('#files','assets/photos/1-small.jpg')

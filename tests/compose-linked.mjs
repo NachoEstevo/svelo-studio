@@ -22,7 +22,7 @@ for(const engine of ['chrome','webkit']){
     })
   }
   try{
-    await page.goto(origin)
+    await page.goto(origin+'?sample=1')
     await page.waitForSelector('#hist')
     await page.click('#compose-open')
     await ready()

@@ -34,7 +34,7 @@ async function exercise(page,engine){
     disabledDuringLoad=await el('#compose-open').isDisabled()
     await route.continue()
   },{times:1})
-  await page.goto(origin)
+  await page.goto(origin+'?sample=1')
   await open()
   assert.equal(disabledDuringLoad,true)
   await command('text')

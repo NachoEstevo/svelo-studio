@@ -5,7 +5,6 @@ import {workingP3} from './cube.js'
 import { createEngine } from '../engine/index.js'
 import { geometry, sourceSize } from './geometry.js'
 import { createPipeline, createTarget, createTexture, upload } from './pipeline.js'
-import { exportImage } from './export.js'
 import { createWindow } from './window.js'
 
 export async function createRenderer(canvas) {
@@ -191,6 +190,11 @@ export async function createRenderer(canvas) {
     engine, display, highPrecision, limit, composePreview, restore, setSource, draw, histogram, sample, sampleOriginal, inspect, dispose,
     bakeColor: (settings,space)=>bakeColor(gl,pipeline,engine,settings,highPrecision,input,space),
     sampleBase: (x,y)=>samplePatch(x,y,false,true,workingP3(input,frame?.settings)),
-    exportImage: (original, settings, options) => exportImage(gl, pipeline, original, copySettings(settings), options),
+    async exportImage(original, settings, options) {
+      // A thumbnail or export belongs to the revision that requested it.
+      const snapshot = copySettings(settings)
+      const { exportImage } = await import('./export.js')
+      return exportImage(gl, pipeline, original, snapshot, options)
+    },
   }
 }

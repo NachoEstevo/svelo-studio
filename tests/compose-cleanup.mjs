@@ -9,7 +9,7 @@ const browser=await chromium.launch({channel:'chrome'})
 try{
   const page=await browser.newPage()
   const client=await page.context().newCDPSession(page)
-  await page.goto(base)
+  await page.goto(base+'?sample=1')
   await page.waitForFunction(()=>document.querySelector('#hist')&&document.querySelector('#busy').hidden)
   for(const modal of ['none','project','export']){
     await page.evaluate(()=>document.querySelector('#compose-open').click())

@@ -4,6 +4,7 @@ import { openBatch } from './batch.js'
 import { defaults, styleFrom } from '../lib/settings.js'
 import {sameEdit} from '../lib/edit-media.js'
 import {statusLabel} from './library-status.js'
+import {activeAlbum,albums,selectAlbum} from '../lib/albums.js'
 import {openFolder} from './folders.js'
 
 const initial = defaults()
@@ -30,6 +31,7 @@ function controls() {
       <button data-source="layers" id="library-layered" hidden>Layers</button>
       <button data-source="unsaved" id="library-unsaved" hidden>Unsaved</button>
     </div>
+    <select id="library-album" aria-label="Photo source or folder album" hidden></select>
     <label class="library-search">${icon('search', 16)}
       <input type="search" id="library-search" placeholder="Search photos" aria-label="Search by filename, camera or photographer">
     </label>
@@ -112,13 +114,25 @@ export function openLibraryGrid(ctx,unsaved=false) {
   const { photos } = ctx.library
   const selected = new Set()
   const query = new Map()
-  let source = unsaved?'unsaved':'all', visible = []
+  const folders=albums(photos)
+  let source = unsaved?'unsaved':activeAlbum(photos)?.id??(ctx.photo.demo?'all':'mine'), visible = []
   modal('Photo library', controls(), 'library-dialog')
   $('dialog-heading').insertAdjacentHTML('afterend', `<span id="library-count" aria-live="polite"></span>
     ${button('library-shoot','Save a shoot with linked originals','save','Save shoot','outline',16)}
     ${button('library-folder','Open folder','folder','<span>Open folder</span>','outline',16)}
     ${button('library-import','Import photos','plus','Import','outline',16)}`)
   const grid = $('library-grid')
+  const picker=$('library-album')
+  const sources=$('library-source')
+  if(folders.length){
+    sources.hidden=true
+    picker.hidden=false
+    const group=document.createElement('optgroup')
+    group.label='Folder albums'
+    for(const album of folders)group.append(new Option(album.name+' · '+album.ids.length,album.id))
+    for(const b of sources.children)picker.add(new Option(b.textContent,b.dataset.source))
+    picker.append(group)
+  }
   const search = $('library-search')
   const rating = $('library-rating')
   const sort = $('library-sort')
@@ -162,9 +176,15 @@ export function openLibraryGrid(ctx,unsaved=false) {
     $('library-layered').hidden=!ctx.compositions?.size
     if(!ctx.compositions?.size&&source==='layers')source='all'
     if (!ctx.library.unsaved&&source==='unsaved') source='all'
+    const members=new Set(folders.find(a=>a.id===source)?.ids)
+    if(folders.length){
+      picker.value=source
+      for(const [i,b] of [...sources.children].entries())picker.options[i].hidden=b.hidden
+    }
     const term = fold(search.value.trim())
     const changed = new Set()
     visible = photos.filter(p => {
+      if (members.size&&!members.has(p.id))return false
       if (source==='layers'&&!ctx.compositions.has(p.id)) return false
       if (source==='unsaved'&&!ctx.library.status(p)) return false
       if (source==='mine'&&p.demo||source==='samples'&&!p.demo) return false
@@ -190,7 +210,6 @@ export function openLibraryGrid(ctx,unsaved=false) {
         <strong>${mine ? 'No imported photos yet' : 'No matching photos'}</strong>
         <button class="outline">${mine ? 'Import photos' : 'Clear filters'}</button></div>`
       grid.querySelector('button').onclick = mine ? importPhotos : () => {
-        source = 'all'
         search.value = rating.value = ''
         refresh()
       }
@@ -205,10 +224,21 @@ export function openLibraryGrid(ctx,unsaved=false) {
   }
   $('library-import').onclick = importPhotos
   $('library-folder').onclick = event => { if (event.isTrusted) openFolder(ctx) }
-  $('library-source').onclick = e => {
+  sources.onclick = e => {
     if (!e.target.dataset.source) return
     source = e.target.dataset.source
     refresh()
+  }
+  picker.onchange=async()=>{
+    source=picker.value
+    const album=folders.find(a=>a.id===source)
+    selectAlbum(album?.id??null)
+    selected.clear()
+    search.value=rating.value=''
+    refresh()
+    if(album&&!album.ids.includes(ctx.photo.id))await ctx.select(visible[0])
+    ctx.gallery()
+    if(grid.isConnected&&$('dialog').open)refresh()
   }
   search.oninput = rating.onchange = sort.onchange = () => refresh()
   grid.onclick = async e => {

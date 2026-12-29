@@ -6,11 +6,12 @@ import {scanFolder} from '../lib/folders.js'
 // Retain one read handle for an explicit rescan in this tab. File objects
 // and the relative paths shown for review live only as long as the dialog.
 const recent=new WeakMap()
+const albumIds=new WeakMap()
 const pageSize=80
 const size=n=>n>=2**30?(n/2**30).toFixed(1)+' GB':n>=2**20?(n/2**20).toFixed(1)+' MB':Math.ceil(n/1024)+' KB'
 
 function controls() {
-  return `<div class="row"><h2 id="folder-heading">Import from folder</h2>
+  return `<div class="row"><h2 id="folder-heading">Open folder</h2>
       <button id="folder-close" aria-label="Close">${icon('x')}</button></div>
     <p id="folder-help"></p>
     <div id="folder-source">
@@ -56,7 +57,9 @@ export function openFolder(ctx) {
   dialog.id='folder-dialog'
   dialog.setAttribute('aria-labelledby','folder-heading')
   dialog.innerHTML=controls()
-  $('dialog').append(dialog)
+  const parent=$('dialog').open?$('dialog'):document.body
+  parent.append(dialog)
+  dialog.onkeydown=event=>event.stopPropagation()
   const directory=$('folder-directory'),files=$('folder-input')
   const choose=$('folder-choose'),rescan=$('folder-rescan'),forget=$('folder-forget')
   const selectFiles=$('folder-files'),status=$('folder-status'),error=$('folder-error')
@@ -65,7 +68,7 @@ export function openFolder(ctx) {
   const {signal}=controller
   const supportsDirectory='webkitdirectory' in directory
   let native=typeof window.showDirectoryPicker==='function'
-  let items=[],selected=new Set(),page=0
+  let folder,items=[],selected=new Set(),page=0
   files.accept=$('files').accept.split(',').filter(type=>!/^\.(svelo|luma)/i.test(type)).join(',')
 
   function describe(name='') {
@@ -74,17 +77,17 @@ export function openFolder(ctx) {
     $('folder-source').hidden=!name&&!saved
     rescan.hidden=forget.hidden=!saved
     choose.hidden=!native&&!supportsDirectory
-    $('folder-help').textContent=(native?'Subfolders are included. Rescan here to find new photos.':
-      supportsDirectory?'Subfolders are included. Select the folder again to check for new photos.':
-      'Folder access is unavailable here. Select several photos at once.')+
-      ' Svelo imports local copies and leaves the originals untouched.'
+    $('folder-help').textContent=native||supportsDirectory
+      ?'Open a local album including subfolders. Originals stay untouched.'
+      :'Folder access is unavailable here. Select several photos at once.'
   }
 
   function selection() {
     all.checked=selected.size>0&&selected.size===items.length
     all.indeterminate=selected.size>0&&!all.checked
-    submit.disabled=!selected.size
-    submit.textContent=selected.size?'Import '+selected.size+(selected.size===1?' photo':' photos'):'Import'
+    const reopen=!items.length&&folder?.existingIds.length
+    submit.disabled=!selected.size&&!reopen
+    submit.textContent=reopen?'Open album':selected.size?'Import '+selected.size+(selected.size===1?' photo':' photos'):'Import'
     let bytes=0
     for (const item of selected) bytes+=item.file.size
     $('folder-size').textContent=selected.size+' selected · '+size(bytes)
@@ -111,6 +114,7 @@ export function openFolder(ctx) {
   function clearReview() {
     review.hidden=true
     list.replaceChildren()
+    folder=null
     items=[]
     selected.clear()
     page=0
@@ -123,7 +127,8 @@ export function openFolder(ctx) {
     const handle=source.kind==='directory'
     if (handle) recent.set(library,source)
     else recent.delete(library)
-    describe(handle?source.name:source[0]?.webkitRelativePath?.split('/')[0]||'Selected files')
+    const name=handle?source.name:source[0]?.webkitRelativePath?.split('/')[0]
+    describe(name||'Selected files')
     status.textContent='Scanning…'
     choose.disabled=rescan.disabled=selectFiles.disabled=forget.disabled=true
     try {
@@ -131,12 +136,13 @@ export function openFolder(ctx) {
       if (!dialog.open||signal.aborted) return
       status.textContent=summary(result)
       if (result.unchecked) error.textContent='Some duplicates could not be checked. Review your selection.'
+      if(name)folder={name,existingIds:result.existingIds,id:albumIds.get(source)}
       items=result.items
       if (items.length) {
         selected=new Set(items)
         review.hidden=false
         showPage()
-      }
+      } else selection()
     } catch {
       status.textContent=''
       error.textContent='Could not read the folder. Choose it again or select individual photos.'
@@ -206,8 +212,11 @@ export function openFolder(ctx) {
     }
     const queue=items.filter(item=>selected.has(item)).map(item=>item.file)
     dialog.close()
-    $('dialog').close()
-    addPhotos(queue,ctx)
+    if(parent!==document.body)parent.close()
+    const handle=recent.get(library)
+    addPhotos(queue,ctx,folder).then(()=>{
+      if(handle&&folder?.id)albumIds.set(handle,folder.id)
+    })
   }
   describe()
   dialog.showModal()

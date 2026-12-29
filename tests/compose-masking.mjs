@@ -50,7 +50,7 @@ async function checkUI(page,touch){
     assert.ok(values[0]>155&&values[1]<60,'Expected coverage at '+inside+' and a hole at '+outside+'. Got '+values)
   }
 
-  await page.goto(origin)
+  await page.goto(origin+'?sample=1')
   await page.waitForFunction(()=>document.getElementById('filename')?.textContent.includes('Fitz Roy')&&document.getElementById('busy').hidden)
   await open()
   await button('sky').click()

@@ -24,7 +24,7 @@ async function load(){
   page.setDefaultTimeout(90000)
   page.on('pageerror',e=>errors.push(e.message))
   page.on('crash',()=>errors.push('page crashed'))
-  await page.goto(site)
+  await page.goto(site+'?sample=1')
   await page.waitForFunction(()=>document.querySelector('#filename')?.textContent&&document.querySelector('#busy')?.hidden)
   if(!safari)session=await page.context().newCDPSession(page)
 }

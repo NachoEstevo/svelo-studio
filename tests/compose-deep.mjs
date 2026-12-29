@@ -32,7 +32,7 @@ async function save(){
   return readRow(new Blob([await readFile(await file.path())]),width,0,true)
 }
 try{
-  await page.goto(origin)
+  await page.goto(origin+'?sample=1')
   await page.waitForFunction(()=>document.querySelector('#filename')?.textContent&&document.querySelector('#busy').hidden)
   await page.setInputFiles('#files',{name:'precision.png',mimeType:'image/png',buffer})
   await page.waitForFunction(()=>document.querySelector('#filename').textContent==='precision.png'&&document.querySelector('#busy').hidden)

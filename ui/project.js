@@ -37,6 +37,42 @@ function addLooks(looks) {
   return additions
 }
 
+export async function openFirstProject(ctx,file){
+  const dialog=$('dialog')
+  if(/\.svelo-compose$/i.test(file.name)){
+    modal('Open composition',`
+      <p>Choose the original photo to keep with these layers in your library. You can return to it in Develop.</p>
+      <input id="compose-base" type="file">`,'project-dialog')
+    const input=$('compose-base')
+    input.accept=$('files').accept.split(',').filter(t=>!/^\.(svelo|luma)/i.test(t)).join(',')
+    input.onchange=async()=>{
+      const photo=input.files[0]
+      if(!photo)return
+      dialog.close()
+      const {addPhotos}=await import('./import.js')
+      await addPhotos([photo],ctx)
+      if(ctx.photo)await ctx.compose(file)
+    }
+    return
+  }
+  modal('Open project','<p id="project-check">Checking project…</p><p id="project-error" class="error" role="alert"></p>','project-dialog')
+  const status=$('project-check')
+  const active=()=>status.isConnected&&dialog.open
+  try{
+    if(/\.svelo-shoot$/i.test(file.name)){
+      const {openShoot}=await import('./project-shoot.js')
+      if(active())openShoot(ctx,file,()=>dialog.close())
+      return
+    }
+    const project=await readProject(file)
+    if(active())reviewProject(ctx,project)
+  }catch(error){
+    if(!active())return
+    status.hidden=true
+    $('project-error').textContent=error.message
+  }
+}
+
 export function openProject(ctx, file) {
   const {photo,library}=ctx
   const status=library.status(photo)

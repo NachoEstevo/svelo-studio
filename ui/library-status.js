@@ -19,7 +19,7 @@ export function setupStorage(ctx) {
     button.setAttribute('aria-busy',String(library.saving))
     button.hidden=!n
     if (!n) return
-    const state=library.status(ctx.photo)
+    const state=ctx.photo&&library.status(ctx.photo)
     button.textContent=n===1&&state?statusLabel[state]+' · Save project':
       n+(n===1?' unsaved photo':' unsaved photos')+' · Review'
     button.title='Some changes only exist in this tab. Save a project before closing.'

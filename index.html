@@ -11,6 +11,42 @@
   <link rel="apple-touch-icon" href="./assets/pwa/apple-touch-icon.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="preload" href="./assets/fonts/dmsans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./engine/color.wasm" as="fetch" crossorigin>
+  <link rel="modulepreload" href="./app.js">
+  <style>
+    html{background:#101113}
+    #launch{position:fixed;inset:0;z-index:1000;display:grid;place-content:center;justify-items:center;
+      color:#eeeff1;background:#101113;font:500 13px/1.5 "DM Sans",system-ui,sans-serif;text-align:center}
+    #launch strong{font-size:28px;font-weight:650;letter-spacing:-1px;margin:8px 0 18px}
+    #launch>span{color:#afb1b7}
+    #launch>i{width:148px;height:2px;background:#303437;border-radius:2px;overflow:hidden;margin:0 0 14px}
+    #launch>i:before{content:"";display:block;width:55%;height:100%;background:#89dfd4;animation:loading-studio 1.2s ease-in-out infinite alternate}
+    #launch a{color:#89dfd4;margin-top:16px}
+    #launch.failed i{display:none}
+    @keyframes loading-studio{from{transform:translateX(-10%)}to{transform:translateX(92%)}}
+    @media(prefers-reduced-motion:reduce){#launch>i:before{animation:none;width:100%}}
+  </style>
+</head>
+<body>
+  <div id="launch" role="status" aria-live="polite">
+    <img src="./assets/seta.png" alt="" width="66" height="66" fetchpriority="high">
+    <strong>Svelo</strong>
+    <i aria-hidden="true"></i>
+    <span>Opening studio…</span>
+    <a href="" hidden>Reload</a>
+  </div>
+  <script>
+    function retryStudio(failed){
+      const launch=document.getElementById('launch')
+      if(!launch||launch.classList.contains('welcome'))return
+      if(failed){
+        launch.classList.add('failed')
+        launch.querySelector('span').textContent='Could not load the editor. Check your connection.'
+      }
+      launch.querySelector('a').hidden=false
+    }
+    setTimeout(()=>retryStudio(false),12000)
+  </script>
   <link rel="stylesheet" href="./ui/studio.css">
   <link rel="stylesheet" href="./ui/panel.css">
   <link rel="stylesheet" href="./ui/overlay.css">
@@ -27,22 +63,20 @@
   <link rel="stylesheet" href="./ui/proof.css">
   <link rel="stylesheet" href="./ui/optics.css">
   <link rel="stylesheet" href="./ui/controls.css">
-</head>
-<body>
   <noscript>
-    <style>html,body{overflow:auto}#studio{display:none}.welcome{max-width:700px;padding:8vh 7%;margin:auto;font-size:17px;line-height:1.6}.welcome a{color:var(--accent)}</style>
+    <style>html,body{overflow:auto}#launch,#studio{display:none}.welcome{max-width:700px;padding:8vh 7%;margin:auto;font-size:17px;line-height:1.6}.welcome a{color:var(--accent)}</style>
     <section class="welcome">
       <h1>Svelo RAW photo editor</h1>
       <p>Develop RAW photos, adjust color, retouch portraits and <a href="/guide/compose/">combine photos with text and layers</a> on your device. Your photos stay in your browser.</p>
       <p>Turn on JavaScript to use the editor, or read the <a href="/guide/">studio guide</a> and learn how to <a href="/guide/offline/">work offline</a>.</p>
     </section>
   </noscript>
-  <div id="studio"></div>
+  <div id="studio" inert></div>
   <input type="file" hidden multiple id="files" accept="image/jpeg,image/png,image/tiff,.tif,.tiff,image/webp,image/avif,image/heic,image/heif">
   <dialog id="dialog"></dialog>
   <div id="toast" role="status" hidden></div>
   <div id="drop" hidden>Drop photos to import</div>
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js" onerror="retryStudio(true)"></script>
   <script type="module" src="./lib/offline.js"></script>
 </body>
 </html>

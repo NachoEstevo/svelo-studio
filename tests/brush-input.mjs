@@ -71,7 +71,7 @@ for(const browserName of process.argv.length>2?process.argv.slice(2):['chrome','
     page.on('pageerror',e=>errors.push(e.message))
     await page.goto(origin+'/tests/mask-corpus.html')
     await page.evaluate(seed)
-    await page.goto(origin)
+    await page.goto(origin+'?sample=1')
     await page.locator('#hist').waitFor()
     await page.locator('#masks').click()
     await page.locator('#brush-tip').waitFor({state:'attached'})

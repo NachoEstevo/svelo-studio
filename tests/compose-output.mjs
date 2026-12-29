@@ -201,7 +201,7 @@ async function exercise(page,engine){
 async function studio(page){
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
-  await page.goto(origin,{waitUntil:'domcontentloaded'})
+  await page.goto(origin+'?sample=1',{waitUntil:'domcontentloaded'})
   await page.waitForFunction(()=>document.querySelector('#filename')?.textContent&&document.querySelector('#busy').hidden)
   const active=await page.textContent('#filename')
   const photos=await page.locator('#photos .thumb').count()

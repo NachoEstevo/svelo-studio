@@ -53,6 +53,7 @@ export function mount() {
         <div class="filename">
           <button id="file-menu" aria-label="Photo options" aria-expanded="false"><span id="filename"></span>${icon('down',14)}</button>
           <div id="menu" hidden class="popover">
+            ${button('import-folder','Open a folder as an album','folder','Open folder')}
             ${button('project','Open or save a project','folder','Projects')}
             ${button('proof','Soft proofing','print','Soft proofing')}
             ${button('info','Photo information','info','Photo information')}
@@ -77,7 +78,9 @@ export function mount() {
         ${button('full','Focus mode (F)','full','','',19)}
       </div>
     </div>
-    <section id="strip" aria-label="Filmstrip"><div id="photos"></div>
+    <section id="strip" aria-label="Filmstrip">
+      <button id="album" hidden title="Choose album">${icon('folder',16)}<span></span>${icon('down',14)}</button>
+      <div id="photos"></div>
       ${button('add','Add photos','plus','','',23)}
     </section>
   </main>

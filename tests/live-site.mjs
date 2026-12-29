@@ -74,10 +74,10 @@ async function smoke(context,origin) {
   const response=await page.goto(origin)
   assert.equal(response.status(),200)
   assert.equal(new URL(page.url()).origin,origin)
-  await page.locator('#hist').waitFor()
+  await page.locator('#open-photos').waitFor()
   assert.ok(reads>0&&!blocked&&!errors)
   stage='JPEG import'
-  const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.locator('#import').click()])
+  const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.locator('#open-photos').click()])
   const buffer=await readFile(new URL('../assets/photos/1-small.jpg',import.meta.url))
   await picker.setFiles({name:marker+'.jpg',mimeType:'image/jpeg',buffer})
   await active.waitFor()

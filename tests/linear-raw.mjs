@@ -19,7 +19,7 @@ try{
       page.setDefaultTimeout(90000)
       const errors=[]
       page.on('pageerror',e=>errors.push(e.message))
-      await page.goto(origin)
+      await page.goto(origin+'?sample=1')
       await page.waitForFunction(()=>document.querySelector('#filename')?.textContent&&document.querySelector('#busy')?.hidden)
       await page.click('#export')
       assert.equal(await page.locator('#format [value=exr]').count(),0)

@@ -50,7 +50,7 @@ async function exercise(page) {
   const warning=loc('#storage-warning')
   const ready=()=>warning.waitFor({state:'attached'})
   const safe=()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true}))
-  await page.goto(origin)
+  await page.goto(origin+'?sample=1')
   await ready()
   await page.evaluate(setup)
   assert.equal(await page.evaluate(safe),true,'untouched demo')

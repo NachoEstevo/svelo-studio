@@ -1,6 +1,8 @@
 # Local folders
 
-Press **B** to open **Photo library**, then choose **Open folder**. On small screens, look for the folder icon beside **Import**. If **Save shoot** is showing, clear the selection first.
+On the welcome screen, choose **Open folder**. Inside the editor, choose **Open folder** in the filename menu or press **B** to open **Photo library**. On small screens, look for the folder icon beside **Import**. If **Save shoot** is showing, clear the selection first.
+
+The folder name appears beside the filmstrip. Click it or press **B** to switch albums. **My photos** includes your other imports. Importing personal photos hides the samples. You can still choose **Samples** in the library or **Show samples** in the filename menu.
 
 ## Import and rescan
 
@@ -9,7 +11,7 @@ Press **B** to open **Photo library**, then choose **Open folder**. On small scr
 3. Click **Import**. The first successful photo opens in the editor. The remaining files go through the same import process as a normal multi-file selection. **Stop** finishes the current photo and keeps earlier imports.
 4. To check for new photos later, go back to **Open folder** and choose **Rescan**. If the browser only offers a one-time folder selection, pick the same folder again.
 
-This is a manual check. Svelo leaves the files on disk untouched and keeps local copies in your browser library. Removing an original from the folder leaves the library copy intact. Imported photos use local space for originals, thumbnails and edits. If a warning appears, follow [Library recovery](library-recovery.md) and save a separate [project](project.md).
+This is a manual check. Svelo leaves the files on disk untouched and keeps local copies in your browser library. Removing an original from the folder leaves the library copy intact. The album remembers its display name and local photo IDs when browser storage is available. If the files already exist, **Open album** reuses the photos and their edits. Imported photos use local space for originals, thumbnails and edits. If a warning appears, follow [Library recovery](library-recovery.md) and save a separate [project](project.md).
 
 ## Permissions and privacy
 

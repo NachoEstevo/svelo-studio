@@ -148,7 +148,7 @@ async function exercise(page,kind) {
     const title=await page.locator('.mask-row').nth(index-1).locator('button').first().innerText()
     assert.equal(title.trim(),name+' '+index)
   }
-  await page.goto(origin)
+  await page.goto(origin+'?sample=1')
   await page.locator('#fold-optics').waitFor()
   await page.locator('#busy').waitFor({state:'hidden'})
   const initial=await checkCanvas(page)
@@ -216,6 +216,8 @@ async function exercise(page,kind) {
       console.log(kind,'landscape',size,photo)
     }
     await click('#edit')
+    await click('#file-menu')
+    await click('#examples:has-text("Show samples")')
     await click('#thumb-demo-1')
     await page.waitForFunction(()=>document.querySelector('#filename')?.innerText==='Fitz Roy.jpg')
     await page.locator('#busy').waitFor({state:'hidden'})

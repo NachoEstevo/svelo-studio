@@ -161,3 +161,19 @@ dialog h3{font-size:13px;margin:20px 0 8px}
   #studio .head-group{gap:2px}
   #studio #switcher{--selected:80px}
 }
+#launch.welcome{padding:18px;text-align:center;overflow:auto;background:radial-gradient(ellipse at 50% 35%,#172222 0,#101113 55%)}
+#launch.welcome>strong{font-size:38px;line-height:1.15;letter-spacing:-1.7px;margin:12px 0 14px}
+#launch.welcome p{color:#b6babe;font-size:14px}
+#launch.welcome small{font-size:12px;color:#93999e;position:absolute;bottom:max(6%,24px)}
+.launch-actions{display:flex;gap:10px;margin:26px 0 16px}
+.launch-actions button{font-size:14px;height:44px;border-radius:24px;font-weight:600;gap:9px;padding:0 21px}
+.launch-actions .outline{background:#25272a;color:#f1f3f5}
+#explore{color:#b2b8bb;font-weight:500}
+#explore:hover{color:#89dfd4}
+#launch.opening :is(.launch-actions,button){pointer-events:none;opacity:.65}
+body:has(#launch) :is(#toast,#drop){z-index:1002}
+#album{flex:none;gap:8px;max-width:min(155px,33vw);border:1px solid var(--edge);border-radius:18px}
+#album span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#album .i{flex:none}
+@media(max-width:375px){.launch-actions button{padding:0 13px;font-size:13px}}
+@media(max-height:470px){#launch.welcome small{display:none}#launch.welcome>img{width:44px;height:44px}}

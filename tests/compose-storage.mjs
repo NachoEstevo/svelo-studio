@@ -16,7 +16,7 @@ async function studio(context,temporary=false){
       return open(name,...args)
     }
   })
-  await page.goto(base)
+  await page.goto(base+'?sample=1')
   await page.waitForSelector('#hist')
   return page
 }

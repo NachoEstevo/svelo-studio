@@ -7,7 +7,8 @@ async function check(browser){
   page.setDefaultTimeout(15000)
   const errors=[]
   page.on('pageerror',error=>errors.push(error.message))
-  await page.goto(process.env.SVELO_ORIGIN||'http://127.0.0.1:'+Number(process.env.PORT||4173))
+  const origin=process.env.SVELO_ORIGIN||'http://127.0.0.1:'+Number(process.env.PORT||4173)
+  await page.goto(origin+'?sample=1')
   await page.locator('#hist').waitFor()
   const click=selector=>page.locator(selector).click()
   const zoom=()=>page.inputValue('#zoom')

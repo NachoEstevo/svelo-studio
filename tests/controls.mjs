@@ -84,7 +84,7 @@ async function check(page,width){
     if(change)assert.notEqual(await menu.inputValue(),current,selector+' did not change')
     else assert.equal(await menu.inputValue(),current)
   }
-  await page.goto(origin)
+  await page.goto(origin+'?sample=1')
   await page.waitForFunction(()=>document.getElementById('filename')?.textContent.includes('Fitz Roy')&&document.getElementById('busy').hidden)
   await page.evaluate(()=>document.fonts.ready)
   await audit()

@@ -13,7 +13,7 @@ try{
    if(window.cancelOnce){window.cancelOnce=false;throw new DOMException('Closed','AbortError')}
    return (await navigator.storage.getDirectory()).getDirectoryHandle('shoot',{create:true})
   };window.cancelOnce=true})
-  await p.goto('http://127.0.0.1:'+(process.env.PORT||4173)+'/')
+  await p.goto('http://127.0.0.1:'+(process.env.PORT||4173)+'/?sample=1')
   await p.waitForSelector('#preview')
   await p.click('#export')
   await p.selectOption('#edge','1080')

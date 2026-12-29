@@ -1,3 +1,5 @@
+import {activeAlbum,selectAlbum} from './lib/albums.js'
+import {welcome,finishLaunch,pickFolder} from './ui/welcome.js'
 import {findShortcut} from './ui/palette.js'
 import {developSearch} from './ui/develop-search.js'
 import {toggleSelectionView} from './ui/selection-view.js'
@@ -28,13 +30,26 @@ let library,loadId=0,clipboard,loading
 let hideSamples=false
 try{hideSamples=localStorage.getItem('luma-hide-demos')==='yes'}catch{}
 
-function visiblePhotos() {
+function showSamples(show){
+  hideSamples=!show
+  try{localStorage.setItem('luma-hide-demos',hideSamples?'yes':'no')}catch{}
+}
+
+function visiblePhotos(album=activeAlbum(library.photos)) {
+  if(album){
+    const byId=new Map(library.photos.map(p=>[p.id,p]))
+    return album.ids.map(id=>byId.get(id)).filter(Boolean)
+  }
   return hideSamples?library.photos.filter(p=>!p.demo):library.photos
 }
 
 function gallery() {
+  if(!ctx.photo)return
   ctx.refreshStorage?.()
-  $('photos').innerHTML=visiblePhotos().map((p,i)=>`
+  const album=activeAlbum(library.photos)
+  $('album').hidden=!album
+  $('album').querySelector('span').textContent=album?.name||''
+  $('photos').innerHTML=visiblePhotos(album).map((p,i)=>`
     <button class="thumb ${p===ctx.photo?'current':''}" title="${escape(p.name)}" aria-label="${escape(p.name)}" aria-current="${p===ctx.photo}" data-index="${i}">
       <img id="thumb-${p.id}" alt="${escape(p.name)}" src="${p.thumb}" draggable="false">
       ${ctx.compositions?.has(p.id)?'<i class="has-layers" title="Open composition">'+icon('layers',13)+'</i>':''}
@@ -162,20 +177,35 @@ async function select(photo) {
     gallery();save(first,{initial:true})
     ctx.refine()
     switchMode(['presets','cube'].includes(ctx.mode)?ctx.mode:'edit')
+    if($('launch'))requestAnimationFrame(finishLaunch)
   }catch(e) {
     if(signal.aborted)return
-    if(!ctx.photo) problem(e)
+    if(!ctx.photo&&$('launch')?.classList.contains('welcome')){
+      $('launch').classList.remove('opening')
+      notify('Could not open photo. '+e.message,5500)
+    }else if(!ctx.photo) problem(e)
     else { console.error(e);notify('Could not open photo. '+e.message) }
   }finally{if(token===loadId) setLoading(false)}
 }
 
 function showMenu(visible) {
-  $('menu').hidden=!visible
+  const menu=$('menu')
+  if(visible){
+    const anchor=$('file-menu').getBoundingClientRect()
+    const top=document.querySelector('header').getBoundingClientRect().bottom+8
+    const above=anchor.top-top-6,below=innerHeight-anchor.bottom-14
+    menu.style.setProperty('--menu-top',(above>=below?top:anchor.bottom+6)+'px')
+    menu.style.setProperty('--menu-room',Math.max(above,below)+'px')
+  }
+  menu.hidden=!visible
   $('file-menu').setAttribute('aria-expanded',visible)
 }
 
 function wire() {
-  dialogs(ctx,library,select)
+  dialogs(ctx,library,photo=>{
+    const album=activeAlbum(library.photos)
+    return select(album&&!album.ids.includes(photo.id)?visiblePhotos(album)[0]:photo)
+  })
   connectCompose(ctx)
   setupDisplay(ctx)
   setupProof(ctx)
@@ -191,7 +221,10 @@ function wire() {
     switchMode(key,keepZoom)
   }
   $('file-menu').onclick=()=>showMenu($('menu').hidden)
+  window.addEventListener('resize',()=>{if(!$('menu').hidden)showMenu(true)})
   document.addEventListener('click',e=>{if(!e.target.closest('#file-menu')) showMenu(false)})
+  $('import-folder').onclick=()=>pickFolder(ctx)
+  $('album').onclick=()=>$('library').click()
   $('import').onclick=$('add').onclick=()=>$('files').click()
   $('files').onchange=e=>{addPhotos([...e.target.files],ctx);e.target.value=''}
   window.ondragover=e=>{
@@ -208,8 +241,8 @@ function wire() {
     if(!$('dialog').open) addPhotos([...e.dataTransfer.files],ctx)
   }
   $('examples').onclick=()=>{
-    hideSamples=!hideSamples
-    try{localStorage.setItem('luma-hide-demos',hideSamples?'yes':'no')}catch{}
+    if(hideSamples)selectAlbum(null)
+    showSamples(hideSamples)
     if(hideSamples&&ctx.photo.demo) select(visiblePhotos()[0])
     else gallery()
   }
@@ -308,6 +341,7 @@ function keyDown(e) {
 }
 
 function problem(error) {
+  if($('launch'))finishLaunch()
   console.error(error)
   $('problem').hidden=false
   $('problem').textContent=error.message
@@ -315,6 +349,7 @@ function problem(error) {
 }
 
 async function boot() {
+  $('launch').querySelector('span').textContent='Preparing color engine…'
   setLoading(true)
   const [db,renderer]=await Promise.all([openLibrary(message=>notify(message,7000)),createRenderer($('preview'))])
   library=db
@@ -329,19 +364,33 @@ async function boot() {
   ctx.gallery=gallery
   ctx.applySettings=photos=>applySettings(ctx,renderer,photos)
   ctx.select=photo=>{
-    if(hideSamples&&photo.demo){
-      hideSamples=false
-      try{localStorage.setItem('luma-hide-demos','no')}catch{}
-    }
+    if(!photo)return
+    const album=activeAlbum(library.photos)
+    if(album&&!album.ids.includes(photo.id))selectAlbum(null)
+    if(Boolean(photo.demo)===hideSamples)showSamples(photo.demo)
+    if(photo===ctx.photo)gallery()
     return select(photo)
   }
   ctx.clipboard=()=>clipboard
   ctx.view=viewport(ctx,renderer)
   ctx.pick=ctx.view.pick
-  await select(library.photos.find(p=>p.id===library.activeId)||library.photos[0])
-  wire()
   const url=new URL(location.href)
   const example=url.searchParams.get('example')
+  const samples=url.searchParams.get('sample')==='1'
+  if(samples){
+    url.searchParams.delete('sample')
+    history.replaceState(null,'',url)
+  }
+  const photos=visiblePhotos()
+  const last=photos.find(p=>p.id===library.activeId)||photos.find(p=>!p.demo)
+  if(!last&&!example&&!samples){
+    wire()
+    setLoading(false)
+    return welcome(ctx)
+  }
+  $('launch').querySelector('span').textContent='Opening photo…'
+  await select(last||library.photos[0])
+  wire()
   if(example){
     url.searchParams.delete('example')
     history.replaceState(null,'',url)

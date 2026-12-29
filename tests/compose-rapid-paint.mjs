@@ -26,7 +26,7 @@ async function check(page){
     await settle()
   }
   page.setDefaultTimeout(15000)
-  await page.goto(base)
+  await page.goto(base+'?sample=1')
   await page.waitForFunction(()=>document.querySelector('#filename')?.textContent.includes('Fitz Roy')&&document.querySelector('#busy').hidden)
   await open()
   await page.click('.cp-project')

@@ -29,7 +29,7 @@ async function check(page,engine){
   }
   const layers=()=>page.locator('.cp-layer').count()
   const color=()=>page.locator('#cp-canvas').evaluate(c=>Array.from(c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data))
-  await page.goto(origin)
+  await page.goto(origin+'?sample=1')
   await page.waitForSelector('#hist')
   await page.setInputFiles('#files',{name:'wire.png',mimeType:'image/png',buffer})
   await page.waitForFunction(()=>document.querySelector('#filename').textContent==='wire.png'&&document.querySelector('#busy').hidden)

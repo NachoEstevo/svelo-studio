@@ -57,7 +57,7 @@ async function exercise(page,chrome) {
   }
   const brush=shortcut=>drag('.masks-area',.24,.34,.52,.39,shortcut)
   const slide=(name,end,shortcut)=>drag('#panel input[type=range][aria-label="'+name+'"]',.38,.5,end,4,shortcut)
-  await page.goto(origin)
+  await page.goto(origin+'?sample=1')
   await loc('#hist').waitFor()
   await key('m')
   await click('#new-brush')

@@ -29,7 +29,7 @@ async function exercise(page){
   const loc=s=>page.locator(s)
   const click=s=>loc(s).click()
   const press=key=>page.keyboard.press(key)
-  await page.goto(origin)
+  await page.goto(origin+'?sample=1')
   await loc('#hist').waitFor()
   await click('.thumb[title="Tokyo.jpg"]')
   await loc('#filename').filter({hasText:'Tokyo.jpg'}).waitFor()

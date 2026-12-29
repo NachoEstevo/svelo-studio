@@ -1,6 +1,3 @@
-import {saveToFolder} from '../lib/folder-output.js'
-import {exportBase} from '../lib/project-batch.js'
-import {tagOutput} from '../render/metadata.js'
 import {preferences} from './preferences.js'
 import {$,escape,modal,notify,modKey} from './shell.js'
 import {button} from './icons.js'
@@ -133,7 +130,8 @@ function exportDialog(ctx) {
     e.preventDefault()
     const format=$('format').value.replace('16',''), quality=$('quality').value/100
     const base=$('base').value.trim()||basename
-    let name=(toFolder()?exportBase(base):base)+'.'+(format==='jpeg'?'jpg':format)
+    const extension='.'+(format==='jpeg'?'jpg':format)
+    let name=base+extension
     const options={type:'image/'+format,quality,maxEdge:size(),bitDepth:$('format').value.endsWith('16')?16:8,ppi:Number($('ppi').value)}
     options.signal=controller.signal
     if((options.bitDepth===16||format==='exr')&&!$('space-box').hidden) options.colorSpace=$('output-space').value
@@ -150,10 +148,15 @@ function exportDialog(ctx) {
         const source=await ctx.fullSource(options.signal)
         options.onProgress=f=>{submit.lastChild.textContent='Exporting HDR · '+Math.round(f*100)+'%'}
         blob=await linearRaw(ctx.engine,source,s,options)
-      }else blob=await tagOutput(await ctx.exportPhoto(options),options.ppi)
+      }else{
+        const [rendered,{tagOutput}]=await Promise.all([ctx.exportPhoto(options),import('../render/metadata.js')])
+        blob=await tagOutput(rendered,options.ppi)
+      }
       if(!form.isConnected||!$('dialog').open) return
-      if(folder) name=await saveToFolder(folder,name,blob,controller.signal)
-      else download(blob,name)
+      if(folder){
+        const {exportBase,saveToFolder}=await import('../lib/folder-output.js')
+        name=await saveToFolder(folder,exportBase(base)+extension,blob,controller.signal)
+      }else download(blob,name)
       if(!form.isConnected||!$('dialog').open) return
       $('dialog').close()
       notify(name+' · '+(blob.size/1048576).toFixed(2)+' MB')

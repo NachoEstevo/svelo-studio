@@ -86,7 +86,7 @@ async function exercise(page) {
     await page.route(url,r=>r.fulfill({body:buffer,contentType:'image/png'}),{times:1})
     return page.evaluate(inspect,url)
   }
-  await page.goto(origin)
+  await page.goto(origin+'?sample=1')
   await loc('#hist').waitFor()
   const file={name:'Crossed wires.png',mimeType:'image/png',buffer:Buffer.from(await page.evaluate(crossedWires),'base64')}
   await loc('#files').setInputFiles(file)
