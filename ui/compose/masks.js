@@ -42,7 +42,8 @@ export async function putMask(s,canvas,signal,label){
 export function selectAt(s,start,end,path=[]){
   if(!canMask(s))return
   const p=s.prefs,src=s.sources.get(s.layer.asset)
-  return s.run('Selecting pixels',async signal=>{
+  const original=s.tool==='subject'&&p.highDetail?s.layer.asset:null
+  return s.run(original?'Selecting in high detail':'Selecting pixels',async signal=>{
     let next,uncertain=false
     if(s.tool==='shape')next=shapeMask(s.layer.width,s.layer.height,p.shape,path)
     else if(s.tool==='wand')next=await wand(src,start,p.tolerance,signal,p.contiguous)
@@ -52,9 +53,9 @@ export function selectAt(s,start,end,path=[]){
         const rect=[Math.min(start.x,end.x),Math.min(start.y,end.y),Math.abs(start.x-end.x),Math.abs(start.y-end.y)]
         if(rect[2]>0&&rect[3]>0)point={box:rect}
       }
-      next=await selectObject(src,p.kind,point,signal,()=>{uncertain=true})
+      next=await selectObject(src,p.kind,point,signal,()=>{uncertain=true},original)
     }
-    const result=p.combine==='replace'?next:await editableMask(s,signal,mask=>combineMask(mask,next,p.combine))
+    const result=p.combine==='replace'?next:await editableMask(s,signal,mask=>combineMask(mask,next,p.combine,!!original))
     await putMask(s,result,signal,'Select '+(s.tool==='subject'?p.kind:s.tool==='wand'?'color':p.shape))
     if(uncertain)$('cp-inspector').querySelector('.cp-fields > p')?.replaceWith(peopleHint('Object'))
   })

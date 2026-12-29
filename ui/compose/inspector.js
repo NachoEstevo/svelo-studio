@@ -115,7 +115,8 @@ function selectionOptions(s){
     <p>${['linear','radial'].includes(p.shape)?'Drag from visible to transparent. Use Invert to reverse the fade.':'Drag inside the layer to define the selection.'}</p>`
   const hint=p.kind==='face'?'Click one face or select all faces.':p.kind==='subject'?'Click an object or draw a box around it.':'Select this region on the active photo.'
   return `<div class="cp-row"><select aria-label="Selection type" id="cp-kind" data-pref="kind">${options(kinds,p.kind)}</select>
-    ${p.kind!=='subject'?action('detect','Select '+p.kind,'',p.kind==='face'?'Select all':'Select','primary'):''}</div><p>${hint}</p>`
+    ${p.kind!=='subject'?action('detect','Select '+p.kind,'',p.kind==='face'?'Select all':'Select','primary'):''}</div><p>${hint}</p>
+    <label class="cp-check" title="Use original photo detail for the next selection, up to 3,072 px. Takes longer."><input type="checkbox" data-pref="highDetail" ${p.highDetail?'checked':''}>High detail</label>`
 }
 function selection(s){
   const {layer:l,prefs:p}=s

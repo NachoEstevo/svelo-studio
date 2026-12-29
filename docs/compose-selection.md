@@ -14,6 +14,7 @@ Choose a visible, unlocked photo. Every selection becomes an editable mask on th
 ## Use the mask
 
 - **Select a person.** People recovers partial coverage along the silhouette. If a background warning appears, check the overlay or draw a tighter box with Object. See [portrait edges and warning limits](compose-matte.md).
+- **Refine fine edges.** In Object selection (W), turn on High detail before selecting hair, wires or branches. It takes longer and uses more memory. The next selection follows your chosen combination mode. Use Add, Subtract or Intersect to keep earlier brush work. Turning on High detail alone leaves the current mask unchanged.
 - **Combine regions.** Choose Add, Subtract or Intersect before making the next selection. The tool returns to Replace after saving a mask.
 - **Check the edges.** Press O to inspect the selection over the original photo. Grow or Shrink moves the edge by the chosen Radius in mask pixels. Feather softens the transition. Start with 1–2 px on hair or branches.
 - **Put type behind a ridge.** Choose Text behind foreground, then Landscape below the sky. Compose uses the inverse of the sky selection to separate the foreground. The title remains editable between two photo layers. For a custom foreground, first make a mask and choose Current mask.
@@ -23,7 +24,9 @@ Choose a visible, unlocked photo. Every selection becomes an editable mask on th
 
 Selections use normalized coordinates on the original layer, independent of zoom, flips or rotation. The mask is a white PNG whose alpha stores coverage. Source transparency is applied when composing the layer. Inverting a mask takes the complement of its coverage, preserving soft edges.
 
-The longest side is capped at 1,536 px for model selections and 2,048 px for new manual selections. Adding to, subtracting from or intersecting an existing mask preserves its size. A large export scales the mask with the layer. Inspect fine details at the target size.
+The default longest side is capped at 1,536 px for model selections and 2,048 px for new manual selections. High detail uses the active layer’s original pixels up to 3,072 px and 8 megapixels. Compose can display a smaller preview. Brush, Grow, Shrink, Feather and Invert keep the saved resolution. A large export scales the mask with the layer. Inspect fine details at the target size.
+
+High detail keeps the same preview input for cached scene and portrait predictions. The worker refines the mask with a fresh, higher resolution guide, including the local Blood matte fit for People and landscape selections. A boxed Object uses a crop of that guide. The tool cannot recover an object the model missed entirely.
 
 Model inference and color sampling run locally in short-lived workers. The color tool compares each candidate with the original seed using a red-weighted RGB distance and follows four connected neighbors. Fully transparent pixels block the fill. Grow and Shrink use a square neighborhood. Feather approximates a Gaussian with three box passes and repeats edge pixels at the photo boundary.
 
@@ -33,7 +36,7 @@ Compose keeps a single prediction in memory for 30 seconds, at most 1.75 MiB inc
 
 Run `node --test tests/{compose-selection,compose-selection-matte,subject,face-refine,subject-box,landscape,sky-edge}.test.js`. With `node server.js` running and Playwright available, run `node tests/compose-selection.mjs` in another shell. Set `PLAYWRIGHT` to the path of an external Playwright installation if needed. The browser test uses local Chrome and Playwright WebKit.
 
-The test covers all nine bundled photos, 19 selections per browser and a negative sky control on Dunes. It checks foreground and background samples, partial coverage, the inverse and every pixel against Develop's grayscale mask within one 8-bit step. It also exercises a changed canvas, a replaced image source, cache expiry, partial transparency, cancellation and manual tools. See [object benchmarks](masks/objects.md) and [sky evaluation](masks/results.md) for separate assessments of model accuracy.
+The test covers all nine bundled photos, 19 selections per browser and a negative sky control on Dunes. It checks foreground and background samples, partial coverage, the inverse and every pixel against Develop's grayscale mask within one 8-bit step. The High detail check adds a one-pixel wire, a transparent hole and a translucent pixel to a 3,072 px photo. It checks scene reuse and saved mask edits. The suite also exercises a changed canvas, a replaced image source, cache expiry, partial transparency, cancellation and manual tools. See [object benchmarks](masks/objects.md) and [sky evaluation](masks/results.md) for separate assessments of model accuracy.
 
 Run `node tests/compose-masking.mjs` to test the full interface in isolated browser contexts. It checks layer order, restored masks, real pointer gestures, touch selection, brush cancellation, visible edges after flips and all four combination modes. Set `QA_MOBILE=1` to repeat at 390 × 844 with mobile emulation. Chrome also exercises a touch lasso through the browser's input protocol.
 

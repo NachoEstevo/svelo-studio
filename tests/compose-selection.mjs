@@ -66,6 +66,53 @@ async function manual(){
   return 'Manual masks, PNG, transparency, abort and wand passed'
 }
 
+async function highDetail(){
+  const {selectObject,combineMask,maskBlob,invertMask,brush,shiftMask,createMask}=await import('/lib/compose/selection.js')
+  const photo=new Image()
+  photo.src='/assets/photos/1.jpg'
+  await photo.decode()
+  const image=document.createElement('canvas')
+  image.width=3072
+  image.height=2048
+  const ctx=image.getContext('2d')
+  ctx.drawImage(photo,0,0,3072,2048)
+  // Tiny features disappear in the preview. A translucent pixel should
+  // remain fully selected, as rendering applies the source alpha later.
+  ctx.clearRect(600,120,2,1)
+  ctx.fillStyle='rgba(170,200,240,.5)'
+  ctx.fillRect(601,120,1,1)
+  ctx.fillStyle='black'
+  ctx.fillRect(610,100,1,40)
+  const original=await maskBlob(image)
+  const preview=await createImageBitmap(original,{resizeWidth:1536,resizeHeight:1024,resizeQuality:'high'})
+  const post=Worker.prototype.postMessage
+  let reused=false
+  Worker.prototype.postMessage=function(msg,buffers){
+    if(msg.cached)reused=true
+    return post.call(this,msg,buffers)
+  }
+  try{
+    const quick=await selectObject(preview,'sky')
+    const fine=await selectObject(preview,'sky',null,null,null,original)
+    const at=(mask,x)=>mask.getContext('2d').getImageData(x,120,1,1).data[3]
+    if(!reused||quick.width!==1536||fine.width!==3072||fine.height!==2048)throw Error('High detail prediction or size')
+    const samples=[600,601,609,610,611].map(x=>at(fine,x))
+    if(samples[0]||samples[1]<240||samples[2]<240||samples[3]>16||samples[4]<240)throw Error('Sky alpha: '+samples)
+    const combined=combineMask(createMask(1536,1024,true),fine,'intersect',true)
+    brush(combined,null,{x:650/3072,y:120/2048},{radius:5,erase:true})
+    const saved=await createImageBitmap(await maskBlob(combined))
+    const inverse=invertMask(saved)
+    saved.close()
+    if(inverse.width!==3072||at(inverse,650)!==255||at(inverse,610)!==255||at(inverse,611)>15||
+      shiftMask(inverse,1).width!==3072||combineMask(inverse,quick,'subtract').width!==3072)
+      throw Error('High detail lost on edit')
+    return 'High detail sky, cached scene, wire, transparency and PNG edits passed'
+  }finally{
+    Worker.prototype.postMessage=post
+    preview.close()
+  }
+}
+
 async function portraitState(){
   const {selectObject,createMask}=await import('/lib/compose/selection.js')
   const {autoMaskCanvas}=await import('/lib/subject.js')
@@ -222,6 +269,7 @@ for(const name of process.argv.length>2?process.argv.slice(2):['chrome','webkit'
     await page.waitForFunction(()=>['pass','fail'].includes(document.body.dataset.result),null,{timeout:90000})
     assert.equal(await page.locator('body').getAttribute('data-result'),'pass',await page.locator('pre').innerText())
     console.log(name,browser.version(),'Develop regression passed',await page.evaluate(manual))
+    console.log(await page.evaluate(highDetail))
     const {metrics,bench,scenes}=await page.evaluate(photoTests)
     const bytes=32*32*32
     assert.deepEqual(scenes,[
