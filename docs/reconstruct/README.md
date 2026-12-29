@@ -1,8 +1,8 @@
 # Local background reconstruction
 
-In **Compose → Retouch → Remove**, select a distraction, include its shadow, then choose **Preview → Generate**. Compare against **Smooth** for flat areas and **Texture** for dense detail. The Misty Forest [example](https://svelo.nachoestevo.com/?example=remove) starts with Generate. **Apply** stores an independent 16-bit repair layer. Switching fills reuses the draft, and refining the selection discards the cached results.
+Enter from **Develop → Retouch → Remove in Compose** or **Compose → Retouch → Remove**. Select a distraction, include its shadow, then choose **Preview → Generate**. Compare against **Smooth** for flat areas and **Texture** for dense detail. The Misty Forest [example](https://svelo.nachoestevo.com/?example=remove) starts with Generate. **Apply** stores an independent 16-bit repair layer. Switching fills reuses the draft, and refining the selection discards the cached results.
 
-The model predicts a plausible continuation. It has no knowledge of the hidden scene. Inspect faces, lettering, railings, brickwork and intersecting objects at full resolution. A box may miss a limb, a bag or a shadow. Add or erase mask pixels before applying. For fine wires, start with Patch.
+See the [perspective checks and latest 80-photo comparison](geometry.md). The model predicts a plausible continuation. It has no knowledge of the hidden scene. Inspect faces, lettering, railings, brickwork and intersecting objects at full resolution. A box may miss a limb, a bag or a shadow. Add or erase mask pixels before applying. For fine wires, start with Patch.
 
 ## What runs on the device
 
@@ -12,7 +12,8 @@ The model predicts a plausible continuation. It has no knowledge of the hidden s
 - A [three-layer branch](context.py) reads two feature maps in that same pass. It estimates open surfaces, architecture, foreground objects and foliage on a 16 × 16 grid, including the hidden area. It adds 16,752 bytes to the model and shares the RGB network. It predicts no object identities.
 - Blood projects the prediction back into the native crop. At native resolution, Generate compares seven-line profiles on opposite sides of the missing area and continues matching edges along their estimated slope. When colors disagree it relies more on the neural estimate. Three intact pixels between runs are enough to stop the bridge.
 - [Blood scores candidate patches](../../engine/src/match.blood) against the prediction, the visible boundary and previously filled overlaps. The search favors aligned patches and compares up to 48 additional stratified samples per cell, down from 165. A donor from an unlikely class pays a penalty proportional to the difference from the most likely target class. A donor with less than 40% confidence or a lead under five percentage points keeps its visual score. A lower bound on the remaining error rejects weak matches early. Only intact donors can supply color and grain. The worker copies the crop once for random access in WASM, up to 22.9 MiB for a 1,732 × 1,732 16-bit RGBA crop. The worker releases its heaps after the repair.
-- [At each boundary](../../lib/compose/scene.js), opposing colors have more influence when they agree and the prediction favors a manufactured surface. This fades between 12 and 24 pixels inside each run. Interior texture comes from the earlier pass. Separate runs use their own visible boundaries.
+- [Blood blends each donor](../../engine/src/blend.blood) with the prediction and tracks overlaps in the same crop. The [perspective pass](../../engine/src/geometry.blood) checks upright and horizontal structures independently. A family of compatible edges can guide a converging pattern. A strong isolated edge supports a narrower correction. A gap between separate runs suppresses projection on that scanline.
+- [At each boundary](../../engine/src/surfaces.blood), opposing colors have more influence when they agree and the prediction favors a manufactured surface. This fades between 12 and 24 pixels inside each run. Interior texture comes from the earlier pass. Separate runs use their own visible boundaries.
 - The padded region must fit 1,200 pixels on each axis and leave three clean pixels beyond the nonzero feather. The selection with feather may cover up to 500,000 pixels or 20% of the source, whichever is smaller. Use an opaque, unlocked photo layer. High-resolution sources still incur decode and encoding costs.
 - The model is trained for local inpainting. It cannot follow text prompts, recognize a particular building or guarantee the geometry of a missing object.
 
@@ -52,6 +53,8 @@ STREET_OUTPUT=/tmp/svelo-boxes node tests/compose-remove-boxes.mjs all chrome
 STREET_NEUTRAL=1 STREET_OUTPUT=/tmp/svelo-neutral node tests/compose-remove-street.mjs test chrome
 node tests/compose-compare-street.mjs /tmp/svelo-neutral/neutral-test-chrome.json /tmp/svelo-test/test-chrome.json
 ```
+
+The sections below report the earlier **semantic** revision. See [geometry and perspective](geometry.md) for the subsequent run on exactly these photographs, including the new directional measurement.
 
 ### Fill with a fixed selection
 

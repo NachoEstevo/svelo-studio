@@ -6,11 +6,14 @@
 // Set STREET_BASELINE=1 to skip generation. Exclude first call from warm timings.
 // STREET_NEUTRAL=1 zeros scene logits only. Use a separate STREET_OUTPUT
 // directory for these neutral-* controls. Their timings include interception.
+// STREET_NO_PLANES=1 checks the contribution from the perspective pass.
+// It skips ray projection only, preserving the native boundary refinement.
 // Run 'test' only after tuning. Photos and masks stay local.
 import {createRequire} from 'node:module'
 import {readFileSync,mkdirSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
+import {lineScorer} from './compose-geometry-score.mjs'
 import {samples} from './compose-street-samples.mjs'
 
 const [,,split='dev',engine='chrome']=process.argv
@@ -24,7 +27,9 @@ const annotations=JSON.parse(readFileSync(COCO_INSTANCES||join(dir,'../instances
 const modes=['smooth','texture']
 if(!process.env.STREET_BASELINE)modes.push('generate')
 const neutral=process.env.STREET_NEUTRAL==='1'
-const prefix=neutral?'neutral-':''
+const planarOff=process.env.STREET_NO_PLANES==='1'
+const prefix=neutral?'neutral-':planarOff?'no-planes-':''
+if(planarOff)assert.ok(!neutral&&modes.includes('generate'))
 if(neutral)assert.ok(modes.includes('generate'),'STREET_NEUTRAL requires Generate.')
 
 async function measure({id,polygons,shift,modes,save,offset}){
@@ -57,6 +62,7 @@ async function measure({id,polygons,shift,modes,save,offset}){
       pixels[i+1]=0
     }
   }
+  const line=shift&&window.lineScorer(clean,alpha,inside)
   const preview=document.createElement('canvas')
   preview.width=0
   function append(frame,patch,index){
@@ -111,7 +117,7 @@ async function measure({id,polygons,shift,modes,save,offset}){
     }
     // Normalize both errors by occluded area. Their sum charges collateral
     // changes in the margin and feather without rewarding a larger patch.
-    return {ms,rgb:rgb/(3*covered),outside:outside/(3*covered),g1:gradient(1),g4:gradient(4)}
+    return {ms,rgb:rgb/(3*covered),outside:outside/(3*covered),g1:gradient(1),g4:gradient(4),line:line(frame.data)}
   }
   const scores={}
   // Rotate execution order while keeping preview columns fixed.
@@ -136,6 +142,11 @@ function summarize(rows){
       assert.ok(Number.isFinite(values[k]))
       values[k]=+values[k].toFixed(3)
     }
+    // Equal weight per photo with reference geometry. A flat hole has
+    // no line error measurement, not a perfect reconstruction.
+    const lines=rows.map(r=>r.paired[mode].line).filter(l=>l.n)
+    values.linePhotos=lines.length
+    values.lineError=lines.length?+(lines.reduce((sum,l)=>sum+l.error,0)/lines.length).toFixed(3):null
     metrics[mode]=values
   }
   return metrics
@@ -146,6 +157,14 @@ const browser=engine==='chrome'?await chromium.launch({channel:'chrome'}):await 
 try{
   const page=await browser.newPage()
   let overridden=false
+  if(planarOff)await page.route(origin+'/engine/reconstruct.js',async route=>{
+    const response=await route.fetch()
+    const source=await response.text()
+    const body=source.replace('for(const transpose of [false,true])','for(const transpose of [])')
+    if(body===source)return route.abort()
+    overridden=true
+    await route.fulfill({response,body})
+  })
   if(neutral)await page.route(origin+'/lib/compose/scene.js',async route=>{
     const response=await route.fetch()
     const source=await response.text()
@@ -158,6 +177,7 @@ try{
     await route.fulfill({response,body})
   })
   await page.goto(origin+'/credits/')
+  await page.addScriptTag({content:'window.lineScorer='+lineScorer.toString()})
   if(modes.includes('generate'))await page.addScriptTag({url:'/assets/subject/tflite_web_api_cc_simd.js'})
   await page.route(origin+'/street/*',route=>{
     const id=Number(new URL(route.request().url()).pathname.split('/').at(-1))
@@ -169,7 +189,7 @@ try{
     assert.ok(person?.image_id===id&&person.category_id===1&&!person.iscrowd)
     const params={id,polygons:person.segmentation,modes,save:!!out,offset:rows.length}
     const {area,scores,crop}=await page.evaluate(measure,{...params,shift:0})
-    if(neutral)assert.ok(overridden,'Scene override was not applied.')
+    if(neutral||planarOff)assert.ok(overridden,'Control override was not applied.')
     const paired=await page.evaluate(measure,{...params,shift:dx,save:!!out&&process.env.STREET_PAIRED==='1'})
     rows.push({id,area,person:scores,paired:paired.scores})
     if(out)writeFileSync(join(out,prefix+id+'.png'),Buffer.from(crop,'base64'))
@@ -182,5 +202,5 @@ try{
     }
   }
   if(out)writeFileSync(join(out,prefix+split+'-'+engine+'.json'),JSON.stringify(rows))
-  console.log(JSON.stringify({engine,version:browser.version(),split,neutral:neutral||undefined,n:rows.length,...summarize(rows)}))
+  console.log(JSON.stringify({engine,version:browser.version(),split,neutral:neutral||undefined,planarOff:planarOff||undefined,n:rows.length,...summarize(rows)}))
 }finally{await browser.close()}

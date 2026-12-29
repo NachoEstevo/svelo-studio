@@ -94,5 +94,21 @@ export async function reconstructionEngine(bytes) {
     }
     return rgb
   }
-  return {pack,unpack,matcher:matchWorkspace(wasm,MAX_SIDE)}
+  // The projection scratch is free by the time the native patch is ready.
+  // Reuse its first 64 bytes per row, with no extra image copy or allocation.
+  function geometry({pixels,mask,length,deep,grid},box,{prob}) {
+    const {width,height,w,h}=box,x=box.left-box.x,y=box.top-box.y
+    for(const transpose of [false,true]){
+      const n=transpose?width:height
+      if(n>MAX_SIDE)throw RangeError('Invalid geometry crop.')
+      const status=wasm.trace_plane(pixels,deep?0:length,pixels,deep?length:0,mask,length/4,width,
+        transpose?y:x,transpose?x:y,transpose?h:w,transpose?w:h,transpose,ptr,8*n,ptr+32*n,8*n)
+      if(status<0)throw Error('Invalid reconstruction geometry.')
+    }
+    new Float32Array(wasm.memory.buffer,ptr,1024).set(prob)
+    if(!wasm.anchor_surfaces(pixels,deep?0:length,pixels,deep?length:0,mask,length/4,width,
+      x,y,w,h,grid,width+height,ptr,1024,ptr+4096,w*2,
+      ptr+4096+w*8,13*(w+1)))throw Error('Invalid reconstruction surfaces.')
+  }
+  return {pack,unpack,geometry,...matchWorkspace(wasm,MAX_SIDE)}
 }

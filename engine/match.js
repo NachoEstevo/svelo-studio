@@ -1,6 +1,5 @@
-// One immutable source per repair. Rebuild the 9×9 (at most) target from
-// live pixels and confidence after every overlap. Donor validity reuses the
-// summed-area mask, so the mask and filled map never cross into WASM.
+// Rebuild the 9×9 (at most) target from live pixels after every overlap.
+// Donor validity reuses the summed-area mask and excludes the whole repair.
 const SAMPLES = 81
 const RANDOM = 165, SCENE_RANDOM = 48
 const CELLS = 16*16, CLASSES = 4, AFFINITY_BYTES = CELLS*CLASSES*4
@@ -12,12 +11,12 @@ const RESULT = LIST + 16*CANDIDATES, SOURCE = RESULT + 40
 
 export function matchWorkspace(wasm,maxSide) {
   let ptr=0,capacity=0,generation=0
-  return function matcher(rgba,mask,width,radius,filled,{valid,pool},scene) {
+  function prepare(rgba,mask,width,radius,filled,{valid,pool},scene,patch) {
     const deep=rgba instanceof Uint16Array
     const height=mask.length/width
     if ((!deep && !(rgba instanceof Uint8Array) && !(rgba instanceof Uint8ClampedArray)) ||
-        !(mask instanceof Uint8Array) || !(filled instanceof Uint8Array) ||
-        filled.length!==mask.length || rgba.length!==4*mask.length) {
+        !(mask instanceof Uint8Array) || rgba.length!==4*mask.length ||
+        (!patch && (!(filled instanceof Uint8Array) || filled.length!==mask.length))) {
       throw TypeError('Expected matching RGBA, mask and fill buffers.')
     }
     if (![width,height,radius].every(n=>Number.isInteger(n) && n>0 && n<=maxSide)) {
@@ -32,7 +31,10 @@ export function matchWorkspace(wasm,maxSide) {
       throw RangeError('Invalid scene map for patch matching.')
     }
     const mapSize=scene?width+height+CELLS:0
-    const size=SOURCE+rgba.byteLength+(scene?AFFINITY_BYTES+mapSize:0)
+    const area=patch ? patch.confidence.length : 0
+    const guideBytes=area*4*rgba.BYTES_PER_ELEMENT
+    const size=SOURCE+rgba.byteLength+(scene?AFFINITY_BYTES+mapSize:0)+
+      (patch ? guideBytes+area+mask.length : 0)
     if (size>capacity) {
       const next=wasm.blood_alloc(size,16)>>>0
       if (!next) throw RangeError('Not enough memory for patch matching.')
@@ -42,8 +44,10 @@ export function matchWorkspace(wasm,maxSide) {
     }
     const buffer=wasm.memory.buffer,version=++generation
     const Pixels=deep?Uint16Array:Uint8Array
-    new Pixels(buffer,ptr+SOURCE,rgba.length).set(rgba)
-    const affinityPtr=ptr+SOURCE+rgba.byteLength
+    const source=new Pixels(buffer,ptr+SOURCE,rgba.length)
+    source.set(rgba)
+    const guidePtr=ptr+SOURCE+rgba.byteLength
+    const affinityPtr=guidePtr+guideBytes
     const labelsPtr=affinityPtr+AFFINITY_BYTES
     let lookup
     if(scene){
@@ -55,12 +59,18 @@ export function matchWorkspace(wasm,maxSide) {
       lookup.set(col,CELLS)
       lookup.set(row,CELLS+width)
     }
+    const statePtr=affinityPtr+(scene?AFFINITY_BYTES+mapSize:0)
+    const confidencePtr=statePtr+mask.length
     const offsets=new Uint32Array(buffer,ptr+OFFSETS,SAMPLES)
     const taps=new Float64Array(buffer,ptr+TAPS,4*SAMPLES)
     const list=new Float64Array(buffer,ptr+LIST,2*CANDIDATES)
     const result=new Float64Array(buffer,ptr+RESULT,5)
     const step=Math.ceil(radius/4),corner=radius*(width+1)
     const reach=Math.min(200,16*radius),stride=Math.ceil(reach/AXIS)
+    const axis=[]
+    for(let i=-reach;i<=reach;i+=stride){
+      axis.push(.44+.35*Math.abs(i)/reach,.65+.28*Math.abs(i)/reach)
+    }
     const n=Math.min(pool.length,scene?SCENE_RANDOM:RANDOM)
     // Semantic scores let the search rely more on the prediction and
     // aligned proposals, with fewer random locations to score per cell.
@@ -81,8 +91,17 @@ export function matchWorkspace(wasm,maxSide) {
       return result[1]
     }
 
-    return function matchAt(center,hints) {
-      if (version!==generation || buffer!==wasm.memory.buffer) throw Error('Expired patch source.')
+    // A standalone matcher reads caller-managed overlaps. During Generate,
+    // both blending and matching share one live WASM crop instead.
+    const live=patch?source:rgba
+    const unfilled=patch?1:0
+    function checkSource(){
+      if(version!==generation || buffer!==wasm.memory.buffer)throw Error('Expired patch source.')
+    }
+    let matched
+    function matchAt(center,hints) {
+      checkSource()
+      matched=undefined
       if (!Number.isInteger(center) || center<0 || center>=mask.length) throw RangeError('Invalid patch center.')
       const x=center%width
       // Only the four penalties for the target cell are needed per call.
@@ -91,12 +110,12 @@ export function matchWorkspace(wasm,maxSide) {
       for(let y=-radius;y<=radius;y+=step)for(let j=-radius;j<=radius;j+=step){
         const q=center+y*width+j
         if(q<0||q>=mask.length||x+j<0||x+j>=width)continue
-        const weight=!mask[q] ? 1 : filled[q] ? overlap : prior
+        const weight=!mask[q] ? 1 : filled[q]>unfilled ? overlap : prior
         total+=weight
         offsets[count]=4*(q-center+corner)
-        taps[4*count]=rgba[4*q]
-        taps[4*count+1]=rgba[4*q+1]
-        taps[4*count+2]=rgba[4*q+2]
+        taps[4*count]=live[4*q]
+        taps[4*count+1]=live[4*q+1]
+        taps[4*count+2]=live[4*q+2]
         taps[4*count+3]=weight
         count++
       }
@@ -106,9 +125,9 @@ export function matchWorkspace(wasm,maxSide) {
         add(center+d,.48)
       }
       // Search along both axes for aligned road markings and masonry.
-      for(let i=-reach;i<=reach;i+=stride){
-        if(x+i>=0&&x+i<width)add(center+i,.44+.35*Math.abs(i)/reach)
-        add(center+width*i,.65+.28*Math.abs(i)/reach)
+      for(let i=-reach,j=0;i<=reach;i+=stride,j+=2){
+        if(x+i>=0&&x+i<width)add(center+i,axis[j])
+        add(center+width*i,axis[j+1])
       }
       // The stratified pool is already checked against the complete mask.
       let seed=center
@@ -124,7 +143,53 @@ export function matchWorkspace(wasm,maxSide) {
         for(let y=-1;y<=1;y++)for(let u=-1;u<=1;u++)add(q+d*(u+width*y),.94)
         q=score()
       }
+      if(patch){
+        matched=center
+        return {shift:q-center}
+      }
       return {shift:q-center,bias:[result[2],result[3],result[4]]}
     }
+    if(!patch)return matchAt
+    const {box,confidence,size:stepSize}=patch
+    const left=box.left-box.x,top=box.top-box.y
+    // The prediction stays fixed. State 0 is intact, 1 is missing, and
+    // 2 marks a full-strength overlap for the next matching pass.
+    const guide=new Pixels(buffer,guidePtr,4*area)
+    filled=new Uint8Array(buffer,statePtr,mask.length)
+    filled.set(mask)
+    new Uint8Array(buffer,confidencePtr,area).set(confidence)
+    for(let j=0;j<box.h;j++){
+      const start=4*((top+j)*width+left)
+      guide.set(rgba.subarray(start,start+4*box.w),4*j*box.w)
+    }
+    function blend(center,protect){
+      checkSource()
+      if(center!==matched || !Number.isFinite(protect))throw Error('Missing patch match.')
+      matched=undefined
+      if(!wasm.blend_patch(ptr+SOURCE,deep?0:rgba.length,ptr+SOURCE,deep?rgba.length:0,
+          statePtr,mask.length,guidePtr,deep?0:4*area,guidePtr,deep?4*area:0,
+          confidencePtr,area,ptr+RESULT,5,protect,width,left,top,box.w,center,radius,stepSize)){
+        throw Error('Invalid patch blend.')
+      }
+    }
+    function finish(postprocess){
+      checkSource()
+      postprocess?.({pixels:ptr+SOURCE,mask:statePtr,grid:labelsPtr+CELLS,length:rgba.length,deep},box,scene)
+      for(let j=0;j<box.h;j++){
+        const start=4*((top+j)*width+left)
+        rgba.set(source.subarray(start,start+4*box.w),start)
+      }
+    }
+    return {matchAt,blend,finish}
   }
+  function patches(rgba,mask,radius,candidates,scene,box,size,confidence){
+    const {width,height,w,h}=box,left=box.left-box.x,top=box.top-box.y
+    if(![left,top,w,h,size].every(Number.isInteger) || w<1 || h<1 || size<1 ||
+        left<0 || top<0 || left+w>width || top+h>height || width*height!==mask.length ||
+        !(confidence instanceof Uint8Array) || confidence.length!==w*h){
+      throw RangeError('Invalid texture region.')
+    }
+    return prepare(rgba,mask,width,radius,null,candidates,scene,{box,size,confidence})
+  }
+  return {matcher:prepare,patches}
 }

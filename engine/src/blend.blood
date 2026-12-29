@@ -1,0 +1,79 @@
+namespace color
+
+@inline
+priv fn native_code(bytes: [u8], words: [u16], k: u64) -> f64 {
+    if words.len() == 0 { bytes[k].to_f64() } else { words[k].to_f64() }
+}
+
+@inline
+priv fn donor_detail(bytes: [u8], words: [u16], t: u64, src: f64, h: u64, v: u64) -> f64 {
+    let a = native_code(bytes,words,t-h) + native_code(bytes,words,t+h)
+    let b = native_code(bytes,words,t-v) + native_code(bytes,words,t+v)
+    src-(a+b)*0.25
+}
+
+// The search excluded every masked donor. Reading that intact source and
+// writing the target in the same crop keeps all overlaps live for matching.
+@export("blend_patch")
+pub fn blend_patch(mut bytes: [u8], mut words: [u16], mut state: [u8],
+    guide8: [u8], guide16: [u16], confidence: [u8], result: [f64], protect: f64,
+    width: u32, left: u32, top: u32, span: u32, center: u32, radius: u32, size: u32) -> i32 {
+    let w = width.to_u64()
+    let bw = span.to_u64()
+    let deep = words.len() > 0
+    if w == 0 || bw == 0 || state.len()%w != 0 || confidence.len()%bw != 0 ||
+        result.len() != 5 || size == 0 || radius == 0 { return 0 }
+    let n = if deep { words.len() } else { bytes.len() }
+    let m = if deep { guide16.len() } else { guide8.len() }
+    if n != 4*state.len() || m != 4*confidence.len() { return 0 }
+    let l = left.to_u64()
+    let t = top.to_u64()
+    let right = l+bw
+    let bottom = t+confidence.len()/bw
+    let r = radius.to_u64()
+    let p = center.to_u64()
+    let x = p%w
+    let y = p/w
+    let donor = result[1].to_u64()
+    if x < l || x >= right || y < t || y >= bottom || right > w || bottom > state.len()/w ||
+        donor%w < r || donor%w+r >= w || donor/w < r || donor/w+r >= state.len()/w { return 0 }
+    let x0 = if x > l+r { x-r } else { l }
+    let y0 = if y > t+r { y-r } else { t }
+    let x1 = if x+r+1 < right { x+r+1 } else { right }
+    let y1 = if y+r+1 < bottom { y+r+1 } else { bottom }
+    let unit: f64 = if deep { 257.0 } else { 1.0 }
+    let peak = 255.0*unit
+    let cap = (98.0*unit)*(98.0*unit)
+    let half = 0.5*size.to_f64()
+    for j in y0..y1 {
+        let dy = if j > y { j-y } else { y-j }
+        for i in x0..x1 {
+            let q = j*w+i
+            if state[q] == 0 { continue }
+            let dx = if i > x { i-x } else { x-i }
+            let d = if dx > dy { dx } else { dy }
+            let amount = ((r+1-d).to_f64()/half).min(1.0)
+            let blend = if state[q] == 2 { amount*0.3 } else { amount }
+            let index = (j-t)*bw+i-l
+            let alpha = confidence[index].to_f64()/255.0
+            let weight = protect+(1.0-protect)*0.55*(alpha*alpha)
+            for c in 0..3 {
+                let k = 4*q+c
+                let s = 4*(donor+q-p)+c
+                let prediction = native_code(guide8,guide16,4*index+c)
+                let src = native_code(bytes,words,s)
+                let delta = src+result[c+2]-prediction
+                let detail = delta/(1.0+delta*delta/cap).sqrt()
+                let grain = if d < r { donor_detail(bytes,words,s,src,4,4*w) } else { 0.0 }
+                let local = if d+3 <= r { donor_detail(bytes,words,s,src,12,12*w) } else { grain }
+                let corrected = prediction+detail*(1.0-weight)+1.45*weight*local.clamp(-50.0*unit,50.0*unit)+
+                    0.32*grain.clamp(-40.0*unit,40.0*unit)
+                let old = native_code(bytes,words,k)
+                let value = (old+blend*(corrected-old)+0.5).clamp(0.0,peak)
+                if deep { words[k] = value.to_u16() } else { bytes[k] = value.to_u8() }
+            }
+            if amount == 1.0 { state[q] = 2 }
+        }
+    }
+    1
+}

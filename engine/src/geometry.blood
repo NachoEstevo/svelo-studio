@@ -1,0 +1,282 @@
+namespace color
+
+// The two borders are parameterized in native pixel centers. For a family
+// of lines with one vanishing point, the intercepts obey R = scale*L + bias.
+// At scale 1 the vanishing point is at infinity (parallel siding, fences).
+@derive(Copy)
+priv struct Plane { scale: f32, bias: f32, votes: u64, repeat: f32 }
+
+@inline
+priv fn strip_sample(data: [f32], y: f32, c: u64) -> f32 {
+    let i = y.to_u64()
+    let v = data[8*i+c]
+    v+(data[8*i+c+8]-v)*(y-i.to_f32())
+}
+
+@inline
+priv fn stripe(data: [f32], k: u64) -> f32 {
+    let a = data[k+8]-data[k-8]
+    if a.abs() < 15.0 || a.abs() <= (data[k]-data[k-16]).abs() ||
+        a.abs() < (data[k+16]-data[k]).abs() { return 0.0 }
+    a
+}
+
+// Keep one correspondence per left edge. Check its sign, neighborhood and
+// direction at two more strips outside the hole to reject chance pairings.
+priv fn landmarks(data: [f32], n: u64, gap: f32, reach: f32, y0: u64, y1: u64, mut lines: [f32]) -> u64 {
+    let count: u64 = 0
+    let limit = (gap*0.8).min(96.0).to_u64()
+    let spacing = (y1-y0+2*limit+39)/40
+    for y in 3..(n-4) {
+        if y+limit < y0 || y >= y1+limit { continue }
+        let i = 8*y+3
+        let g = stripe(data,i)
+        if g == 0.0 { continue }
+        let best: f32 = 0.0
+        let match_y: u64 = 0
+        let start = if y > limit+3 { y-limit } else { 3 }
+        let stop = if y+limit+1 < n-4 { y+limit+1 } else { n-4 }
+        for z in start..stop {
+            let j = 8*z+7
+            let h = stripe(data,j)
+            if g*h <= 0.0 { continue }
+            let shift = z.to_f32()-y.to_f32()
+            let d = shift*reach/gap
+            let l = y.to_f32()-d
+            let r = z.to_f32()+d
+            if l.min(r) < 2.0 || l.max(r) >= (n-3).to_f32() { continue }
+            let a = strip_sample(lines,l+2.0,0)-strip_sample(lines,l-2.0,0)
+            let b = strip_sample(lines,r+2.0,1)-strip_sample(lines,r-2.0,1)
+            if a*g < 100.0 || b*g < 100.0 { continue }
+            let cost: f32 = 0.0
+            for t in 0..7 {
+                cost += (data[i+8*t-24]-data[j+8*t-24]).abs()
+            }
+            let weight = g.abs().min(h.abs()).min(120.0)/(1.0+cost/120.0+shift.abs()*0.045)
+            if weight > best {
+                best = weight
+                match_y = z
+            }
+        }
+        if best < 8.0 { continue }
+        // Keep coverage of the entire repair, even in tall 1200 px crops.
+        if count > 0 && (y+limit-y0)/spacing == (lines[8*count-6].to_u64()+limit-y0)/spacing {
+            if lines[8*count-4] >= best { continue }
+            count -= 1
+        }
+        let at = 8*count
+        lines[at+2] = y.to_f32()
+        lines[at+3] = match_y.to_f32()
+        lines[at+4] = best
+        lines[at+5] = g
+        count += 1
+        if count == 40 { break }
+    }
+    count
+}
+
+priv fn consensus(lines: [f32], n: u64) -> Plane {
+    let score: f32 = 0.0
+    let scale: f32 = 1.0
+    let bias: f32 = 0.0
+    let votes: u64 = 0
+    for i in 0..n {
+        let x = lines[8*i+2]
+        let y = lines[8*i+3]
+        for j in i..n {
+            let dx = lines[8*j+2]-x
+            if i != j && dx < 10.0 { continue }
+            let a = if i == j { 1.0 } else { (lines[8*j+3]-y)/dx }
+            if a < 0.5 || a > 2.0 { continue }
+            let b = y-a*x
+            let total: f32 = 0.0
+            let hits: u64 = 0
+            let previous: f32 = -1.0
+            for k in 0..n {
+                let error = (lines[8*k+2]*a+b-lines[8*k+3]).abs()
+                if error > 1.5 || lines[8*k+3] <= previous { continue }
+                previous = lines[8*k+3]
+                total += lines[8*k+4]*(1.0-0.3*error)
+                hits += 1
+            }
+            if hits < 3 || total <= score { continue }
+            score = total
+            scale = a
+            bias = b
+            votes = hits
+        }
+    }
+    // Same-polarity edges at equal spacing in the rectified profile
+    // distinguish a repeated feature from a single pair of shadow edges.
+    let interval: f32 = 0.0
+    if votes >= 3 {
+        for i in 0..n {
+            let x = lines[8*i+2]
+            if (scale*x+bias-lines[8*i+3]).abs() > 1.5 { continue }
+            for j in (i+1)..n {
+                let y = lines[8*j+2]
+                if y-x < 4.0 || lines[8*i+5]*lines[8*j+5] < 0.0 ||
+                    (scale*y+bias-lines[8*j+3]).abs() > 1.5 { continue }
+                for k in (j+1)..n {
+                    let z = lines[8*k+2]
+                    if z-y > y-x+1.5 { break }
+                    if (z-y-(y-x)).abs() <= 1.5 && lines[8*i+5]*lines[8*k+5] > 0.0 &&
+                        (scale*z+bias-lines[8*k+3]).abs() <= 1.5 {
+                        interval = (z-x)*0.5
+                        break
+                    }
+                }
+                if interval > 0.0 { break }
+            }
+            if interval > 0.0 { break }
+        }
+    }
+    Plane { scale: scale, bias: bias, votes: votes, repeat: interval }
+}
+
+@inline
+priv fn strip_value(bytes: [u8], words: [u16], i: u64, step: u64) -> f32 {
+    if words.len() > 0 {
+        return (words[i].to_f32()*2.0+words[i-step].to_f32()+words[i+step].to_f32())/1028.0
+    }
+    (bytes[i].to_f32()*2.0+bytes[i-step].to_f32()+bytes[i+step].to_f32())*0.25
+}
+
+// data holds two RGB+luma columns. lines stores two exterior luma probes,
+// the sparse edge list and a per-row support envelope in disjoint lanes.
+@export("trace_plane")
+pub fn trace_plane(mut bytes: [u8], mut words: [u16], mask: [u8], width: u32,
+    left: u32, top: u32, span: u32, rows: u32, transpose: bool,
+    mut data: [f32], mut lines: [f32]) -> i32 {
+    let w = width.to_u64()
+    if w == 0 || mask.len()%w != 0 { return -1 }
+    let h = mask.len()/w
+    let n = if transpose { w } else { h }
+    let limit = if transpose { h } else { w }
+    let step = if transpose { w } else { 1 }
+    let stride = if transpose { 1 } else { w }
+    let x = left.to_u64()
+    let end = x+span.to_u64()
+    let y0 = top.to_u64()
+    let y1 = y0+rows.to_u64()
+    let deep = words.len() > 0
+    let size = if deep { words.len() } else { bytes.len() }
+    if size != 4*mask.len() || y1 > n || end > limit || n > 3000 ||
+        data.len() != 8*n || lines.len() != 8*n { return -1 }
+    if n < 20 || x < 8 || end+8 > limit || span < 5 || rows < 8 { return 0 }
+    let l = x-2
+    let r = end+1
+    let gap = (r-l).to_f32()
+    let reach = (gap*0.2).clamp(5.0,14.0).min((l-1).to_f32()).min((limit-r-2).to_f32()).to_u64()
+    for j in 0..n {
+        lines[8*j+6] = 0.0
+        for s in 0..2 {
+            let near = j*stride+step*(if s == 0 { l } else { r })
+            let far = if s == 0 { near-reach*step } else { near+reach*step }
+            let k = 8*j+4*s
+            let sum: f32 = 0.0
+            let outer: f32 = 0.0
+            for c in 0..3 {
+                let a = strip_value(bytes,words,4*near+c,4*step)
+                let b = strip_value(bytes,words,4*far+c,4*step)
+                data[k+c] = a
+                let weight: f32 = if c == 1 { 0.5 } else { 0.25 }
+                sum += weight*a
+                outer += weight*b
+            }
+            data[k+3] = sum
+            lines[8*j+s] = outer
+        }
+    }
+    let count = landmarks(data,n,gap,reach.to_f32(),y0,y1,mut lines)
+    if count == 0 { return 0 }
+    let fit = consensus(lines,count)
+    // With no coherent family, keep only the strongest independently
+    // supported stroke, without extrapolating a vanishing point.
+    let a = fit.scale
+    let b = fit.bias
+    if fit.votes == 0 {
+        let best: f32 = 0.0
+        for k in 0..count {
+            if lines[8*k+4] > best {
+                best = lines[8*k+4]
+                b = lines[8*k+3]-lines[8*k+2]
+            }
+        }
+        if best < 22.0 { return 0 }
+    }
+    lines[7] = a
+    lines[15] = b
+    lines[23] = fit.repeat
+    let first = n.to_f32()
+    let last: f32 = 0.0
+    for k in 0..count {
+        let y = lines[8*k+2]
+        if (y*a+b-lines[8*k+3]).abs() > 1.5 { continue }
+        first = first.min(y)
+        last = last.max(y)
+        let radius: f32 = 7.0
+        let gain: f32 = if fit.votes > 0 { 0.95 } else { 0.74 }
+        for j in (y-radius).max(0.0).to_u64()..(y+radius+1.0).min(n.to_f32()).to_u64() {
+            let d = (j.to_f32()-y).abs()
+            let t = ((radius-d)/4.0).clamp(0.0,1.0)*gain
+            lines[8*j+6] = lines[8*j+6].max(t)
+        }
+    }
+    // Extend support over the repeat only when the *next* motif agrees
+    // in phase on both borders. Its pitch on the right is scale * pitch.
+    if fit.repeat > 0.0 {
+        for j in 1..(n-1) {
+            let u = j.to_f32()
+            if u < first || u > last { continue }
+            let v = a*u+b
+            let pitch = fit.repeat
+            if v < 1.0 || v >= (n-2).to_f32() { continue }
+            let delta = if u+pitch < (n-1).to_f32() && v+a*pitch < (n-1).to_f32() { pitch } else { -pitch }
+            if u+delta < 0.0 || v+a*delta < 0.0 { continue }
+            let left_diff = data[8*j+3]-strip_sample(data,u+delta,3)
+            let right_diff = strip_sample(data,v,7)-strip_sample(data,v+a*delta,7)
+            let mismatch = left_diff.abs()+right_diff.abs()
+            if mismatch >= 32.0 { continue }
+            let repeat_gain = 0.9*(1.0-mismatch/32.0)
+            lines[8*j+6] = lines[8*j+6].max(repeat_gain)
+        }
+    }
+    let unit: f32 = if deep { 257.0 } else { 1.0 }
+    for j in y0..y1 {
+        let start = j*stride
+        let lo = x
+        let hi = end
+        while lo < hi && mask[start+lo*step] == 0 { lo += 1 }
+        while hi > lo && mask[start+(hi-1)*step] == 0 { hi -= 1 }
+        let separate = for i in lo..hi {
+            if mask[start+i*step] == 0 { break true }
+        } else { false }
+        if separate { continue }
+        for i in lo..hi {
+            // Invert the pencil of rays at each native pixel, including
+            // nonuniform spacing as the lines converge.
+            let t = (i-l).to_f32()/gap
+            let u = (j.to_f32()-t*b)/(1.0+t*(a-1.0))
+            let v = a*u+b
+            if u.min(v) < 0.0 || u.max(v) >= (n-1).to_f32() { continue }
+            let support = strip_sample(lines,u,6)
+            if support <= 0.0 { continue }
+            let cost: f32 = 0.0
+            for c in 0..3 {
+                cost += (strip_sample(data,u,c)-strip_sample(data,v,c+4)).abs()
+            }
+            // If the profiles disagree keep more of the matched texture.
+            let alpha = support/(1.0+cost*cost/8100.0)
+            let p = 4*(start+i*step)
+            for c in 0..3 {
+                let color = strip_sample(data,u,c)*(1.0-t)+strip_sample(data,v,c+4)*t
+                let old = if deep { words[p+c].to_f32() } else { bytes[p+c].to_f32() }
+                let delta = color*unit-old
+                let value = old+alpha*delta+0.5
+                if deep { words[p+c] = value.to_u16() } else { bytes[p+c] = value.to_u8() }
+            }
+        }
+    }
+    fit.votes.to_i32()+1
+}

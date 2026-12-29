@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import test from 'node:test'
+import {createHash} from 'node:crypto'
+import {guideTexture} from '../lib/compose/guided-fill.js'
 import {reconstructionEngine} from '../engine/reconstruct.js'
 import {donors} from '../lib/compose/texture-fill.js'
 
-const {matcher}=await reconstructionEngine(await readFile(new URL('../engine/color.wasm',import.meta.url)))
+const engine=await reconstructionEngine(await readFile(new URL('../engine/color.wasm',import.meta.url)))
+
+const {matcher}=engine
 
 // Golden matches from the original scalar search, including the LCG pool,
 // phase search and three refinement passes. The low camera bits change the
@@ -120,4 +124,49 @@ test('Invalid class labels, lookup offsets and nonfinite affinities are rejected
     {affinity:scene.affinity.slice().fill(NaN)},{affinity:scene.affinity.slice().fill(0)}]){
     assert.throws(()=>check(bad),/Invalid scene map/)
   }
+})
+
+test('A donor must fit the crop and exclude every mask pixel, including separate runs',()=>{
+  const w=53,h=35,mask=new Uint8Array(w*h)
+  const box={left:17,top:12,x:15,y:9,w:47,h:30}
+  for(const [x,y] of [[2,3],[7,9],[11,9],[37,16],[48,32]])mask[y*w+x]=1
+  for(const r of [1,6,12,20]){
+    const {valid,pool}=donors(w,h,mask,r,box)
+    const expected=[]
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      let ok=x>r&&y>r&&x+r<w&&y+r<h
+      if(ok)for(let j=y-r;j<=y+r;j++)for(let i=x-r;i<=x+r;i++){
+        if(mask[j*w+i])ok=false
+      }
+      assert.equal(valid(y*w+x),ok)
+      if(ok)expected.push(y*w+x)
+    }
+    assert.deepEqual(pool,expected)
+  }
+})
+
+// Full-raster checksums from the previous scalar blend. Includes untouched
+// pixels, a split mask, nonzero crop offsets and multiple overlapping donors.
+for(const Type of [Uint8ClampedArray,Uint16Array])test(`Blood blend matches scalar pixels for ${Type.name}`,()=>{
+  const w=127,h=96,deep=Type===Uint16Array,unit=deep?257:1
+  const mask=new Uint8Array(w*h),rgba=new Type(w*h*4)
+  const box={width:w,height:h,x:20,y:9,left:47,top:22,w:38,h:55}
+  const row=Int32Array.from({length:h},(_,y)=>16*Math.floor(16*y/h))
+  const col=Int32Array.from({length:w},(_,x)=>Math.floor(16*x/w))
+  const labels=Uint8Array.from({length:256},(_,i)=>i%5)
+  const affinity=Float32Array.from({length:1024},(_,i)=>1+(i%3)/4)
+  const prob=Float32Array.from({length:1024},(_,i)=>(i%5+1)/15)
+  let count=0
+  for(let p=0;p<mask.length;p++){
+    const x=p%w,y=Math.floor(p/w)
+    rgba.set([((x*7+y)%240)*unit+p%unit,((x+5*y)%255)*unit,((x^y)%255)*unit,unit*255],p*4)
+    if(((x-46)/18)**2+((y-40)/27)**2<1&&!(x>45&&x<50&&y>42)){
+      mask[p]=1
+      count++
+    }
+  }
+  guideTexture(rgba,mask,box,count,{patches:engine.patches},{row,col,labels,affinity,prob})
+  const expected=deep?'376bae2ec9356750476a8aeea1a32d1106187d10f612c2c1775cf84b6a7934d5':
+    '8327a2159d4c0808a28beb56cc61e28f92c2a437addb2f81fa4affec20fc6feb'
+  assert.equal(createHash('sha256').update(rgba).digest('hex'),expected)
 })

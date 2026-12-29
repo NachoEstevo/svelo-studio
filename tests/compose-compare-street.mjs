@@ -30,13 +30,23 @@ const measures={
   contrast1:r=>r.g1.gap,
   contrast4:r=>r.g4.gap,
 }
+if(a.every((row,i)=>row.paired.generate.line&&b[i].paired.generate.line)){
+  for(let i=0;i<a.length;i++){
+    const left=a[i].paired.generate.line,right=b[i].paired.generate.line
+    assert.equal(left.n,right.n,'Different line samples for '+ids[i])
+    assert.equal(left.reference,right.reference,'Different reference contrast for '+ids[i])
+  }
+  measures.line=r=>r.line.error
+}
 for(const [name,group] of Object.entries({all:ids,architecture,objects})){
   const rows=ids.map((id,i)=>i).filter(i=>group.includes(ids[i]))
   const results={}
   for(const [metric,get] of Object.entries(measures)){
-    const [x,y]=[a,b].map(data=>rows.map(i=>get(data[i].paired.generate)))
+    const valid=rows.filter(i=>Number.isFinite(get(a[i].paired.generate))&&Number.isFinite(get(b[i].paired.generate)))
+    if(!valid.length)continue
+    const [x,y]=[a,b].map(data=>valid.map(i=>get(data[i].paired.generate)))
     const avg=values=>+(values.reduce((s,v)=>s+v,0)/values.length).toFixed(3)
-    results[metric]={previous:avg(x),current:avg(y),improved:rows.filter((_,i)=>y[i]<x[i]).length}
+    results[metric]={previous:avg(x),current:avg(y),photos:valid.length,improved:valid.filter((_,i)=>y[i]<x[i]).length}
   }
   console.log(name,rows.length)
   console.table(results)

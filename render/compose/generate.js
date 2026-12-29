@@ -1,4 +1,4 @@
-import {sceneMap,anchorSurfaces} from '../../lib/compose/scene.js'
+import {sceneMap} from '../../lib/compose/scene.js'
 import {guideTexture} from '../../lib/compose/guided-fill.js'
 import {reconstructionEngine} from '../../engine/reconstruct.js'
 import {modelRunner} from '../../lib/selection-model.js'
@@ -54,5 +54,4 @@ export async function generate(pixels,holes,box,count){
     for(let c=0;c<3;c++)pixels[p*4+c]=Math.round(rgb[q+c]*max)
   }
   guideTexture(pixels,holes,box,count,engine,scene)
-  anchorSurfaces(pixels,holes,box,max/255,scene)
 }
