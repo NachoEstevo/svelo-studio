@@ -9,7 +9,7 @@ Choose **Open a copy in Compose**. Svelo renders the sample photo and estimates 
 1. Develop a photo and set its crop. Press **Shift C**. The first visit uses a full-size rendering of your edit. Returning to Develop keeps the RAW, its settings and its history.
 2. Choose **Layers → +** to place a second photo, add editable type, paint or add a color fill. Change the order by dragging a layer or using the arrows. Choose **Properties** on a phone to access the selected layer’s controls.
 3. Choose **Move** to position artwork. Drag a corner to resize around the center. Drag the round handle to rotate. Hold Shift for 15° steps or to constrain movement to one axis. Hold Alt to ignore the snap guides.
-4. Use the eyedropper beside a color swatch to sample the visible composite. Try a shadow with a color sampled from the dark side of a mountain. Text uses DM Sans or fonts available on the device.
+4. Use the eyedropper beside a color swatch to sample the visible composite. Try a shadow with a color sampled from the dark side of a mountain.
 5. Place an adjustment layer above the photos. Move the title above that adjustment if its color should stay unchanged.
 
 ## Retouch a photo
@@ -19,7 +19,7 @@ Select an unlocked photo and choose **Retouch** in the left toolbar, right-click
 - **Patch** samples nearby pixels. Tap a spot, brush over a scratch or choose **Wire preset** for an 8 px line with **Snap to wires** enabled. Drag along the cable. For a curve, switch to **Brush**. Keep the width just wider than the mark. Snapping works from 2 to 16 px.
 - **Heal** copies texture and matches local color. Brush directly for a nearby sample, or choose **Set source** and tap clean texture first. Adjust **Match color** in **Brush settings** before painting.
 - **Clone** copies texture with its original color. Click a source first and then paint. In Heal or Clone, Alt/Option-click sets a new source. The crosshair marks the starting sample for each new stroke.
-- **[Remove](#remove-an-object)** lets you mark a small distraction on the full photo, refine the outline and compare two fills before applying.
+- **[Remove](#remove-an-object)** lets you mark a small distraction on the full photo, refine the outline and compare Smooth, Texture and Generate before applying.
 
 Each stroke samples the selected photo and adds an independent PNG16 layer above it. The photo stays selected for the next stroke. Use a layer’s eye to compare, or undo to redraw it. Group repairs with their photo before moving or resizing them together. Check alignment after updating a linked photo. There is a 64-layer limit for the composition.
 
@@ -27,18 +27,22 @@ Use a visible JPEG, WebP or PNG photo at 100% opacity with Normal blend, no blur
 
 ## Remove an object
 
-[Try the person on the road in **Misty Forest**](https://svelo.nachoestevo.com/?example=remove). The example opens in preview. To start from scratch, use the steps below. Choose **Compose → Retouch → Remove**, or right-click the photo layer and choose **Remove object**.
+[Try the person on the road in **Misty Forest**](https://svelo.nachoestevo.com/?example=remove). The example opens with a generated preview. To start from scratch, use the steps below. Choose **Compose → Retouch → Remove**, or right-click the photo layer and choose **Remove object**.
 
 1. Drag a snug box around the person and umbrella. The red area will be replaced. A new box replaces your selection. If the outline misses part of the object, choose **Try another selection** when offered. **Use first selection** restores the previous outline.
 2. Choose **Lasso** to add a loop or brush over any missing areas with **Add**. Include shadows. **Erase** protects an area. Hold Alt or Option to reverse the brush, and use the same key with the wheel to resize. **Undo** and **Redo** affect this draft while you edit it.
-3. **Margin** covers extra pixels outside the red outline. Start at 3 px. Choose **Preview** and compare **Before** and **After**. Try **Smooth** on a sky or soft gradient and **Texture** on foliage or ocean spray. Use **Refine selection** to change the outline or margin.
+3. **Margin** covers extra pixels outside the red outline. Start at 3 px. Choose **Preview** and compare **Before** and **After**. Try **Smooth** on a sky or soft gradient, **Texture** on foliage or ocean spray, or **Generate** on a complex background. Use **Refine selection** to change the outline or margin.
 4. Choose **Apply** to add a transparent PNG16 repair called **Remove** above the photo. The original stays selected. **Cancel** discards the draft. In the canvas, Enter previews or applies and Escape steps back. Only applied repairs are saved in the composition.
+
+[**Generate**](reconstruct/README.md) uses a local neural model to predict the background from the surrounding photo. It can invent detail. Check lettering, edges and repeating patterns at 100%. Svelo downloads the model when you choose Generate, open the Misty Forest removal example or save the offline package. The photo stays on your device.
 
 Work on one small area at a time, away from photo edges. Each pass samples the selected photo, so overlapping repairs may bring back an earlier detail. If the photo already has a layer mask around the distraction, use [**Heal selection**](compose-selection.md#remove-a-small-object).
 
 ## Erase or edit a title
 
 Select a text layer in **Layers**. **Erase** and **Smart Text** sit just under the text box in **Properties**. The **Erase** tool between **Mask** and **Paint** also works on photos and drawings.
+
+Open **Typeface** to choose DM Sans or one of eight [bundled variable fonts](../assets/fonts/compose/sources.md). Try Oswald for a narrow headline, Nunito for rounded letters, Fraunces for a serif title or Dancing Script for a signature. The collection also includes Space Grotesk, Bodoni Moda, Playfair Display and Caveat. All eight support Spanish accents. Adjust **Weight** within the selected family’s range. Svelo loads these faces when selected or when reopening a project that uses them. **System** fonts depend on the device.
 
 Over the canvas, hold **Alt** (**Option** on a Mac) and scroll up to enlarge the brush or down to shrink it. The circle and pixel label show the diameter. This works with **Erase**, **Mask**, **Paint** and **Retouch**. Patch, Heal and Clone measure width in the original layer’s pixels. Remove uses screen pixels for its brush and source pixels for its margin. The same gesture zooms around the pointer with other tools. Use **Cmd/Ctrl + scroll** to zoom while brushing. On a touchscreen, adjust **Size** and pinch to zoom.
 

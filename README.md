@@ -11,10 +11,10 @@ Svelo uses **Blood compiled to WebAssembly** for color calculations and **WebGL 
 
 ## Start editing
 
-[Open Svelo](https://svelo.nachoestevo.com/) on a device with WebGL 2. The studio works without an account. Click the Svelo logo for the [guide](https://svelo.nachoestevo.com/guide/).
+[Open Svelo](https://svelo.nachoestevo.com/) on a device with WebGL 2. On your first visit, choose **Open photos**, drop files onto the welcome screen, open a folder or choose **Try sample photos**. No account is needed. In the editor, click the Svelo logo for the [guide](https://svelo.nachoestevo.com/guide/).
 
 - **Install and work offline.** In Studio settings, choose **Save offline** and wait for **Ready offline**. [Install Svelo](docs/offline.md) to open it in its own window. The editor and models use about 50 MB.
-- **Open a local folder.** Press **B → Open folder** to review new files before import. [Rescan or export to a folder](docs/folders.md) on supported browsers. Single file downloads and batch ZIPs remain available.
+- **Open a folder as an album.** Choose **Open folder** on the welcome screen or press **B → Open folder** in the editor. Review photos from the folder and its subfolders, then import your selection. Press **B** to switch between folder albums and **My photos**. [Rescan or export to a folder](docs/folders.md) on supported browsers.
 - **Protect your library.** Check **Projects → Browser storage** to request persistent storage. Keep separate project backups. A local server and the public site have separate libraries. [Move an edit between them](docs/offline.md#protect-your-edits-when-changing-addresses).
 
 ### Run locally
@@ -29,7 +29,7 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173/). No package installation or Blood 
 
 [Explore five editable examples](https://svelo.nachoestevo.com/docs/examples/). Move the divider to compare the original and the result. Choose **Edit in Svelo → Open copy** to inspect the steps or try a different edit.
 
-1. Start with **Fitz Roy** or drop photos onto the studio. The first sample has a reversible edit called *Andean light*. Imported photos start untouched. The filename menu includes photo information, copy and paste, sample visibility and removal.
+1. Choose **Try sample photos** to open **Fitz Roy** with its reversible *Andean light* edit. Importing your own photos hides samples from the filmstrip. Choose **Show samples** in the filename menu to bring them back.
 2. Choose **Edit**. Click **Auto** for a starting exposure, then drag sliders or type exact values. Double-click a label to reset its control. Hold the backslash key to see the original with the current framing.
 3. Press **I** and click a point. The inspector compares RGB, Lab and ΔE₀₀ before and after editing. Shift-click to move the sample. Use the eyedropper beside **Color** to neutralize a gray area.
 4. Choose **Crop** to reframe, rotate, flip or straighten. Use [Optics & repair](docs/optics.md) to fix distortion, guide verticals, align color fringes and repair spots. Choose **Retouch** beside **Auto** or press **Q**. Try **Wire preset** for a straight cable or trace a curve with **Freehand**. Try **Heal** or **Clone** with an Alt-clicked source for precise details.
@@ -48,9 +48,9 @@ Press **Shift C** to move between the RAW editor and Compose. The first visit re
 
 **Move a layout into another editor.** [Export a layered PSD](docs/compose-psd.md) from the Compose Project menu. The file carries tagged sRGB pixel layers and a merged preview. Groups, clipping pairs and text are rasterized. Keep the composition to edit them in Svelo.
 
-**Right-click a layer** or use **…** for the [layer menu](docs/compose.md#erase-or-edit-a-title). Press **E** to erase with a mask on editable type or photos. Use **Smart Text** for linked copies with independent masks and placement.
+**Right-click a layer** or use **…** for the [layer menu](docs/compose.md#erase-or-edit-a-title). Press **E** to erase with a mask on editable type or photos. Use **Smart Text** for linked copies with independent masks and placement. The [typeface menu](docs/compose.md#erase-or-edit-a-title) offers eight variable fonts alongside DM Sans and system fonts.
 
-Press **Cmd/Ctrl K** to find a tool. In Compose, **Cmd/Ctrl G** groups a range of layers. Move, rotate or scale the group, mask it with a rectangle or ellipse, mask a local adjustment and refine smart selections with **High detail**. Use [Retouch → Remove](docs/compose.md#remove-an-object) to mark a distraction over the full photo and preview two local fills. For thin lines or spots, open [Retouch](docs/compose.md#retouch-a-photo) directly from the Compose toolbar.
+Press **Cmd/Ctrl K** to find a tool. In Compose, **Cmd/Ctrl G** groups a range of layers. Move, rotate or scale the group, mask it with a rectangle or ellipse, mask a local adjustment and refine smart selections with **High detail**. Use [Retouch → Remove](docs/compose.md#remove-an-object) to mark a distraction over the full photo and compare three fills on your device. For thin lines or spots, open [Retouch](docs/compose.md#retouch-a-photo) directly from the Compose toolbar.
 
 ## Film & street
 
@@ -108,7 +108,7 @@ Choose **Masks → Sky → Replace sky**. Drag one of four skies into place or a
 
 **Retouch (Q)** opens Patch, Heal and Clone in both workspaces. In Develop you can move a pin and refine the path later. In Compose, each stroke creates a separate layer above the selected photo. Toggle its eye to compare, lower its opacity or mask the edges.
 
-[**Try Remove in Misty Forest**](https://svelo.nachoestevo.com/?example=remove) or start with your own photo in Compose. Press **Q** and choose **Remove**. Drag a box around a small distraction, brush in its shadow with **Add**, then choose **Preview**. Compare **Smooth** and **Texture** against the original. **Apply** puts just the repair on a separate layer. [See the limits and tests](docs/compose-selection.md#remove-a-small-object).
+[**Try Remove in Misty Forest**](https://svelo.nachoestevo.com/?example=remove) or start with your own photo in Compose. Press **Q** and choose **Remove**. Drag a box around a small distraction, brush in its shadow with **Add**, then choose **Preview**. Try **Smooth** for sky, **Texture** for foliage or [**Generate**](docs/reconstruct/README.md) for a neural fill based on the surrounding photo. Check edges, lettering and repeated patterns before choosing **Apply**. The repair goes on a separate layer.
 
 [Try the three wires over Shinjuku](https://svelo.nachoestevo.com/?example=patch). Open a copy and press **Q**. Each wire has its own path. Toggle a repair to check the lettering behind it at 100%.
 
@@ -213,4 +213,4 @@ The bundled [LibRaw decoder](assets/raw/README.md) with [parallel X-Trans suppor
 
 ### Credits
 
-[Sample photographs and authors](assets/photos/sources.md) · [DM Sans, SIL Open Font License](assets/fonts/OFL.txt) · Compact [sRGB](assets/profiles/srgb.js) and [Display P3](assets/profiles/p3.js) profiles by Clinton Ingram, CC0 · [Tool switcher inspiration by Fabian Albert](https://x.com/fabiuix/status/2136933518768795814)
+[Sample photographs and authors](assets/photos/sources.md) · [DM Sans, SIL Open Font License](assets/fonts/OFL.txt) · [Compose font sources and licenses](assets/fonts/compose/sources.md) · Compact [sRGB](assets/profiles/srgb.js) and [Display P3](assets/profiles/p3.js) profiles by Clinton Ingram, CC0 · [Tool switcher inspiration by Fabian Albert](https://x.com/fabiuix/status/2136933518768795814)

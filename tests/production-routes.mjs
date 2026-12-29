@@ -3,11 +3,22 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {origin,pages} from '../site/metadata.mjs'
 import {credits} from '../site/guide.mjs'
+import {typefaces} from '../lib/compose/fonts.js'
 
 const alias='https://svelo-studio.vercel.app'
 const html=[...pages,credits].map(page=>page.path)
+const fonts=[...typefaces.keys()].flatMap(name=>{
+  const base='/assets/fonts/compose/'+name.toLowerCase().replaceAll(' ','')
+  return [base+'.woff2',base+'-OFL.txt']
+})
 const paths=[...html,'/robots.txt','/sitemap.xml','/llms.txt','/llms-full.txt','/manifest.webmanifest',
   '/sw.js','/assets/social/svelo.jpg','/assets/subject/NOTICE','/engine/color.wasm','/assets/pwa/svelo-512.png',
+  ...fonts,'/assets/fonts/compose/sources.md','/lib/compose/fonts.js',
+  '/assets/subject/reconstruct.tflite','/engine/reconstruct.js','/render/compose/generate.js','/lib/compose/guided-fill.js',
+  '/ui/project.js','/ui/styles.js','/lib/film-looks.js','/assets/looks/Film-and-Street.zip',
+  '/ui/welcome.js','/ui/library.js','/ui/library.css','/ui/library-status.js','/lib/albums.js',
+  '/ui/folders.js','/lib/folders.js','/lib/folder-output.js','/lib/project-batch.js',
+  '/render/index.js','/ui/points.js','/ui/subject.js',
   '/ui/controls.css','/ui/compose/index.js','/docs/images/compose.jpg',
   '/ui/wheel.js','/ui/controls.js','/ui/brush.js','/ui/optics.js','/ui/icons.js','/lib/settings.js',
   '/ui/compose/brush-cursor.js','/ui/compose/shell.js','/ui/compose/inputs.js','/ui/compose/gestures.js','/ui/compose/layers.js',
@@ -30,6 +41,8 @@ const paths=[...html,'/robots.txt','/sitemap.xml','/llms.txt','/llms-full.txt','
   '/ui/compose/remove.js','/lib/compose/removal.js','/lib/compose/texture-fill.js',
   '/render/compose/heal-patch.js','/render/compose/remove-mask.js','/lib/subject.js',
   '/lib/subject-box.js','/lib/selection-model.js','/lib/subject-worker.js','/lib/subject-refine.js','/lib/compose/document.js']
+
+assert.equal(new Set(paths).size,paths.length,'Duplicate production route')
 
 function request(url,method='HEAD') {
   return fetch(url,{method,redirect:'manual',signal:AbortSignal.timeout(20000)})
