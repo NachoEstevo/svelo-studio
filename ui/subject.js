@@ -4,7 +4,7 @@ import {button} from './icons.js'
 const names={
   subject:'Subject',sky:'Sky',fastSky:'Sky',background:'Background',people:'People',
   face:'Face',hair:'Hair',skin:'Skin',body:'Body skin',clothes:'Clothes',accessories:'Accessories',
-  water:'Water',vegetation:'Vegetation',
+  water:'Water',vegetation:'Vegetation',buildings:'Buildings',mountains:'Mountains',
 }
 const portraits=[
   ['pick','Pick one face'],['face','All faces'],['people','All people'],['hair','Hair'],
@@ -38,6 +38,8 @@ export function setupSubject(container,ctx) {
     <div id="landscape-regions" hidden>
       <button data-select="water">Water</button>
       <button data-select="vegetation">Vegetation</button>
+      <button data-select="buildings">Buildings</button>
+      <button data-select="mountains">Mountains</button>
     </div>
     <div class="selection-status" hidden>
       <span role="status"></span><button class="outline">Cancel</button>

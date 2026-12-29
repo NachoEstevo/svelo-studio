@@ -37,6 +37,14 @@ export function developSearch(ctx){
     target.scrollIntoView({block:'nearest'})
     target.focus({preventScroll:true})
   }})
+  items.push({label:'Landscape masks',tags:'water vegetation trees buildings architecture mountains',run:()=>{
+    showPanel('masks')
+    const more=$('more-scenery')
+    if($('landscape-regions').hidden)more.click()
+    $('landscape-regions').scrollIntoView({block:'nearest'})
+    more.focus({preventScroll:true})
+  }})
+  items.push({label:'Color match',tags:'reference palette tone transfer',run:()=>reveal('color','#color-match')})
   for(const [name,label,keys] of sections){
     items.push({label,run:()=>reveal(name,'.toggle'),tags:({mono:'black white',mix:'hsl',color:'white balance'})[name]})
     for(const id of keys){

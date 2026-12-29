@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {sceneScores,upsample,alignSky} from '../lib/landscape.js'
+import {sceneLabels,sceneScores,upsample,alignSky} from '../lib/landscape.js'
 import {modesFor} from './mask-quality.js'
 import {skyChanges,summarizeChanges} from './sky-quality.js'
 
@@ -18,6 +18,17 @@ test('Landscape labels normalize across 32 classes and use signed RGB input',()=
   assert.throws(()=>sceneScores(net,pixels.slice(4)),/size/)
   assert.throws(()=>sceneScores({...net,infer:()=>scores.slice(32)},pixels),/size/)
   assert.deepEqual(modesFor('absent'),['water','vegetation'])
+})
+
+test('Building exteriors exclude walls, mountains and sky',()=>{
+  const scores=new Int8Array(32*32*32)
+  for(const [cell,label] of [1,2,17,3].entries())scores[cell*32+label]=100
+  const net={input:()=>new Int8Array(512*512*3),infer:()=>scores}
+  const input=new Uint8ClampedArray(512*512*4)
+  const active=kind=>Array.from(sceneScores(net,input,sceneLabels[kind]).slice(0,4),Math.round)
+  assert.deepEqual(active('buildings'),[0,1,0,0])
+  assert.deepEqual(active('mountains'),[0,0,1,0])
+  assert.deepEqual(active('sky'),[0,0,0,1])
 })
 
 test('A sky-shaped reflection stays outside the constrained region',()=>{

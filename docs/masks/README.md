@@ -58,6 +58,14 @@ The second model is [Google DeepLab EdgeTPU S](https://www.kaggle.com/models/goo
 cmp /tmp/landscape.tflite assets/subject/landscape.tflite
 ```
 
-The script checks the original and output digests and exposes the last 32-channel convolution before the resize and argmax. The worker uses [ADE20K label IDs](https://github.com/CSAILVision/semantic-segmentation-pytorch/blob/master/data/object150_info.csv) 3 for sky, 22 and 27 for water and 5, 10 and 18 for vegetation. Inputs are signed 8-bit RGB, 512 × 512. A common offset cancels in the softmax. The worker interpolates the 32 × 32 probability grid and uses the same Blood guide as the sky path. The original weights are unchanged.
+The script checks the original and output digests and exposes the last 32-channel convolution before the resize and argmax. The worker uses [ADE20K label IDs](https://github.com/CSAILVision/semantic-segmentation-pytorch/blob/master/data/object150_info.csv) 2 for buildings, 3 for sky, 5, 10 and 18 for vegetation, 17 for mountains and 22 and 27 for water. Inputs are signed 8-bit RGB, 512 × 512. A common offset cancels in the softmax. The worker interpolates the 32 × 32 probability grid and uses the same Blood guide as the sky path. The original weights are unchanged.
 
 We compared three models on 320 tuning images with cached specialist outputs. On the 260 positive frames, a simple spatial bound on a 256 × 256 grid yielded mean sky overlap of 84.37% for XS, 86.73% for S and 86.85% for M. Their median inference times in an already running Chrome worker were 123, 209 and 306 ms. These measurements exclude startup, the specialist and final edge refinement. We chose S for the studio.
+
+## Select landscape regions in Develop
+
+Press **M**, then open the arrow beside **Sky**. Choose **Buildings**, **Mountains**, **Vegetation** or **Water**. You can also search for “landscape masks” with Command/Ctrl + K. Each selection creates an editable mask. Use the brush to add or subtract small areas.
+
+Buildings targets building exteriors and excludes the separate wall class. Mountains can also select dunes or cliffs. The 32 × 32 scene grid can miss isolated roofs and thin ridgelines. Develop reuses the latest scene prediction for up to 30 seconds if every input byte matches. Each selection still fits its own edges to the photo. No additional model is needed.
+
+With the development server running and Playwright available separately, run `node tests/landscape-input.mjs`. Set `PLAYWRIGHT` to an absolute module path if needed. This checks search, selection, cache reuse, switching photos and the saved masks after reload in Chrome and WebKit. The probes on Bow Lake and Tokyo check specific pixels. They provide no measure of whole-image accuracy.

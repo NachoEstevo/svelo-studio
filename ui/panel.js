@@ -1,4 +1,5 @@
 import {whiteBalance} from './camera.js'
+import {colorMatchControl} from './color-match.js'
 import {rawPanel} from './raw.js'
 import {detailPanel} from './detail.js'
 import {opticsPanel} from './optics.js'
@@ -83,6 +84,7 @@ function adjustments(panel,ctx) {
         for(const key of ['vibrance','saturation'])slider(body,ctx,ctx.s,key)
       }
       else keys.forEach(key=>slider(body,ctx,ctx.s,key))
+      if(name==='color')colorMatchControl(body,ctx)
     }
     toggle.onclick=section.querySelector('.fold').onclick=()=>{
       if(open.has(name)) open.delete(name)
