@@ -20,6 +20,36 @@ New RAWs start in Adaptive with both noise amounts and sharpening at zero. The i
 
 **Auto** in Detail waits for full-quality [RAF development](fuji.md), sets the sliders once and leaves them editable. If you change detail settings while it waits, your changes take precedence. The Auto button at the top of Edit sets exposure separately.
 
+## AI denoise
+
+Open **Detail → Adaptive**, click **Auto** or raise **Luminance**, then switch on **AI denoise**. At **100%**, compare quiet areas and textured edges. The model can soften fine weave. Raise **Preserve detail** for less smoothing. At 100, the model is bypassed. **Color** still controls chroma separately. The switch starts off and Auto leaves it as you set it.
+
+The model runs locally on scene-linear RAW data before profile conversion. It reuses the 25 samples of Adaptive and the Blood noise estimate. A four-input neural network with eight hidden ReLU units estimates a fraction of the difference between the center pixel and the neighborhood mean. The shader limits the additional smoothing to the remaining difference after Adaptive, with less influence near coherent transitions and protected skin. The clipping guard still applies. Inference adds no texture reads and uses the weights bundled with the editor.
+
+### Training and checks
+
+Run `python3 docs/train-raw-noise.py` from the repository root to regenerate [the shader weights](../render/raw-noise-network.js). Training used Python 3.12 and NumPy 2.6 on CPU, with 768,000 synthetic 5 × 5 patches of flat tones, ramps, edges, strands and periodic textures plus white and spatially correlated noise. The 49 parameters minimize squared error at the clean center. The inputs measure variance relative to noise, directional energy, the inner ring’s share of total energy and the center’s deviation from the local mean. No photos are used for training.
+
+On 16,384 separately seeded synthetic patches the network alone gave RMS error of 0.749 noise standard deviations, compared with 1.006 for the noisy center and 0.956 for the best constant smoothing fraction on that set. The final shader also scales the correction by luminance amount and detail preservation. Chrome and WebKit passed [the GPU checks](http://127.0.0.1:4173/tests/multiscale.html), including PNG8 and PNG16 tile boundaries and native zoom. On those patches AI denoise reduced flat brightness RMS error by 3.7% versus the high ISO filter while retaining 98.2% of strand contrast and 97.7% of fabric and first skin patch contrast.
+
+### Matched exposures
+
+Use [the ISO comparison](http://127.0.0.1:4173/tests/iso-check.html) with the [source pairs and registration method](iso-check/README.md#independent-scenes). Compare **Auto** and **Auto + AI denoise** with sharpening enabled. The table shows local RMS error in display levels and response to reference texture relative to Detail off. Lower error indicates a closer match to the lower-ISO exposure. Reduced response can indicate lost contrast.
+
+| Camera | Aligned crops | Flat brightness error | Texture error | Texture response |
+| --- | ---: | ---: | ---: | ---: |
+| Canon EOS 7D | 11 | 3.403 → 3.127 | 4.098 → 3.785 | 73.1% → 71.0% |
+| Nikon Z 6 | 7 | 3.028 → 2.897 | 3.458 → 3.361 | 79.3% → 78.5% |
+| Fujifilm X-T1 | 11 | 2.231 → 2.081 | 3.373 → 3.333 | 81.3% → 80.5% |
+| Canon EOS 500D | 10 | 3.659 → 3.588 | 3.936 → 3.861 | 84.9% → 83.7% |
+| Canon EOS 6D | 9 | 2.306 → 2.088 | 3.575 → 3.299 | 77.6% → 76.7% |
+| Panasonic DMC-GH1 | 7 | 2.880 → 2.618 | 3.560 → 3.318 | 77.3% → 75.7% |
+| Sony ILCE-7C | 12 | 1.844 → 1.753 | 2.725 → 2.653 | 83.5% → 82.7% |
+
+The first three scenes informed the shader’s noise scaling and edge protection. Across the remaining four, equally weighted relative changes averaged −6.36% flat brightness error, −4.77% texture error, −1.43% texture response and −0.27% edge response. These seven comparisons ran in Chrome 159. WebKit also reproduced the X-T1 result. Lower-ISO exposures still contain noise and registration is imperfect.
+
+On an X-T10 ISO 4000 RAF (raw.pixls.us sample 1192), Chrome 159 median / 95th percentile draw times with histogram readback went from 10.5 / 12.1 to 11.1 / 12.8 ms at Fit and from 5.3 / 6.4 to 5.3 / 6.8 ms at native zoom. The run alternated both settings over 40 exposure changes each after 10 warm-ups, with a 2560 px proxy and a 1280 × 800 native viewport. Timing varies with hardware and concurrent workloads.
+
 ## How it works
 
 - [Blood](../engine/src/noise.blood) measures up to 1,024 native 8 × 8 patches from white-balanced, demosaiced camera RGB. It rejects clipping, strong directional texture and isolated outliers. Two-pixel second differences suppress smooth gradients. The estimator uses a lower-middle percentile of measurable patch variance in each band.

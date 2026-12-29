@@ -125,7 +125,7 @@ async function rewriteManifest(blob,edit) {
   const view = new DataView(bytes.buffer)
   const end = 44+view.getUint32(8,true)
   const data = JSON.parse(await blob.slice(44,end).text())
-  assert.equal(data.renderer,20)
+  assert.equal(data.renderer,21)
   edit(data)
   const manifest = new TextEncoder().encode(JSON.stringify(data))
   view.setUint32(8,manifest.length,true)
@@ -436,6 +436,27 @@ test('Signal-aware noise reduction is explicit and reversible',async()=>{
   await assert.rejects(readProject(await rewriteManifest(blob,m=>{m.renderer=14})),/damaged/)
   const bad=await rewriteManifest(blob,m=>m.data.history[1].settings.signalDetail=1)
   await assert.rejects(readProject(bad),/settings/)
+})
+
+test('Learned RAW noise reduction is opt-in and requires renderer 21',async()=>{
+  const item=photo()
+  item.data.process='scene'
+  const off={...defaults(),rawDetail:true,denoise:50}
+  record(item.data,off,'Luminance')
+  record(item.data,{...off,aiDenoise:true},'AI denoise')
+  for(const sidecar of [false,true]){
+    const saved=await packProject(item,file,sidecar)
+    const {data}=await readProject(saved)
+    assert.deepEqual(data.history.map(h=>h.settings.aiDenoise),[false,false,true])
+    await assert.rejects(readProject(await rewriteManifest(saved,m=>m.renderer=20)),/damaged/)
+    const legacy=await rewriteManifest(saved,m=>{
+      m.renderer=20
+      for(const h of m.data.history)delete h.settings.aiDenoise
+    })
+    assert.ok((await restoreProject(library,await readProject(legacy),file)).data.history.every(h=>h.settings.aiDenoise===false))
+    const bad=await rewriteManifest(saved,m=>m.data.history[1].settings.aiDenoise=1)
+    await assert.rejects(readProject(bad),/settings/)
+  }
 })
 
 test('Version 15 cannot falsely label a linked mask as a stand-alone shape',async()=>{

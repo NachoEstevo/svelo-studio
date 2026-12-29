@@ -7,7 +7,7 @@ function detailSliders(area,ctx,adaptive) {
   const {s,scene}=ctx
   const hasColor=scene?.whiteBalanceSource!=='monochrome'
   const controls=[]
-  let mask,skin
+  let mask,skin,ai
   const add=(group,key,options)=>controls.push(slider(group,ctx,s,key,options))
   function sync() {
     for(const key of ['radius','masking']){
@@ -27,6 +27,11 @@ function detailSliders(area,ctx,adaptive) {
           'Reduce broader patches of noise while protecting fine strands and fabric.':
           'Keep fine texture as noise is reduced.'
       }
+      ai.checked=!!s.aiDenoise
+      ai.disabled=!s.denoise||s.noiseDetail===100
+      ai.parentElement.title=!s.denoise?'Increase Luminance or use Auto to enable AI denoise.':
+        s.noiseDetail===100?'Lower Preserve detail to enable AI denoise.':
+        'Use a local neural network to smooth grain in low-detail areas. Inspect at 100%.'
       if(skin){
         skin.checked=!!s.protectSkin
         skin.disabled=!s.denoise
@@ -41,6 +46,7 @@ function detailSliders(area,ctx,adaptive) {
         <div class="row"><h3>Noise reduction</h3>
           ${hasColor?'<label class="row">Protect skin<input type="checkbox" id="protect-skin"></label>':''}
         </div>
+        <label class="row">AI denoise<input type="checkbox" id="ai-denoise"></label>
       </div>
       <div class="sharpen-sliders" role="group" aria-label="Sharpening">
         <div class="row"><h3>Sharpening</h3>${scene.xtrans?'<small>X-Trans</small>':''}
@@ -48,6 +54,11 @@ function detailSliders(area,ctx,adaptive) {
         </div>
       </div>`
     const noise=area.firstElementChild,sharp=area.lastElementChild
+    ai=noise.querySelector('#ai-denoise')
+    ai.onchange=()=>{
+      s.aiDenoise=ai.checked
+      ctx.commit(ai.checked?'AI denoise':'Disable AI denoise')
+    }
     skin=noise.querySelector('#protect-skin')
     if(skin)skin.onchange=()=>{
       s.protectSkin=skin.checked
@@ -64,7 +75,7 @@ function detailSliders(area,ctx,adaptive) {
     add(noise,'denoise',{name:'Luminance',label:'Luminance noise reduction',onInput:sync})
     if(hasColor)add(noise,'colorNoise',{name:'Color',label:'Color noise reduction',range:[0,100],onInput:sync})
     add(noise,'noiseScale',{name:'Multiscale',range:[0,100]})
-    add(noise,'noiseDetail',{name:'Preserve detail',range:[0,100],reset:rawDetailDefaults.noiseDetail})
+    add(noise,'noiseDetail',{name:'Preserve detail',range:[0,100],reset:rawDetailDefaults.noiseDetail,onInput:sync})
     add(sharp,'sharpen',{name:'Amount',label:'Sharpening',onInput:sync})
     add(sharp,'radius')
     add(sharp,'masking')

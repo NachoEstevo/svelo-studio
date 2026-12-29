@@ -21,7 +21,7 @@ export const sections=[
   ['curves','Tone curve',['curves'],toneCurve],
   ['mix','Color mixer',['hsl'],mixer],
   ['grade','Color grading',['grading','balance'],grade],
-  ['detail','Detail',[...detail,'colorNoise','noiseDetail','noiseScale','protectSkin','skinRefine','signalDetail'],detailPanel],
+  ['detail','Detail',[...detail,'colorNoise','noiseDetail','noiseScale','protectSkin','skinRefine','signalDetail','aiDenoise'],detailPanel],
   ['effects','Effects',[...effects,'grainSize','roughness'],effectsPanel],
   ['mono','Monochrome',['mono'],monochrome],
   ['optics','Optics & repair',['optics','heals'],opticsPanel],

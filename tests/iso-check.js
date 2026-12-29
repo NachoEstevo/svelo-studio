@@ -87,6 +87,7 @@ export async function measurePair(low,high,log=()=>{},signal) {
     const current={...auto,exposure}, previous={...current,signalDetail:false}
     const modes=capture(renderer,gl,image,[
       {exposure},{...previous,sharpen:0},previous,current,{...current,sharpen:0},
+      {...current,aiDenoise:true},{...current,aiDenoise:true,sharpen:0},
     ])
     signal?.throwIfAborted()
     log('Registering and measuring native crops…')

@@ -16,6 +16,7 @@ export function shootSettings(renderer) {
   if(renderer===18||renderer===20)settings.heals[0].wireDetail=true
   if(renderer===20)settings.heals[0].wireSignal=[.8,.02,.05]
   if(renderer===15) Object.assign(settings,{rawDetail:true,signalDetail:true})
+  if(renderer===21) Object.assign(settings,{rawDetail:true,denoise:60,aiDenoise:true})
   if(renderer===12||renderer===16||renderer===17||renderer===19) {
     const crop={x:0,y:0,w:1,h:1}
     const brush=newMask('brush',crop)

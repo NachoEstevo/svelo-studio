@@ -188,7 +188,7 @@ function checkSpecks() {
   check('Color-only reduction ignores protection',a.every((v,i)=>v===b[i]))
 }
 async function checkSeams(result,settings=full) {
-  log(settings.signalDetail?'High ISO · export and zoom':'Multiscale · export and zoom')
+  log((settings.aiDenoise?'AI denoise':settings.signalDetail?'High ISO':'Multiscale')+' · export and zoom')
   const y=91
   const delta=(data,start,stop,scale=1)=>{
     let peak=0
@@ -237,14 +237,29 @@ try{
   compareNoise(input,baseline,result)
   compareTexture(baseline,unprotected,legacy,result)
   const current=checkHighISO(baseline,result)
+  const learned={...full,signalDetail:true,aiDenoise:true}
+  const denoised=draw(learned)
+  const ratio=measure(denoised,0,384).gray/measure(current,0,384).gray
+  check('AI denoise lowers flat luminance RMSE by '+pct(1-ratio)+' vs high ISO',ratio<.995)
+  for(const [name,x,end] of [['Strands',864,1088],['Fabric',1088,skinStart],['Skin',skinStart,skinStart+patchWidth]]){
+    const gain=measure(denoised,x,end).gain/measure(current,x,end).gain
+    check('AI denoise retains '+pct(gain)+' of '+name+' contrast',gain>.95&&gain<1.05)
+  }
+  for(const change of [{denoise:0},{noiseDetail:100},{rawDetail:false}]){
+    const before=draw({...learned,...change,aiDenoise:false})
+    const after=draw({...learned,...change})
+    check('AI denoise bypass · '+JSON.stringify(change),after.every((v,i)=>v===before[i]))
+  }
   check('The equal-brightness color boundary stays sharp and the clipped site stays unchanged',
     [2191,2192,2264].every(x=>{
       const i=pos(x,91)
-      return reference.slice(i,i+4).every((v,c)=>Math.abs(v-result[i+c])<=1&&Math.abs(v-current[i+c])<=1)
+      return reference.slice(i,i+4).every((v,c)=>[result,current,denoised].every(p=>Math.abs(v-p[i+c])<=1))
     }))
   await checkSeams(result)
   r.setSource(source)
   await checkSeams(current,{...full,signalDetail:true})
+  r.setSource(source)
+  await checkSeams(denoised,learned)
   checkSpecks()
   checkSampleTexture(r,draw,measure,check,full,source,v=>reference=v)
   check('No WebGL errors',gl.getError()===gl.NO_ERROR)

@@ -116,9 +116,9 @@ test('Indexed sidecars verify each distinct block and check every reference with
   } finally { cubes.clear() }
 })
 
-test('A mixed shoot preserves ratings, controls and mask links across renderer versions 1–20',async()=>{
+test('A mixed shoot preserves ratings, controls and mask links across renderer versions 1–21',async()=>{
   const processes={1:undefined,10:'rgb16',11:'p3-16',14:'p3'}
-  const versions=Array.from({length:20},(_,i)=>i+1)
+  const versions=Array.from({length:21},(_,i)=>i+1)
   const processFor=n=>Object.hasOwn(processes,n)?processes[n]:'scene'
   const sidecars=await Promise.all(versions.map(n=>historicalSidecar(file,n,processFor(n),shootSettings(n))))
   const shoot=await readShoot(await bundleSidecars(sidecars))
@@ -137,7 +137,7 @@ test('A mixed shoot preserves ratings, controls and mask links across renderer v
   }
   await assert.rejects(bundleSidecars([await historicalSidecar(file,1,'scene')]),/version/)
   await assert.rejects(bundleSidecars([await historicalSidecar(file,9,'p3-16')]),/damaged/)
-  for (const version of [3,4,5,6,7,8,9,11,12,15,16,17,18,19,20]) {
+  for (const version of [3,4,5,6,7,8,9,11,12,15,16,17,18,19,20,21]) {
     const early=await historicalSidecar(file,version-1,'scene',shootSettings(version))
     await assert.rejects(bundleSidecars([early]),/damaged/)
   }

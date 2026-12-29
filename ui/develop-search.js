@@ -45,6 +45,8 @@ export function developSearch(ctx){
     more.focus({preventScroll:true})
   }})
   items.push({label:'Color match',tags:'reference palette tone transfer',run:()=>reveal('color','#color-match')})
+  if(ctx.scene&&ctx.s.rawDetail)items.push({label:'AI denoise',tags:'detail raw noise reduction luminance',
+    run:()=>reveal('detail','#ai-denoise')})
   for(const [name,label,keys] of sections){
     items.push({label,run:()=>reveal(name,'.toggle'),tags:({mono:'black white',mix:'hsl',color:'white balance'})[name]})
     for(const id of keys){

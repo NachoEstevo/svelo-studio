@@ -1,4 +1,5 @@
 import {noiseReading} from '../lib/raw-detail.js'
+import {noiseNetwork} from './raw-noise-network.js'
 
 export function bindRawDetail(gl,u,engine,input,s,options) {
   const {scene,sensor,width} = input
@@ -9,6 +10,7 @@ export function bindRawDetail(gl,u,engine,input,s,options) {
   const guided=enabled&&s.denoise&&scene.whiteBalanceSource!=='monochrome'&&
     s.points?.some(p=>p.enabled&&p.skin&&p.recoverTexture&&p.amount)
   gl.uniform1i(u.guidedTexture,!!guided)
+  gl.uniform1i(u.aiDenoise,!!(enabled&&s.aiDenoise&&s.denoise&&s.noiseDetail!==100))
   gl.uniform1i(u.signalDetail,!!(enabled&&s.signalDetail&&s.denoise&&s.noiseScale&&
     s.noiseDetail!==100&&scene.whiteBalanceSource!=='monochrome'))
   if (!enabled) return
@@ -31,7 +33,7 @@ export function bindRawDetail(gl,u,engine,input,s,options) {
 }
 
 export const rawDetailShader = `
-uniform bool adaptiveDetail, showDetailMask, skinRefine, guidedTexture, signalDetail;
+uniform bool adaptiveDetail, showDetailMask, skinRefine, guidedTexture, signalDetail, aiDenoise;
 uniform vec4 noiseModel; // luma sigma, chroma sigma, sampling scale, X-Trans
 uniform vec2 noiseControls; // color amount, detail preservation
 uniform vec4 broadNoise; // coarse luma/chroma sigma, multiscale, skin protection
@@ -79,6 +81,7 @@ vec3 broadBands(vec2 uv,vec2 stepUV,vec3 base,vec2 sigma,vec2 amount) {
     return total*(amount/norm).xyy;
 }
 
+${noiseNetwork}
 ${denoiseShader(false)}
 ${denoiseShader(true)}
 
@@ -127,7 +130,7 @@ vec3 adaptiveFilter(vec2 uv,vec2 stepUV,vec3 color,out float recovered) {
     vec3 bands=cameraBands(color);
     vec3 clean=bands;
     if(!showDetailMask&&(detail.x>0.||noiseControls.x>0.))
-        clean=skinRefine||guidedTexture||signalDetail?cleanRefined(uv,stepUV,bands,recovered):cleanBands(uv,stepUV,bands);
+        clean=skinRefine||guidedTexture||signalDetail||aiDenoise?cleanRefined(uv,stepUV,bands,recovered):cleanBands(uv,stepUV,bands);
     float gate=0.;
     if(detail.y>0.)clean.x+=sharpenCamera(uv,stepUV,bands.x,clean.x,gate);
     vec3 d=clean-bands;
@@ -192,7 +195,7 @@ vec3 ${refine?'cleanRefined':'cleanBands'}(vec2 uv,vec2 stepUV,vec3 center${refi
     vec2 structure=smoothstep(vec2(.12),vec2(.7),1.-2.*nearEnergy/max(farEnergy,vec2(1e-10)));
     vec2 gain=amount*(1.-preserve*preserve*(.25+.65*structure));
     vec3 filtered=center+sum*(gain/count).xyy;
-    if(broadNoise.z==0.&&broadNoise.w==0.${refine?'&&!guidedTexture':''})return filtered;
+    if(broadNoise.z==0.&&broadNoise.w==0.${refine?'&&!guidedTexture&&!aiDenoise':''})return filtered;
     vec3 mean=localSum/25.;
     float skin=broadNoise.w*skinWeight(center+mean);
     float variance=(nearEnergy.x+farEnergy.x)/25.-mean.x*mean.x;
@@ -230,6 +233,19 @@ vec3 ${refine?'cleanRefined':'cleanBands'}(vec2 uv,vec2 stepUV,vec3 center${refi
         float ridge=clamp(band,min(0.,missing),max(0.,missing))*direction*structure.x*(1.-isolated);
         float response=smoothstep(.05,.25,broadNoise.z*amount.x)*(1.-smoothstep(.65,1.,preserve));
         filtered.x+=response*(cleanup+ridge);
+    }
+    if(aiDenoise) {
+        // Estimate the removable fraction of the center-to-mean difference
+        // from the same 25 sites. Limit smoothing to the residual left by Adaptive.
+        float v=max(variance,1e-10);
+        float power=mean.x*mean.x;
+        float measured=max(noiseModel.x,.45*sigma.x);
+        float fraction=noiseFraction(vec4(v/(v+2.*measured*measured),
+            dot(slope,slope)/(1250.*v),nearEnergy.x/max(nearEnergy.x+farEnergy.x,1e-10),
+            power/(power+v)));
+        float residual=mean.x+center.x-filtered.x;
+        float strength=amount.x*(1.-preserve*preserve)*(1.-.75*skin)*(1.-structure.x);
+        filtered.x+=fraction*strength*clamp(residual,min(0.,mean.x),max(0.,mean.x));
     }
     // A point can protect fine structure under any illuminant. Pass only
     // the lost coherent signal forward. Keep the chroma pass unchanged.

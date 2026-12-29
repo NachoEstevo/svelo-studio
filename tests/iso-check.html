@@ -53,7 +53,8 @@ function show({reference,sample,match,auto,accepted,samples,metrics}) {
   log(accepted+' / 12 crops · '+samples.flat+' flat, '+samples.texture+' textured, '+samples.edge+' brightness edge and '+samples.colorEdge+' color edge pixels')
   log('Auto · Luminance '+auto.denoise+' · Color '+auto.colorNoise+' · Multiscale '+auto.noiseScale+' · Sharpen '+auto.sharpen)
   if(!auto.signalDetail)log('This file did not trigger the high-ISO adjustment.')
-  const names=['Off','Previous Auto, sharpening off','Previous Auto','Auto','Auto, sharpening off']
+  const names=['Off','Previous Auto, sharpening off','Previous Auto','Auto','Auto, sharpening off',
+    'Auto + AI denoise','Auto + AI denoise, sharpening off']
   const value=v=>v===null?'—':v.toFixed(2)
   const pct=v=>v===null?'—':(100*v).toFixed(1)+'%'
   $('tbody').replaceChildren()
