@@ -82,6 +82,34 @@ async function exercise(browser){
   await layers.close()
   assert.deepEqual(samples,[])
   assert.deepEqual(errors,[])
+  // Old releases persisted the untouched default sample on first visit.
+  const legacy=await fresh()
+  async function loaded(){
+    await legacy.waitForSelector('#hist')
+    await legacy.waitForFunction(()=>document.querySelector('#thumb-demo-1[src^=blob]')?.naturalWidth)
+  }
+  await legacy.click('#explore')
+  await loaded()
+  await legacy.evaluate(()=>localStorage.removeItem('luma-hide-demos'))
+  samples.length=0
+  await legacy.reload()
+  await legacy.waitForSelector('#open-photos')
+  assert.deepEqual(samples,[])
+  await legacy.click('#explore')
+  await loaded()
+  await legacy.reload()
+  await loaded()
+  assert.equal(await legacy.locator('#filename').textContent(),'Fitz Roy.jpg')
+  await legacy.click('#compose-open')
+  await legacy.click('[data-cmd="text"]')
+  await legacy.fill('#cp-text','Keep my layers')
+  await legacy.waitForFunction(()=>document.querySelector('#cp-status')?.textContent==='Saved locally')
+  await legacy.evaluate(()=>localStorage.removeItem('luma-hide-demos'))
+  await legacy.reload()
+  await loaded()
+  await legacy.waitForSelector('.thumb.current .has-layers')
+  await legacy.close()
+  assert.deepEqual(errors,[])
 }
 
 for(const name of ['chrome','webkit']){

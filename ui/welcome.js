@@ -42,3 +42,15 @@ export function welcome(ctx){
     await ctx.select(ctx.library.photos.find(p=>p.demo))
   }
 }
+
+// Earlier versions saved Fitz Roy as the active photo on every first visit.
+// Preserve deliberate edits and compositions when upgrading those libraries.
+export async function untouchedDefault(photo){
+  if(photo?.id!=='demo-1'||photo.rating)return false
+  const data=photo.data
+  if(data&&(data.cursor!==1||data.history.length!==2||data.history[1].label!=='Andean light'))return false
+  try{
+    const {compositionIds}=await import('../lib/compose/storage.js')
+    return !(await compositionIds()).has(photo.id)
+  }catch{return false}
+}

@@ -1,5 +1,5 @@
 import {activeAlbum,selectAlbum} from './lib/albums.js'
-import {welcome,finishLaunch,pickFolder} from './ui/welcome.js'
+import {welcome,finishLaunch,pickFolder,untouchedDefault} from './ui/welcome.js'
 import {findShortcut} from './ui/palette.js'
 import {developSearch} from './ui/develop-search.js'
 import {toggleSelectionView} from './ui/selection-view.js'
@@ -27,12 +27,14 @@ mount()
 const ctx={mode:'edit',maskIndex:0,ratio:0,split:.5,notify,commit,refresh,jump,switchMode,toggleClip}
 let library,loadId=0,clipboard,loading
 
-let hideSamples=false
-try{hideSamples=localStorage.getItem('luma-hide-demos')==='yes'}catch{}
+let samplePreference
+try{samplePreference=localStorage.getItem('luma-hide-demos')}catch{}
+let hideSamples=samplePreference==='yes'
 
 function showSamples(show){
   hideSamples=!show
-  try{localStorage.setItem('luma-hide-demos',hideSamples?'yes':'no')}catch{}
+  samplePreference=hideSamples?'yes':'no'
+  try{localStorage.setItem('luma-hide-demos',samplePreference)}catch{}
 }
 
 function visiblePhotos(album=activeAlbum(library.photos)) {
@@ -367,7 +369,7 @@ async function boot() {
     if(!photo)return
     const album=activeAlbum(library.photos)
     if(album&&!album.ids.includes(photo.id))selectAlbum(null)
-    if(Boolean(photo.demo)===hideSamples)showSamples(photo.demo)
+    if(!samplePreference||Boolean(photo.demo)===hideSamples)showSamples(photo.demo)
     if(photo===ctx.photo)gallery()
     return select(photo)
   }
@@ -382,7 +384,10 @@ async function boot() {
     history.replaceState(null,'',url)
   }
   const photos=visiblePhotos()
-  const last=photos.find(p=>p.id===library.activeId)||photos.find(p=>!p.demo)
+  let last=photos.find(p=>p.id===library.activeId)
+  if(!samplePreference&&!samples&&!example&&await untouchedDefault(last))last=null
+  last??=photos.find(p=>!p.demo)
+  if(!samplePreference&&(samples||last))showSamples(last?.demo??true)
   if(!last&&!example&&!samples){
     wire()
     setLoading(false)
