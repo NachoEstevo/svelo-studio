@@ -46,7 +46,7 @@ Press **Shift C** to move between the RAW editor and Compose. The first visit re
 
 **Save both parts of a RAW project.** The [Develop project](docs/project.md) keeps the original and its edit history. The [composition file](docs/compose-document.md) keeps the layers, placed images and masks. [Standard export](docs/compose-render.md) offers transparent PNG and JPEG. [PNG 16-bit](docs/compose-deep.md) blends supported stacks in linear light and delivers sRGB or Display P3 with alpha. The interactive canvas uses an 8-bit sRGB preview.
 
-Press **Cmd/Ctrl K** to find a tool. In Compose, **Cmd/Ctrl G** groups a range of layers. Set its opacity once, mask a local adjustment and refine smart selections with **High detail**. In Develop, try **Patch → Auto → Snap new strokes to wires** for thin cables.
+Press **Cmd/Ctrl K** to find a tool. In Compose, **Cmd/Ctrl G** groups a range of layers. Set its opacity once, mask a local adjustment and refine smart selections with **High detail**. Choose [Heal selection](docs/compose-selection.md#remove-a-small-object) to cover a distraction with nearby texture on a separate layer. In Develop, try **Patch → Auto → Snap new strokes to wires** for thin cables.
 
 ## Develop a RAW
 

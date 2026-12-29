@@ -1,3 +1,4 @@
+import {canRepair} from '../../lib/compose/repair.js'
 import {$,escape} from '../shell.js'
 import {action,isSelection,options,toolNames} from './shell.js'
 import {textStyleDefaults,clipping,clippedPhoto} from '../../lib/compose/document.js'
@@ -132,6 +133,7 @@ function selection(s){
         ${action('grow','Expand mask','','Grow')+action('shrink','Contract mask','','Shrink')+action('feather','Soften mask edges','','Feather')+action('invert','Invert mask','swap','Invert')}
       </div>
       <div class="cp-row cp-quick">${action('brush','Refine mask','brush','Refine','outline')}${cutout?action('cutout','Copy visible area onto a new layer','layers','Lift selection','outline'):''}</div>
+      ${canRepair(s.doc)?action('heal-selection','Restore the full photo and cover a small object on a separate layer','repair','Heal selection','outline'):''}
       ${cutout?action('backdrop','Place an editable color behind the cutout','fill','Add color backdrop','outline'):''}`:
       '<p>Selections become editable masks. Hidden pixels stay in the original.</p>'}`
 }

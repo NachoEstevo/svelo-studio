@@ -1,3 +1,4 @@
+import {canRepair} from '../../lib/compose/repair.js'
 import {modKey} from '../shell.js'
 import {findTools} from '../palette.js'
 import {keys,toolNames,isSelection,supportsMask} from './shell.js'
@@ -23,6 +24,9 @@ export function composeSearch(s){
   }
   if(s.layer.type==='image'&&!s.layer.locked&&!s.layer.paint&&(s.layer.link||!s.layer.mask)){
     items.push({label:s.layer.link?'Update from Develop':'Link to Develop',tags:'source refresh RAW',run:()=>s.command('source')})
+  }
+  if(canRepair(s.doc)&&isSelection(s.tool)){
+    items.push({label:'Heal selection',tags:'remove object patch',run:()=>s.command('heal-selection')})
   }
   findTools('Compose',items)
 }

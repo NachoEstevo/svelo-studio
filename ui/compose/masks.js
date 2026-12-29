@@ -1,3 +1,4 @@
+import {removeObject} from '../../lib/compose/repair.js'
 import {isShown} from '../../lib/compose/document-layer.js'
 import {selectObject,combineMask,createMask,brush,maskBlob,wand,shapeMask,invertMask,shiftMask,featherMask} from '../../lib/compose/selection.js'
 import {updateLayer,createLayer,addLayer,selectLayer} from '../../lib/compose/document.js'
@@ -137,6 +138,11 @@ export function maskCommand(s,cmd){
     s.overlay=false
     return s.patch({mask:null},'Remove mask')
   }
+  if(cmd==='heal-selection')return s.run('Healing selection',async signal=>{
+    const repaired=await removeObject(doc,signal)
+    await s.load(repaired,'Heal selection',signal)
+    notify('Repair added above the photo. Hide it to compare.')
+  })
   if(cmd==='cutout'){
     s.overlay=false
     s.tool='move'

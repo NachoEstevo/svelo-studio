@@ -69,3 +69,19 @@ For 70 additional JPEGs, follow the [COCO photo setup](face-check/README.md) and
 | Median time switching to Skin, cached / uncached | 31 / 228 ms | 38 / 242 ms |
 
 These probes measure 7 × 7 patches. Edges elsewhere may still need a brush correction. All accepted face masks and subsequent Skin masks agreed with the uncached path within one 8-bit step. Direct reads from a newly decoded JPEG in WebKit produced differences of up to five steps on 13 pixels of the first photo. Repeating the comparison on a fixed canvas removed the difference.
+
+## Remove a small object
+
+Choose a photo in Compose and press **L** to trace the unwanted detail with a lasso, rectangle or ellipse. You can also press **W** and select the object. Keep a small margin around it. Choose **Heal selection**. Svelo restores the full photo and puts the repair on its own layer. Hide **Repair** to compare, or undo once to return to the selection. Recheck the repair after changing the underlying photo or moving it.
+
+This tool works locally. It searches nearby pixels for a texture that matches the selection boundary and corrects color differences at several scales. Where a line continues across the selection, it can interpolate along that direction instead. It does not synthesize a new subject. Repeating details, corners, large missing regions or multiple unrelated objects may need separate passes. For thin cables use [Patch in Develop](optics.md).
+
+- Start with an unlocked photo at full opacity, using Normal blend, without a clipping pair or blur. Choose a PNG, JPEG or WebP layer or place a Develop edit. Leave opaque pixels around the object and space at the photo edges.
+- One repair covers up to 500,000 source pixels or 20% of the photo, whichever is smaller. Its bounding box with feathering fits within 1,200 px per side. The local search area is capped at 3 MP. The original and mask must fit the [decoded source budget](compose-deep.md).
+- The overlay is a transparent PNG16 with the source gamut. Only the small repaired region is stored. Saving a repair on an 8-bit original does not increase the source precision.
+
+### Checks
+
+The [browser test](../tests/compose-repair.mjs) selects a dark spot on a known P3 gradient. It restores the center value and unchanged samples on a separate row segment exactly after PNG16 export in Chrome and WebKit. It also checks visibility, undo and redo. [Geometry tests](../tests/compose-repair.test.js) cover an offset, flipped and rotated layer in a group, masks at another resolution, transparent pixels and rejected selections.
+
+For a repeatable image test, the script adds one 16 px magenta disk at a time at three positions in each photo. It compares the absolute RGB error against the clean photograph, counting changes to nearby pixels as well. On the eight bundled thumbnails, 23 of 24 repairs improved the result in each browser. Pooled error dropped by 72.3%. On 200 local COCO validation images, 572 of 600 repairs improved the result and pooled error dropped by 64.7% in each browser. These are synthetic occlusions and supplied masks. They measure the repair separately from object detection. Set REPAIR_COCO to a directory of numbered COCO JPEGs to include the first 200 in filename order.

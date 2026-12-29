@@ -11,6 +11,9 @@ const paths=[...html,'/robots.txt','/sitemap.xml','/llms.txt','/llms-full.txt','
   '/ui/controls.css','/ui/compose/index.js','/docs/images/compose.jpg',
   '/ui/view.js','/ui/compose/output.js','/ui/compose/paint.js','/ui/compose/panel.css',
   '/app.js','/ui/compose-open.js','/ui/compose/commands.js','/ui/compose/board.js','/ui/compose/studio.css',
+  '/ui/compose/linear-preview.js','/ui/compose/groups.js','/ui/compose/linked.js','/ui/palette.js',
+  '/render/compose/deep-worker.js','/render/compose/deep-color.js','/render/compose/heal-worker.js',
+  '/lib/compose/heal.js','/lib/compose/storage.js','/lib/wire-snap.js',
   '/lib/subject-worker.js','/lib/subject-refine.js','/lib/compose/document.js']
 
 function request(url,method='HEAD') {
