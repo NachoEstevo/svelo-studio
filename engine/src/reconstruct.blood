@@ -1,0 +1,177 @@
+namespace color
+
+// A one-pixel footprint centered on the mapped sample gives bilinear
+// interpolation. Expand it to the entire source area when reducing. Fold
+// any out-of-bounds area into the nearest edge pixel.
+@derive(Copy)
+priv struct Footprint { lo: u64, end: u64, first: f32, last: f32 }
+
+@inline
+priv fn footprint(i: u64, scale: f64, offset: f64, limit: u64) -> Footprint {
+    let width = scale.max(1.0)
+    let start = offset + (i.to_f64()+0.5)*scale - width*0.5
+    let stop = start + width
+    let lo = start.clamp(0.0,(limit-1).to_f64()).to_u64()
+    let end = stop.ceil().clamp(1.0,limit.to_f64()).to_u64()
+    let first = if end == lo+1 { width } else { (lo+1).to_f64()-start }
+    Footprint { lo: lo, end: end, first: first.to_f32(), last: (stop-(end-1).to_f64()).to_f32() }
+}
+
+@inline
+priv fn coverage(span: Footprint, i: u64) -> f32 {
+    if i == span.lo { return span.first }
+    if i+1 == span.end { return span.last }
+    1.0
+}
+
+priv fn model_edge(edge: u64) -> bool {
+    edge == 64 || edge == 128 || edge == 256 || edge == 512
+}
+
+// The input is a contiguous band of native rows. A single missing sample
+// anywhere in the footprint marks the entire model pixel as unknown.
+@export("reconstruct_pack")
+pub fn reconstruct_pack(bytes: [u8], words: [u16], holes: [u8], stride: u32,
+    x: i32, y: i32, side: u32, resolution: u32, row: u32, mut out: [f32]) -> i32 {
+    let w = stride.to_u64()
+    let edge = resolution.to_u64()
+    if w == 0 || holes.len() == 0 || holes.len()%w != 0 ||
+        !model_edge(edge) || side == 0 || side > 3000 ||
+        out.len()%(4*edge) != 0 { return 0 }
+    let deep = words.len() > 0
+    let n = if deep { words.len() } else { bytes.len() }
+    if n != holes.len()*4 { return 0 }
+    let h = holes.len()/w
+    let step = side.to_f64()/edge.to_f64()
+    let width = step.max(1.0).to_f32()
+    let peak: f32 = if deep { 65535.0 } else { 255.0 }
+    let norm = 2.0/(width*width*peak)
+    for j in 0..(out.len()/(4*edge)) {
+        let vertical = footprint(row.to_u64()+j,step,y.to_f64(),h)
+        for i in 0..edge {
+            let horizontal = footprint(i,step,x.to_f64(),w)
+            let r: f32 = 0.0
+            let g: f32 = 0.0
+            let b: f32 = 0.0
+            let missing = false
+            for v in vertical.lo..vertical.end {
+                let sr: f32 = 0.0
+                let sg: f32 = 0.0
+                let sb: f32 = 0.0
+                let weight = coverage(vertical,v)
+                for u in horizontal.lo..horizontal.end {
+                    let k = v*w+u
+                    if holes[k] != 0 {
+                        missing = true
+                        break
+                    }
+                    let a = coverage(horizontal,u)
+                    if deep {
+                        sr += words[4*k].to_f32()*a
+                        sg += words[4*k+1].to_f32()*a
+                        sb += words[4*k+2].to_f32()*a
+                    } else {
+                        sr += bytes[4*k].to_f32()*a
+                        sg += bytes[4*k+1].to_f32()*a
+                        sb += bytes[4*k+2].to_f32()*a
+                    }
+                }
+                if missing { break }
+                r += sr*weight
+                g += sg*weight
+                b += sb*weight
+            }
+            let p = (j*edge+i)*4
+            if missing {
+                out[p] = -0.5
+                out[p+1] = 0.0
+                out[p+2] = 0.0
+                out[p+3] = 0.0
+            } else {
+                out[p] = 0.5
+                out[p+1] = (r*norm-1.0).min(1.0)
+                out[p+2] = (g*norm-1.0).min(1.0)
+                out[p+3] = (b*norm-1.0).min(1.0)
+            }
+        }
+    }
+    1
+}
+
+// Enlargements dominate full-resolution repair. Reuse the RGB plane
+// interpolator for these four-tap samples, without a variable-size loop.
+@inline
+priv fn model_axis(position: u64, scale: f64, edge: u64) -> Axis {
+    let mapped = ((position.to_f64()+0.5)*scale-0.5).max(0.0)
+    let index = mapped.to_u64()
+    if index >= edge-1 { return Axis { index: edge-2, weight: 1.0 } }
+    Axis { index: index, weight: (mapped-index.to_f64()).to_f32() }
+}
+
+priv fn project_large(src: [f32], edge: u64, scale: f64, x: u64, y: u64, w: u64, mut out: [f32]) {
+    for j in 0..(out.len()/(w*3)) {
+        let v = model_axis(y+j,scale,edge)
+        for i in 0..w {
+            let u = model_axis(x+i,scale,edge)
+            let p = (v.index*edge+u.index)*3
+            let k = (j*w+i)*3
+            for c in 0..3 {
+                out[k+c] = plane(src,p+c,edge*3,u.weight,v.weight)
+            }
+        }
+    }
+}
+
+// Only project the requested rectangle. The model buffer stays resident
+// across calls, so validate it once on the first band.
+@export("reconstruct_project")
+pub fn reconstruct_project(mut src: [f32], resolution: u32, side: u32, x: u32, y: u32,
+    stride: u32, initialize: bool, mut out: [f32]) -> i32 {
+    let w = stride.to_u64()
+    let edge = resolution.to_u64()
+    if !model_edge(edge) || src.len() != edge*edge*3 ||
+        w == 0 || out.len()%(w*3) != 0 || side == 0 || side > 3000 { return 0 }
+    if initialize {
+        for k in 0..src.len() {
+            if !src[k].is_finite() { return 0 }
+            src[k] = clip(src[k]*0.5+0.5)
+        }
+    }
+    let scale = edge.to_f64()/side.to_f64()
+    if scale <= 1.0 {
+        project_large(src,edge,scale,x.to_u64(),y.to_u64(),w,mut out)
+        return 1
+    }
+    let width = scale.to_f32()
+    let norm = 1.0/(width*width)
+    for j in 0..(out.len()/(w*3)) {
+        let vertical = footprint(y.to_u64()+j,scale,0.0,edge)
+        for i in 0..w {
+            let horizontal = footprint(x.to_u64()+i,scale,0.0,edge)
+            let r: f32 = 0.0
+            let g: f32 = 0.0
+            let b: f32 = 0.0
+            for v in vertical.lo..vertical.end {
+                let sr: f32 = 0.0
+                let sg: f32 = 0.0
+                let sb: f32 = 0.0
+                let weight = coverage(vertical,v)
+                for u in horizontal.lo..horizontal.end {
+                    let p = (v*edge+u)*3
+                    let a = coverage(horizontal,u)
+                    sr += src[p]*a
+                    sg += src[p+1]*a
+                    sb += src[p+2]*a
+                }
+                r += sr*weight
+                g += sg*weight
+                b += sb*weight
+            }
+            let k = (j*w+i)*3
+            out[k] = clip(r*norm)
+            out[k+1] = clip(g*norm)
+            out[k+2] = clip(b*norm)
+        }
+    }
+    1
+}

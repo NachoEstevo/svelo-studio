@@ -76,6 +76,7 @@ async function exercise(browser) {
   const keys=()=>page.evaluate(()=>caches.keys())
   try{
     await page.goto(base)
+    await page.locator('#explore').click()
     await settings()
     await phase('idle')
     assert.equal(await page.evaluate(async()=>!!(await navigator.serviceWorker.getRegistration('/'))),false)
@@ -138,6 +139,8 @@ async function exercise(browser) {
     await help.locator('#cp-canvas').click({position:{x:130,y:100}})
     await help.locator('[data-cmd=remove-preview]').click()
     await help.locator('[data-cmd=remove-apply]').waitFor()
+    await help.locator('[data-cmd=remove-generate]').click()
+    await help.locator('[data-cmd=remove-generate][aria-pressed=true]').waitFor()
     assert.equal(await help.locator('.cp-layer').count(),4)
     await help.locator('[data-cmd=remove-cancel]').click()
     await help.locator('[data-cmd=patch-remove]').waitFor()
@@ -147,6 +150,10 @@ async function exercise(browser) {
     await help.locator('#compose').waitFor({state:'detached'})
     await help.goto(base+'/docs/examples/index.html')
     assert.equal(await help.locator('script[src="gallery.js"]').count(),1)
+    // Wait for the actual offline edit before navigating away. WebKit
+    // otherwise aborts the in-flight photo fetch on page dismissal.
+    await help.locator('#photo[aria-busy="false"]').waitFor()
+    assert.ok(await help.locator('#after').evaluate(image=>image.naturalWidth>0))
     await help.goto(base+'/guide/')
     assert.equal(await help.locator('a').innerText(),'Open the offline editor')
     await help.close()

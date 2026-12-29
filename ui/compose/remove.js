@@ -7,6 +7,7 @@ import {hasAlternateWindow} from '../../lib/subject-box.js'
 import {notify} from '../shell.js'
 
 const tools={object:'Object',lasso:'Lasso',add:'Add',erase:'Erase'}
+const fills={smooth:'Smooth',texture:'Texture',generate:'Generate'}
 const tab=(id,name,active)=>action('remove-'+id,name,'',name,active?'active':'')
 const editing=s=>s.tool==='retouch'&&s.prefs.patchMode==='remove'
 export const removing=s=>editing(s)&&canRetouch(s.doc)
@@ -31,10 +32,10 @@ export function removePanel(s,range){
       ${tab('before','Before',d.before)+tab('after','After',!d.before)}
     </div>
     <div class="cp-tabs cp-brush-tabs" role="group" aria-label="Background fill">
-      ${tab('smooth','Smooth',!d.texture)+tab('texture','Texture',d.texture)}
+      ${Object.entries(fills).map(([id,name])=>tab(id,name,d.fill===id)).join('')}
     </div>
     ${action('remove-refine','Refine the removal selection','brush','Refine selection','outline')}
-    <p>Try Smooth for sky and Texture for foliage. Apply adds the result on a separate layer.</p>`
+    <p>${d.fill==='generate'?'Generated on this device. Check patterns, edges and lettering before applying.':'Try Smooth for sky, Texture for foliage or Generate for a complex background.'} Apply adds a separate layer.</p>`
   const alternate=tool==='object'&&d?.prompt?.box&&(!d.prompt.square||d.canUndo)&&
     hasAlternateWindow(d.prompt.box,d.mask.width,d.mask.height)
   const hint=tool==='object'?'Click a small object or draw a box around it. A new box replaces the selection.':
@@ -68,31 +69,32 @@ function detect(s,point){
   })
 }
 
-function preview(s,texture=s.removal?.texture||false){
+function preview(s,fill=s.removal?.fill||'smooth'){
   const d=s.removal
   if(!d?.mask)return
-  if(d.preview&&d.texture===texture){
+  if(d.preview&&d.fill===fill){
     d.before=false
     return s.refresh()
   }
-  return s.run('Reconstructing background',async signal=>{
+  return s.run(fill==='generate'?'Generating on this device':'Reconstructing background',async signal=>{
     try{
-      // Keep the other PNG compressed to switch fills without loading
+      // Keep inactive fills compressed to switch fills without loading
       // and processing the entire RAW master on every comparison.
-      let next=d.alternate
+      const cache=d.fills??=new Map()
+      let next=cache.get(fill)
       if(!next){
         const blob=await d.encode()
         signal.throwIfAborted()
-        next=await previewRemoval(s.doc,blob,s.prefs.removeMargin,signal,texture)
+        next=await previewRemoval(s.doc,blob,s.prefs.removeMargin,signal,fill)
       }
       // Crossing a preview budget threshold must not downsample the
       // original layers while comparing the two views.
       const layers=next.layers.filter(l=>l.asset&&!s.sources.has(l.asset))
       await prepare(s.sources,{...next,layers},signal)
       signal.throwIfAborted()
-      d.alternate=d.preview
+      cache.set(fill,next)
       d.preview=next
-      d.texture=texture
+      d.fill=fill
       d.before=false
       s.refresh()
     }finally{
@@ -106,11 +108,12 @@ function preview(s,texture=s.removal?.texture||false){
 export async function removeExample(s){
   s.command('remove-open')
   await detect(s,{box:[.39,.635,.08,.18]})
-  if(s.removal?.mask)await preview(s,true)
+  if(s.removal?.mask)await preview(s,'generate')
 }
 
 function refine(s){
-  s.removal.preview=s.removal.alternate=null
+  s.removal.preview=null
+  s.removal.fills.clear()
   discardUnused(s.sources,s.doc)
   s.refresh()
 }
@@ -137,7 +140,7 @@ export function removalCommand(s,cmd){
   if(key==='cancel')return finish(s,false)
   if(!removing(s))return
   if(d?.preview){
-    if(key==='smooth'||key==='texture')return preview(s,key==='texture')
+    if(Object.hasOwn(fills,key))return preview(s,key)
     if(key==='apply')return s.run('Applying removal',async signal=>{
       await prepare(s.sources,d.preview,signal)
       finish(s,true)

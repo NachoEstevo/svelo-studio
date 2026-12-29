@@ -26,7 +26,7 @@ async function check(page,engine){
     await page.waitForFunction(()=>document.querySelector('#cp-busy')?.hidden)
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
   }
-  await page.goto(origin)
+  await page.goto(origin+'?sample=1')
   await page.waitForSelector('#hist')
   await page.setInputFiles('#files',{name:'speck.png',mimeType:'image/png',buffer})
   await page.waitForFunction(()=>document.querySelector('#filename').textContent==='speck.png'&&document.querySelector('#busy').hidden)
@@ -115,6 +115,34 @@ async function photos(page,paths,irregular=false){
   },{paths,irregular})
 }
 
+async function checkGeneration(page){
+  await page.addScriptTag({url:'/assets/subject/tflite_web_api_cc_simd.js'})
+  const result=await page.evaluate(async()=>{
+    const {repair}=await import('/render/compose/heal-patch.js')
+    const width=320,height=240,max=65535
+    const a=new Uint16Array(width*height*4),mask=new Uint8Array(a.length)
+    for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+      const i=(y*width+x)*4
+      a.set([8000+100*x,9000+200*y,46661+21*y,max],i)
+      if((x-159)**2+(y-122)**2<38**2)mask[i+3]=255
+    }
+    const b=a.slice()
+    for(let i=0;i<a.length;i+=4)if(mask[i+3]){
+      a.set([max,0,max],i)
+      b.set([0,max,0],i)
+    }
+    const fill=pixels=>repair({width,height,max,pixels},{width,height,max:255,pixels:mask},
+      {margin:3,generate:true})
+    const first=await fill(a),second=await fill(b)
+    return {
+      same:first.pixels.every((v,i)=>v===second.pixels[i]),
+      deep:first.pixels.some((v,i)=>i%4!==3&&v%257!==0),
+      transparent:first.pixels.every((v,i)=>first.pixels[(i&~3)+3]||!v),
+    }
+  })
+  assert.deepEqual(result,{same:true,deep:true,transparent:true})
+}
+
 async function corpus(page,dir,engine){
   assert.ok(origin.startsWith('http://127.0.0.1:'))
   const names=(await readdir(dir)).filter(name=>/^\d{12}\.jpg$/.test(name)).sort().slice(0,300)
@@ -133,6 +161,7 @@ for(const engine of ['chrome','webkit']){
   const page=await browser.newPage({viewport:{width:1440,height:900}})
   try{
     await check(page,engine)
+    await checkGeneration(page)
     const result=await photos(page,Array.from({length:8},(_,i)=>'/assets/photos/'+(i+1)+'-small.jpg'))
     assert.ok(result.better>=23&&result.improvement>.74,JSON.stringify(result))
     console.log(engine,result)

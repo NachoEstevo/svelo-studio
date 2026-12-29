@@ -59,6 +59,15 @@ export function repair(source,mask,options){
     throw Error('Choose a whole-pixel margin from 0 to 32.')
   }
   const box=region(source,mask,margin)
+  if(options?.generate){
+    // Center a square around the hole. Shift at the frame boundaries so
+    // real pixels take precedence over padding on the shorter dimension.
+    const size=Math.min(1732,Math.max(64,Math.round(Math.max(box.w,box.h)*2.15)))
+    box.width=Math.min(size,source.width)
+    box.height=Math.min(size,source.height)
+    box.x=Math.max(0,Math.min(source.width-size,Math.round(box.left+(box.w-size)/2)))
+    box.y=Math.max(0,Math.min(source.height-size,Math.round(box.top+(box.h-size)/2)))
+  }
   const {x,y,width,height,left,top,w,h}=box
   const alpha=margin===undefined?legacyAlpha(mask,box):removeAlpha(mask,box,margin)
   // Exclude the entire feather from the donor search. A partly covered
@@ -80,12 +89,23 @@ export function repair(source,mask,options){
   for(let i=3;i<pixels.length;i+=4)if(pixels[i]!==source.max){
     throw Error('Select an area surrounded by opaque photo pixels.')
   }
+  if(options?.generate){
+    return import('./generate.js').then(async({generate})=>{
+      await generate(pixels,holes,box,count)
+      return overlay(box,pixels,holes,alpha,source.max)
+    })
+  }
   const result=heal(width,height,pixels,holes)
   if(options?.texture&&!result?.exact)fillTexture(width,height,pixels,holes,box,count)
+  return overlay(box,pixels,holes,alpha,source.max)
+}
+
+function overlay(box,pixels,holes,alpha,max){
+  const {x,y,width,left,top,w,h}=box
   // Only the repair travels to the project. Discard the donor surroundings
   // and clear hidden RGB on the transparent part of the bounding box.
   const output=new Uint16Array(4*w*h)
-  const factor=65535/source.max
+  const factor=65535/max
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){
     const from=4*((j+top-y)*width+i+left-x),to=4*(j*w+i)
     if(!holes[from/4])continue
@@ -98,7 +118,7 @@ export function repair(source,mask,options){
 export async function makeRepair(asset,mask,options){
   const sources=await loadSources(new Set([mask,asset]))
   const source=sources.get(asset)
-  const {x,y,width,height,pixels}=repair(source,sources.get(mask),options)
+  const {x,y,width,height,pixels}=await repair(source,sources.get(mask),options)
   sources.clear()
   const png=createPng16(width,height,source.colorSpace)
   try{
