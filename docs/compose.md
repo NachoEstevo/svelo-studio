@@ -47,7 +47,7 @@ The layer icon in the filmstrip and **Library → Layers** reopen local composit
 | High-precision composite with alpha | [Export PNG 16-bit in sRGB or Display P3](compose-deep.md) |
 | High-precision photo before compositing | Export 16-bit PNG or TIFF in Develop |
 
-Compose uses a rendered snapshot. Later edits in Develop can be added from **Project → Add latest edit from Develop**. Session undo ends when you leave Compose. The layer project does not include RAW sensor data, an undo timeline or font files.
+Compose uses a rendered snapshot. Choose [Update from Develop](compose-document.md#review-a-new-develop-edit) to refresh one linked photo or all its unlocked copies. Use **Project → Add latest edit from Develop** for an independent layer. Session undo ends when you leave Compose. The layer project does not include RAW sensor data, an undo timeline or font files.
 
 [Storage, limits and file structure](compose-document.md) · [Local inference and edge tests](compose-selection.md) · [Rendering and export measurements](compose-render.md)
 

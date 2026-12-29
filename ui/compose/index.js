@@ -2,7 +2,7 @@ import {$,escape,modal,notify} from '../shell.js'
 import {activeLayer,createHistory,createDocument,updateLayer,openComposition} from '../../lib/compose/document.js'
 import {createCompositor} from '../../render/compose/index.js'
 import {autoSave} from './save.js'
-import {prepare,discardUnused,developedAsset,newImage} from './media.js'
+import {prepare,discardUnused,developedLayer} from './media.js'
 import {createBoard} from './board.js'
 import {inspector,bindInspector} from './inspector.js'
 import {shell,busyBar,isSelection,supportsMask} from './shell.js'
@@ -199,9 +199,7 @@ export async function openCompose(ctx,file){
       signal.throwIfAborted()
       let doc=s.storage?.doc
       if(!doc){
-        const asset=await developedAsset(ctx,ctx.photo,signal,progress)
-        signal.throwIfAborted()
-        doc=createDocument(await newImage(asset,ctx.photo.name))
+        doc=createDocument(await developedLayer(ctx,ctx.photo,signal,progress))
       }
       await Promise.all([document.fonts.ready,prepare(s.sources,doc,signal)])
       s.history=createHistory(doc)

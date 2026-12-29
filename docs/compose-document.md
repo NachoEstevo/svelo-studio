@@ -2,6 +2,14 @@
 
 Open a photo in Develop and press **Shift C**. Compose starts with a full-size PNG of the current edit, including its crop, masks and repairs. Later changes in Develop leave this snapshot intact. **Project → Add latest edit from Develop** places a new rendition above the selected layer.
 
+## Review a new Develop edit
+
+Select the layer and choose **Update from Develop**. Compare the unmasked source thumbnails and confirm the change. When the same photo appears more than once, the checkbox updates all its unlocked copies together, including hidden copies. Uncheck it for a single layer. Undo reverts the entire update. Choose **Unlink** to freeze a layer at its current rendering.
+
+The link is a local library identifier and a record of the original framing. No RAW file is added to the layer project. A portable composition still opens from its stored images on a different device. Use **Link to Develop** to replace an unmasked image with the active library photo.
+
+Svelo checks crop position and size, straightening, rotation, flips, perspective, distortion and pixel dimensions. If framing changed, an unmasked replacement keeps its center and longest edge. A masked replacement with different framing or a missing link can only be added separately. The original mask stays on the previous layer. Review edges manually if edits changed the subject itself.
+
 ## Which file should I keep?
 
 | Goal | Action | What you get |

@@ -98,6 +98,7 @@ function properties(s){
     ${pair.linked?`<p>${pair.anchor?'This layer shapes the layer above.':'Clipped to the layer below.'} Move each layer separately. Use Release clipping mask to separate the pair.</p>`:''}
     ${l.paint?action('paint','Edit paint layer','paint','Edit paint','outline'):l.type==='image'?`<div class="cp-row cp-quick">
       ${action('subject','Select a subject','subject','Select object','outline')+action('sky','Select sky','sky','Sky','outline')}</div>
+      ${l.link||!l.mask?action('source',l.link?'Update from Develop':'Link to Develop','edit',l.link?'Update from Develop…':'Link to Develop…','outline'):''}
       ${titleTools}`:''}`
 }
 

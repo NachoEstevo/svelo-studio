@@ -1,10 +1,11 @@
+import {sourceDialog} from './linked.js'
 import {groupDialog} from './groups.js'
 import {$,modal,escape,notify,modKey} from '../shell.js'
 import {action,isSelection,toolNames,supportsMask} from './shell.js'
 import {addLayer,addBackdrop,createLayer,removeLayer,duplicateLayer,moveLayer,
   clipping,toggleClip,clipToNewBase,replaceClippedPhoto,clippedPhoto} from '../../lib/compose/document.js'
 import {layerBounds} from '../../render/compose/index.js'
-import {developedAsset,newImage} from './media.js'
+import {developedLayer,newImage} from './media.js'
 import {behindDialog,maskCommand,selectAt,textLayer} from './masks.js'
 import {addPaint} from './paint.js'
 import {exportDialog} from './output.js'
@@ -13,9 +14,8 @@ import {projectDialog,renameDialog,resizeDialog,saveProject} from './project.js'
 function placePhoto(s,photo,replace=false){
   const file=photo instanceof File
   return s.run(file?'Opening photo':'Developing photo',async(signal,progress)=>{
-    const asset=file?photo:await developedAsset(s.ctx,photo,signal,progress)
+    const layer=file?await newImage(photo,photo.name,s.doc):await developedLayer(s.ctx,photo,signal,progress,s.doc)
     signal.throwIfAborted()
-    const layer=await newImage(asset,photo.name,s.doc)
     const next=replace?replaceClippedPhoto(s.doc,layer):addLayer(s.doc,layer)
     await s.load(next,replace?'Replace photo':'Place from library',signal)
   })
@@ -135,6 +135,7 @@ export function command(s,cmd){
     case 'help':return help()
     case 'undo':case 'redo':return s.step(cmd)
     case 'add':case 'image':case 'replace-photo':return place(s,cmd)
+    case 'source':return sourceDialog(s)
     case 'developed':return placePhoto(s,s.ctx.photo)
     case 'behind':return behindDialog(s)
     case 'photo-type':return photoType(s)

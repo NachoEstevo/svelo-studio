@@ -1,3 +1,4 @@
+import {developLink} from '../../lib/compose/linked.js'
 import {isShown} from '../../lib/compose/document-layer.js'
 import {addLayer,createLayer} from '../../lib/compose/document.js'
 import {assetSize} from '../../lib/compose/archive.js'
@@ -159,7 +160,16 @@ export async function developedAsset(ctx,photo,signal,onProgress) {
   }
 }
 
-export async function newImage(asset,name,doc) {
+export async function developedLayer(ctx,photo,signal,onProgress,doc){
+  const data=photo.data
+  const settings=photo===ctx.photo?ctx.s:data?.history[data.cursor].settings
+  const link=developLink(photo.id,settings)
+  const asset=await developedAsset(ctx,photo,signal,onProgress)
+  signal.throwIfAborted()
+  return newImage(asset,photo.name,doc,link)
+}
+
+export async function newImage(asset,name,doc,link) {
   if(!imageTypes.split(',').includes(asset.type))throw Error('Choose JPEG, PNG, WebP or AVIF. Develop a RAW in the library first.')
   const encoded=await assetSize(asset)
   let decodeSize=asset.type!=='image/png'
@@ -180,7 +190,7 @@ export async function newImage(asset,name,doc) {
   release(src)
   const scale=doc?Math.min(doc.width/width,doc.height/height):1
   return createLayer('image',{
-    asset,name:name.replace(/\.[^.]+$/,'').slice(0,256)||'Photo',width,height,
+    asset,...(link?{link}:{}),name:name.replace(/\.[^.]+$/,'').slice(0,256)||'Photo',width,height,
     x:(doc?.width||width)/2,y:(doc?.height||height)/2,scale
   })
 }

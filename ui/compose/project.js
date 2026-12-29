@@ -3,7 +3,7 @@ import {button,icon} from '../icons.js'
 import {download} from '../dialogs.js'
 import {exportBase} from '../../lib/project-batch.js'
 import {createDocument,packComposition,readComposition,resizeDocument,updateLayer} from '../../lib/compose/document.js'
-import {developedAsset,newImage} from './media.js'
+import {developedLayer} from './media.js'
 import {blankPaint} from './paint.js'
 
 const presets=[
@@ -107,9 +107,7 @@ function startOver(s,develop,width,height) {
   return s.run(develop?'Developing photo':'Creating canvas',async(signal,progress)=>{
     let layer
     if(develop){
-      const asset=await developedAsset(s.ctx,s.ctx.photo,signal,progress)
-      signal.throwIfAborted()
-      layer=await newImage(asset,s.ctx.photo.name)
+      layer=await developedLayer(s.ctx,s.ctx.photo,signal,progress)
     }else layer=await blankPaint(width,height,signal)
     signal.throwIfAborted()
     await s.load(createDocument(layer),label,signal)

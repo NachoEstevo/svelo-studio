@@ -21,6 +21,7 @@
 #patch-shape{flex:1}
 #patch-shape .tabs{margin:0}
 #patch-controls label{display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;color:#c4c6cd}
+@media (pointer:coarse),(max-width:600px){#patch-controls label{min-height:40px}}
 #patch-controls label input{margin:0 2px 0 0}
 #patch-modes .tabs{margin-bottom:12px}
 #patch-source{width:100%;font-size:12px;margin-bottom:12px}

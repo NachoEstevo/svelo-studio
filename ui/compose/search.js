@@ -21,5 +21,8 @@ export function composeSearch(s){
   ]){
     if(!s.root.querySelector(`[data-cmd="${id}"]`)?.disabled)items.push({label,key,picker:id==='open',run:()=>s.command(id)})
   }
+  if(s.layer.type==='image'&&!s.layer.locked&&!s.layer.paint&&(s.layer.link||!s.layer.mask)){
+    items.push({label:s.layer.link?'Update from Develop':'Link to Develop',tags:'source refresh RAW',run:()=>s.command('source')})
+  }
   findTools('Compose',items)
 }
