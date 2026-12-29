@@ -101,6 +101,14 @@ function preview(s,texture=s.removal?.texture||false){
   })
 }
 
+// A fresh copy of Misty Forest, using the same detection and repair as
+// a hand-drawn box. Let the photographer compare before committing.
+export async function removeExample(s){
+  s.command('remove-open')
+  await detect(s,{box:[.39,.635,.08,.18]})
+  if(s.removal?.mask)await preview(s,true)
+}
+
 function refine(s){
   s.removal.preview=s.removal.alternate=null
   discardUnused(s.sources,s.doc)

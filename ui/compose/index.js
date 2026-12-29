@@ -1,6 +1,6 @@
 import {$,escape,modal,notify} from '../shell.js'
 import {activeLayer,createHistory,createDocument,updateLayer,openComposition} from '../../lib/compose/document.js'
-import {removalCommand} from './remove.js'
+import {removalCommand,removeExample} from './remove.js'
 import {retouchSession} from '../../lib/compose/retouch.js'
 import {quickRaw} from './progressive.js'
 import {autoSave} from './save.js'
@@ -266,6 +266,7 @@ export async function openCompose(ctx,file){
     if(file instanceof Blob)openProject(s,file)
     if(file==='title')s.command('title-example')
     if(file==='type')s.command('type-example')
+    if(file==='remove')removeExample(s)
     if(file==='cutout')s.command('cutout-example')
     await closed
   }finally{

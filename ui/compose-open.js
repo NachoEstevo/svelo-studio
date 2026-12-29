@@ -62,17 +62,19 @@ const examples={
     description:'Place a title behind the peaks. Svelo will separate the mountains from the sky on your device and add three editable layers to a new copy.'},
   type:{mode:'type',name:'Fitz Roy · Type',title:'A mountain inside a word',
     description:'Use the peaks of Fitz Roy to fill a word. Edit the letters and move the photo inside them independently.'},
-  cutout:{mode:'cutout',name:'Daylight · Cutout',title:'Change a portrait background',
+  remove:{mode:'remove',photo:'4',credit:'Valentina Kondrasyuk',alt:'A person with an umbrella on a forest road',
+    name:'Misty Forest · Remove',title:'Remove a distraction',
+    description:'Svelo will select the person with the umbrella and preview a local texture fill. Compare Before and After, refine the selection, then apply the repair on its own layer.'},
+  cutout:{mode:'cutout',photo:'portrait',credit:'Kateryna Hliznitsova',alt:'Daylight portrait',name:'Daylight · Cutout',title:'Change a portrait background',
     description:'Svelo will separate the person on your device. Pick a background color or hide the Backdrop layer to see the cutout.'}
 }
 
 export function composeExample(ctx,example){
   if($('dialog').open)return
   const item=examples[example]
-  const portrait=example==='cutout'
-  const credit=portrait?'Kateryna Hliznitsova':'Andrew Svk'
-  const preview=portrait?'portrait':'1-small'
-  modal(item.title,`<img src="/assets/photos/${preview}.jpg" alt="${portrait?'Daylight portrait':'Fitz Roy at sunrise'}">
+  const {photo:asset='1',credit='Andrew Svk',alt='Fitz Roy at sunrise'}=item
+  const preview=asset==='portrait'?asset:asset+'-small'
+  modal(item.title,`<img src="/assets/photos/${preview}.jpg" alt="${alt}">
     <p>${item.description}</p>
     <p class="hint">Photo by ${credit}. Your current photo and any earlier composition stay untouched.</p>
     <button id="cp-demo" class="primary">Open a copy in Compose</button>`)
@@ -81,11 +83,11 @@ export function composeExample(ctx,example){
     button.disabled=true
     button.textContent='Opening a copy…'
     try{
-      const response=await fetch(portrait?'/assets/photos/portrait.jpg':'/assets/photos/1.jpg')
+      const response=await fetch('/assets/photos/'+asset+'.jpg')
       if(!response.ok)throw Error('Could not load the sample photo.')
       const file=new File([await response.blob()],item.name+'.jpg',{type:'image/jpeg'})
       if(!button.isConnected||!$('dialog').open)return
-      const project=portrait?undefined:{data:newEdits('demo-1'),source:{width:2560,height:1707}}
+      const project=asset!=='1'?undefined:{data:newEdits('demo-1'),source:{width:2560,height:1707}}
       const photo=await ctx.library.add(file,true,project)
       if(!button.isConnected||!$('dialog').open)return ctx.gallery()
       $('dialog').close()

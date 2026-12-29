@@ -27,9 +27,9 @@ Use a visible JPEG, WebP or PNG photo at 100% opacity with Normal blend, no blur
 
 ## Remove an object
 
-Try the person on the road in **Misty Forest**. Choose **Compose → Retouch → Remove**, or right-click the photo layer and choose **Remove object**.
+[Try the person on the road in **Misty Forest**](https://svelo.nachoestevo.com/?example=remove). The example opens in preview. To start from scratch, use the steps below. Choose **Compose → Retouch → Remove**, or right-click the photo layer and choose **Remove object**.
 
-1. Drag a snug box around the person and umbrella. The red area will be replaced. A new box replaces your selection. If the outline misses part of the object, try **Try another selection** when offered. **Use first selection** restores the previous outline.
+1. Drag a snug box around the person and umbrella. The red area will be replaced. A new box replaces your selection. If the outline misses part of the object, choose **Try another selection** when offered. **Use first selection** restores the previous outline.
 2. Choose **Lasso** to add a loop or brush over any missing areas with **Add**. Include shadows. **Erase** protects an area. Hold Alt or Option to reverse the brush, and use the same key with the wheel to resize. **Undo** and **Redo** affect this draft while you edit it.
 3. **Margin** covers extra pixels outside the red outline. Start at 3 px. Choose **Preview** and compare **Before** and **After**. Try **Smooth** on a sky or soft gradient and **Texture** on foliage or ocean spray. Use **Refine selection** to change the outline or margin.
 4. Choose **Apply** to add a transparent PNG16 repair called **Remove** above the photo. The original stays selected. **Cancel** discards the draft. In the canvas, Enter previews or applies and Escape steps back. Only applied repairs are saved in the composition.

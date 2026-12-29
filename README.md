@@ -102,7 +102,7 @@ Choose **Masks → Sky → Replace sky**. Drag one of four skies into place or a
 
 **Retouch (Q)** opens Patch, Heal and Clone in both workspaces. In Develop you can move a pin and refine the path later. In Compose, each stroke creates a separate layer above the selected photo. Toggle its eye to compare, lower its opacity or mask the edges.
 
-**Remove an object in Compose.** Press **Q** and choose **Remove**. Drag a box around a small distraction, brush in its shadow with **Add**, then choose **Preview**. Compare **Smooth** and **Texture** against the original. **Apply** puts just the repair on a separate layer. [See the limits and tests](docs/compose-selection.md#remove-a-small-object).
+[**Try Remove in Misty Forest**](https://svelo.nachoestevo.com/?example=remove) or start with your own photo in Compose. Press **Q** and choose **Remove**. Drag a box around a small distraction, brush in its shadow with **Add**, then choose **Preview**. Compare **Smooth** and **Texture** against the original. **Apply** puts just the repair on a separate layer. [See the limits and tests](docs/compose-selection.md#remove-a-small-object).
 
 [Try the three wires over Shinjuku](https://svelo.nachoestevo.com/?example=patch). Open a copy and press **Q**. Each wire has its own path. Toggle a repair to check the lettering behind it at 100%.
 

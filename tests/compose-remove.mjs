@@ -154,10 +154,49 @@ async function check(page,engine){
   console.log(engine,'PASS Remove preview, apply, undo, redo, brush, cancel',delta)
 }
 
+// Check the public entry point in a fresh library on a small touchscreen.
+async function example(browser,engine){
+  const page=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:390,height:844}})
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('request',r=>{
+    const url=new URL(r.url())
+    if(url.protocol.startsWith('http')&&(url.origin!==new URL(origin).origin||r.method()!=='GET'))errors.push(r.url())
+  })
+  const cmd=id=>page.locator('#compose [data-cmd="'+id+'"]').first().tap()
+  const names=()=>page.locator('.cp-pick span').allTextContents()
+  try{
+    await page.goto(new URL('/?example=remove',origin).href)
+    await page.locator('#cp-demo').tap()
+    await page.locator('[data-cmd=remove-texture][aria-pressed=true]').waitFor()
+    assert.equal(new URL(page.url()).search,'')
+    assert.deepEqual(await names(),['Misty Forest · Remove'])
+    await cmd('remove-before')
+    const protectedLayer=await page.locator('#cp-stack').evaluate(el=>el.inert)
+    assert.ok(protectedLayer)
+    await cmd('remove-after')
+    await cmd('remove-apply')
+    await page.waitForFunction(()=>document.querySelector('#cp-status').textContent==='Saved locally')
+    await cmd('develop')
+    await page.waitForSelector('#compose',{state:'detached'})
+    await page.locator('#compose-open').tap()
+    await page.waitForSelector('.cp-pick',{state:'attached'})
+    assert.deepEqual(await names(),['Remove','Misty Forest · Remove'])
+    assert.deepEqual(errors,[])
+    console.log(engine,'PASS Remove demo, mobile touch, local restore')
+  }catch(error){
+    if(process.env.QA_DIR)await page.screenshot({path:process.env.QA_DIR+'/'+engine+'-demo.jpg'})
+    throw error
+  }finally{await page.close()}
+}
+
 for(const engine of process.argv.length>2?process.argv.slice(2):['chrome','webkit']){
   const browser=engine==='chrome'?await chromium.launch({channel:engine}):await webkit.launch()
   const page=await browser.newPage({viewport:{width:1440,height:900}})
-  try{await check(page,engine)}
+  try{
+    await check(page,engine)
+    await example(browser,engine)
+  }
   catch(error){
     if(process.env.QA_DIR)await page.screenshot({path:process.env.QA_DIR+'/'+engine+'-remove.jpg'})
     console.log((await page.locator('body').innerText()).slice(-640))
