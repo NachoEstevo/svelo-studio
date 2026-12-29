@@ -23,7 +23,9 @@ async function check(page,mobile){
     await settle()
   }
   const names=()=>el('.cp-pick span').allTextContents()
-  const edge=()=>el('#cp-canvas').evaluate(c=>[...c.getContext('2d').getImageData(3,3,1,1).data])
+  // The backdrop picker supplies sRGB hex. WebKit can default to the
+  // canvas's own P3 primaries when sampling an Auto preview.
+  const edge=()=>el('#cp-canvas').evaluate(c=>[...c.getContext('2d').getImageData(3,3,1,1,{colorSpace:'srgb'}).data])
   // Model probabilities in the distant background can leave fractional coverage.
   const checkEdge=async rgb=>{
     const actual=await edge()
