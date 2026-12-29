@@ -57,14 +57,28 @@ export function stylesPanel(panel,ctx) {
   const active=currentFilm(ctx.s)
   const strength=document.createElement('div')
   strength.className='film-strength'
-  function intensity(look,amount){
+  function intensity(look,amount,print=false){
     strength.replaceChildren()
-    slider(strength,ctx,{amount},'amount',{
+    const state={amount}
+    slider(strength,ctx,state,'amount',{
       name:'Look intensity',label:'Film · '+look.name,reset:100,
-      onInput:value=>Object.assign(ctx.s,filmGrade(look,value)),
+      onInput:value=>Object.assign(ctx.s,filmGrade(look,value,print)),
     })
+    const label=document.createElement('label')
+    label.className='row film-print'
+    label.title='Shape the shadows and highlights with editable RGB curves.'
+    label.innerHTML='<span>Film print curves</span><input type="checkbox">'
+    const toggle=label.lastElementChild
+    toggle.checked=print
+    toggle.onchange=()=>{
+      print=toggle.checked
+      Object.assign(ctx.s,filmGrade(look,state.amount,print))
+      ctx.commit((print?'Print curves · ':'Film · ')+look.name)
+      ctx.draw()
+    }
+    strength.append(label)
   }
-  if(active)intensity(active.look,active.amount)
+  if(active)intensity(active.look,active.amount,active.print)
   else strength.innerHTML='<p class="hint">Replaces curves, color mixer, grading and LUT. Keeps light and white balance.</p>'
   function heading(name){
     const title=document.createElement('h3')

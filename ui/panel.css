@@ -75,6 +75,7 @@ aside{grid-area:panel;background:var(--panel);border-left:1px solid var(--edge);
 #styles h3:not(:first-child){border-top:1px solid var(--edge);padding-top:18px;margin-top:6px}
 #styles .film-strength{min-height:43px;margin:-6px 0 -4px}
 #styles .film-strength :is(.hint,.slider){margin:0}
+#styles .film-print{min-height:30px;font-size:12px;cursor:pointer;justify-content:space-between}
 #styles .film-strength:has(.slider){position:sticky;top:0;z-index:1;background:var(--panel)}
 #styles>div{position:relative}
 #styles .style{flex-direction:column;width:100%;padding:0;align-items:flex-start;overflow:hidden}
