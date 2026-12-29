@@ -1,3 +1,4 @@
+import {loadTypeface} from '../../lib/compose/fonts.js'
 import {originalAsset,isDeveloping} from '../../lib/compose/original.js'
 import {developLink} from '../../lib/compose/linked.js'
 import {isShown} from '../../lib/compose/document-layer.js'
@@ -146,6 +147,9 @@ export function seedSource(sources,layer,preview){
 export async function prepare(sources,doc,signal,full=false,maxEdge=0) {
   const layers=doc.layers.filter((l,i,all)=>!full||isShown(l)&&
     (!l.clipTo||isShown(all[i-1])))
+  // Text bounds affect masks and export tiles. Measure only after loading.
+  await Promise.all(layers.filter(l=>l.type==='text').map(l=>loadTypeface(l.font)))
+  signal.throwIfAborted()
   const {ratio}=outputSize(doc,maxEdge)
   const sizes=new Map()
   for(const layer of layers){

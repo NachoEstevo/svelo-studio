@@ -1,3 +1,4 @@
+import {loadTypeface,typefaces} from '../../lib/compose/fonts.js'
 import {removeHeader} from './remove.js'
 import {retouchPanel} from './retouch.js'
 import {pick} from './layers.js'
@@ -18,7 +19,7 @@ const names={image:'Photo',text:'Text',fill:'Color fill',adjustment:'Adjustment'
 const modes=[['replace','Replace'],['add','Add'],['subtract','Subtract'],['intersect','Intersect']]
 const kinds=[['subject','Object'],['people','People'],['face','Face'],['skin','Skin'],['hair','Hair'],
   ['body','Body'],['clothes','Clothing'],['accessories','Accessories'],['sky','Sky'],['water','Water'],['vegetation','Vegetation']]
-const fonts=['DM Sans','Arial','Georgia','Times New Roman','Helvetica Neue','Verdana','Courier New','serif','monospace']
+const systemFonts=['Arial','Georgia','Times New Roman','Helvetica Neue','Verdana','Courier New','serif','monospace']
 const format=value=>Number(value.toFixed(2))
 const isStyle=key=>Object.hasOwn(textStyleDefaults,key)
 const percent=key=>['scale','strokeOpacity','shadowOpacity'].includes(key)
@@ -66,14 +67,20 @@ function typeActions(s,l){
   </div>`
 }
 function typography(s,l){
+  const [min,max]=typefaces.get(l.font)||[100,1000]
+  const system=[...systemFonts]
+  if(l.font!=='DM Sans'&&!typefaces.has(l.font)&&!system.includes(l.font))system.push(l.font)
   return `<textarea data-field="text" id="cp-text" rows="2" maxlength="4096" spellcheck="false" aria-label="Layer text">${escape(l.text)}</textarea>
     ${typeActions(s,l)}
     <div class="cp-font">
-      <select aria-label="Typeface" data-field="font">${options([...new Set([...fonts,l.font])],l.font)}</select>
+      <select aria-label="Typeface" data-field="font">
+        <optgroup label="Svelo">${options(['DM Sans',...typefaces.keys()],l.font)}</optgroup>
+        <optgroup label="System">${options(system,l.font)}</optgroup>
+      </select>
       ${color(l)}
     </div>
     <div class="cp-duo">
-      ${numeric(l,'size',1,8192)+numeric(l,'weight',100,1000,50)}
+      ${numeric(l,'size',1,8192)+numeric(l,'weight',min,max,50)}
       ${numeric(l,'tracking',-1024,1024,.5)+numeric(l,'lineHeight',.5,10,.05)}
     </div>
     <div class="cp-tabs">${['left','center','right'].map(k=>action('align-'+k,'Align '+k,'',k[0].toUpperCase()+k.slice(1),l.align===k?'active':'')).join('')}</div>`
@@ -208,6 +215,19 @@ export function bindInspector(s){
       }
       if(pref==='kind'||pref==='shape')inspector(s)
       return
+    }
+    if(field==='font'){
+      const [min,max]=typefaces.get(value)||[100,1000]
+      const weight=Math.max(min,Math.min(max,s.layer.weight))
+      const apply=()=>s.patch({font:value,weight},'Typeface')
+      if(!typefaces.has(value))return apply()
+      // Keep the original face and metrics until the new font is available.
+      f.value=s.layer.font
+      return s.run('Loading '+value,async signal=>{
+        await loadTypeface(value)
+        signal.throwIfAborted()
+        apply()
+      })
     }
     if(percent(field))value/=100
     const patch=isStyle(field)?{style:{[field]:value}}:{[field]:value}
