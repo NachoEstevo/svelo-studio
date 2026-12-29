@@ -7,16 +7,20 @@ The model predicts a plausible continuation. It has no knowledge of the hidden s
 ## What runs on the device
 
 - For upright Remove boxes, the detector starts above the center and keeps extra context to either side. This helps separate shoulders when people overlap. **Try another selection** still uses a square crop and a central point. General cutouts and point selections keep their usual behavior.
-- A short-lived worker reads a bounded square around the mask. Generate loads the existing local TensorFlow Lite SIMD runtime and a 665,196-byte FP16 generator on demand, alongside source decoding. The optional offline installation also caches them. No photo, mask or prompt leaves the device.
-- Blood WebAssembly builds a 64 × 64 input from 8-bit or 16-bit pixels. A single masked tap invalidates that sample. The model receives visibility and three color channels standardized using only visible context. The 18-convolution encoder and decoder use skip connections to predict the missing structure.
+- A short-lived worker reads a bounded square around the mask. Generate loads the existing local TensorFlow Lite SIMD runtime and a 681,948-byte FP16 generator on demand, alongside source decoding. The optional offline installation also caches them. No photo, mask or prompt leaves the device.
+- Blood WebAssembly builds a 64 × 64 input from 8-bit or 16-bit pixels. A single masked tap invalidates that sample. The model receives visibility and three color channels standardized using only visible context. The original 18-convolution encoder and decoder use skip connections to predict the missing structure.
+- A [three-layer branch](context.py) reads two feature maps in that same pass. It estimates open surfaces, architecture, foreground objects and foliage on a 16 × 16 grid, including the hidden area. It adds 16,752 bytes to the model and shares the RGB network. It predicts no object identities.
 - Blood projects the prediction back into the native crop. At native resolution, Generate compares seven-line profiles on opposite sides of the missing area and continues matching edges along their estimated slope. When colors disagree it relies more on the neural estimate. Three intact pixels between runs are enough to stop the bridge.
-- [Blood scores candidate patches](../../engine/src/match.blood) against the prediction, the visible boundary and previously filled overlaps. A lower bound on the remaining error rejects weak matches early. Only intact donors can supply color and grain. The worker copies the crop once for random access in WASM, up to 22.9 MiB for a 1,732 × 1,732 16-bit RGBA crop. The worker releases its heaps after the repair.
+- [Blood scores candidate patches](../../engine/src/match.blood) against the prediction, the visible boundary and previously filled overlaps. The search favors aligned patches and compares up to 48 additional stratified samples per cell, down from 165. A donor from an unlikely class pays a penalty proportional to the difference from the most likely target class. A donor with less than 40% confidence or a lead under five percentage points keeps its visual score. A lower bound on the remaining error rejects weak matches early. Only intact donors can supply color and grain. The worker copies the crop once for random access in WASM, up to 22.9 MiB for a 1,732 × 1,732 16-bit RGBA crop. The worker releases its heaps after the repair.
+- [At each boundary](../../lib/compose/scene.js), opposing colors have more influence when they agree and the prediction favors a manufactured surface. This fades between 12 and 24 pixels inside each run. Interior texture comes from the earlier pass. Separate runs use their own visible boundaries.
 - The padded region must fit 1,200 pixels on each axis and leave three clean pixels beyond the nonzero feather. The selection with feather may cover up to 500,000 pixels or 20% of the source, whichever is smaller. Use an opaque, unlocked photo layer. High-resolution sources still incur decode and encoding costs.
 - The model is trained for local inpainting. It cannot follow text prompts, recognize a particular building or guarantee the geometry of a missing object.
 
 ## Training
 
-The shipped model was trained from scratch with 12,288 procedurally drawn scenes and 8,192 masks. Structures include road markings, walls and windows. Training begins with a reconstruction objective and finishes with an adversarial patch discriminator. Only the generator ships. No camera originals, COCO validation photos or external weights were used to train it.
+The RGB network was trained from scratch with 12,288 procedurally drawn scenes and 8,192 masks. Structures include road markings, walls and windows. Training begins with a reconstruction objective and finishes with an adversarial patch discriminator. Only the generator and its context branch ship. No camera originals, COCO validation photos or external weights were used for training.
+
+The added branch learns from [procedurally labeled streets](streets.py) with the RGB weights frozen. It uses 15,872 synthetic scenes and 7,680 masks for training and holds out 512 of each. On fully hidden 4 × 4 cells in those synthetic holdouts, the pre-export MLX classifier agreed with the majority label in 52.3% of cells. Always choosing the largest class gives 37.5%. These are synthetic checks. They do not measure real-world object recognition.
 
 The scripts below are optional development tools for Apple silicon. The static site build uses the checked-in model. With Python 3.12.13 in an isolated environment, from the repository root, run the following.
 
@@ -26,16 +30,16 @@ work=$(mktemp -d)
 python docs/reconstruct/scenes.py "$work"
 python docs/reconstruct/train.py "$work" 8000 24
 python docs/reconstruct/texture.py "$work" 4000 20
-python docs/reconstruct/export.py "$work/gan4000.npz" "$work/reconstruct.tflite"
+python docs/reconstruct/streets.py "$work"
+python docs/reconstruct/context.py "$work" "$work/gan4000.npz"
+python docs/reconstruct/export.py "$work/gan4000.npz" "$work/reconstruct.tflite" "$work/context.npz"
 ```
-
-A subsequent experiment continued training on synthetic street scenes with overlapping masks. Its 4,000-step checkpoint increased development RGB error from 31.69 to 32.02. The shipped weights are unchanged.
 
 The generator checksum is in [NOTICE](../../assets/subject/NOTICE). GPU training can vary across hardware and runtime versions.
 
 ## Testing on urban photographs
 
-[The shared sample list](../../tests/compose-street-samples.mjs) specifies image IDs, masks and offsets from COCO val2017. Twenty photographs were used for tuning. Sixty different photos were reserved for evaluation. After review we added a guard for separated selections and checked the projected edge colors, then repeated the evaluation on the same photos. The real person is removed using the annotated mask, with a 3 px margin. A second pass shifts the same silhouette to a region without annotated people and occludes it with magenta. Only that second pass has a known underlying image for scoring. These tests isolate fill quality from object detection.
+[The shared sample list](../../tests/compose-street-samples.mjs) specifies image IDs, masks and offsets from COCO val2017. Twenty photographs were used for tuning. Sixty different photos were reserved for evaluation. We repeated the evaluation after reviewing uncertainty in the donor classifier. The 60 evaluation scenes have been used across revisions, so the results are regression measurements on a fixed set. The real person is removed using the annotated mask, with a 3 px margin. A second pass shifts the same silhouette to a region without annotated people and occludes it with magenta. Only that second pass has a known underlying image for scoring. These tests isolate fill quality from object detection.
 
 Run a local server with `npm start`. Set `REPAIR_COCO` to a val2017 image folder with `instances_val2017.json` in its parent directory. Set `PLAYWRIGHT` to the installed Playwright module if needed.
 
@@ -45,40 +49,61 @@ STREET_OUTPUT=/tmp/svelo-dev node tests/compose-remove-street.mjs dev chrome
 STREET_OUTPUT=/tmp/svelo-test node tests/compose-remove-street.mjs test chrome
 STREET_OUTPUT=/tmp/svelo-webkit node tests/compose-remove-street.mjs test webkit
 STREET_OUTPUT=/tmp/svelo-boxes node tests/compose-remove-boxes.mjs all chrome
+STREET_NEUTRAL=1 STREET_OUTPUT=/tmp/svelo-neutral node tests/compose-remove-street.mjs test chrome
+node tests/compose-compare-street.mjs /tmp/svelo-neutral/neutral-test-chrome.json /tmp/svelo-test/test-chrome.json
 ```
 
 ### Fill with a fixed selection
 
 [The fill benchmark](../../tests/compose-remove-street.mjs) saves original, Smooth, Texture and Generate crops side by side. Set `STREET_PAIRED=1` for additional crops of the known backgrounds. To compare revisions, run the same test files against each server in turn with separate output directories.
 
-We compared [875edd6](https://github.com/NachoEstevo/svelo-studio/commit/875edd6) with [52d4e42](https://github.com/NachoEstevo/svelo-studio/commit/52d4e42) on an M4 Pro using Chrome 159 and WebKit 26.0. Timings below cover the 59 warm calls on real masks in the evaluation set, from decoded pixels to an unencoded overlay. Median annotated area was about 2,836 pixels. Large RAW files can take considerably longer to decode and encode.
+We compared [e06aee1](https://github.com/NachoEstevo/svelo-studio/commit/e06aee1) with [08ca419](https://github.com/NachoEstevo/svelo-studio/commit/08ca419) on an M4 Pro in Chrome 159 and WebKit 26.0. Timings cover 59 warm calls with the actual person masks after one initial call. Each call runs from decoded pixels to an unencoded overlay. Median annotated area was about 2,836 pixels. Initial calls with local assets and runtime glue present took 38.8 → 41.1 ms in Chrome and 55 → 52 ms in WebKit.
 
-| Fill | Chrome median / p95 (ms) | WebKit median / p95 (ms) | RGB error | 1 px gradient error | 4 px gradient error | 4 px contrast gap |
+| Generate | Chrome median / p95 (ms) | WebKit median / p95 (ms) | RGB error | 1 px gradient error | 4 px gradient error | 4 px contrast gap |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Smooth | 6.5 / 9.0 | 5 / 7 | 33.26 | 20.60 | 30.46 | 10.86 |
-| Texture | 11.1 / 15.7 | 11 / 17 | 36.42 | 21.18 | 33.63 | 7.40 |
-| Generate, previous | 7.8 / 10.8 | 9 / 14 | 35.65 | 19.69 | 31.36 | 9.53 |
-| Generate, current | 6.6 / 9.9 | 8 / 13 | 33.16 | 18.95 | 30.16 | 10.05 |
+| Previous | 6.6 / 9.5 | 8 / 12 | 33.16 | 18.95 | 30.16 | 10.05 |
+| Current | 6.3 / 9.4 | 7 / 10 | 32.42 | 18.51 | 29.46 | 10.50 |
 
-The four quality columns average the 60 known-background trials in Chrome, in 8-bit units. Lower is better. Gradient error compares signed differences. Contrast gap compares average absolute differences regardless of edge position. Generate placed edges more accurately on average but lost some local contrast. Texture remains useful when preserving grain matters most. The first Generate call with local assets and runtime glue already present changed from 40.3 to 37.2 ms in Chrome and 50 to 53 ms in WebKit.
+Quality columns average 60 known-background trials in Chrome in 8-bit units. Lower is better. Gradient error compares signed differences. Contrast gap compares mean absolute differences regardless of edge position. Local contrast is still a tradeoff. For dense texture, compare the Texture preview before applying.
 
-RGB error decreased on 49 of 60 evaluation photos and 63 of 80 overall. To isolate more detailed backgrounds we ranked the clean occlusions by mean absolute luminance difference at four pixels (`paired.generate.g4.reference`). In the upper half of the evaluation set, RGB error decreased on 24 of 30 photos, from 44.79 to 42.88 on average. The hidden content behind an actual person remains unknown.
+We [labeled the clean crops](../../tests/compose-street-labels.mjs) before looking at new fills. Each group scores the entire shifted hole. A crop can have both a visible building edge and part of a vehicle. Eighteen evaluation photos belong to both groups.
+
+| Known-background group | Photos | Lower RGB error | Previous RGB | Current RGB |
+| --- | ---: | ---: | ---: | ---: |
+| Architecture | 26 | 18 | 33.82 | 33.30 |
+| Partial objects | 41 | 29 | 34.52 | 33.40 |
+| Evaluation | 60 | 39 | 33.16 | 32.42 |
+| All, including tuning | 80 | 54 | 32.57 | 31.82 |
+
+The neutral control keeps the same network, search budget, edge processing and blending but replaces the four class scores with zeros. On the 60 evaluation photos, neutral vs learned RGB errors were 32.425 vs 32.418 overall, 33.340 vs 33.299 on architecture, and 33.393 vs 33.404 on partial objects. The 4 px contrast gap was 10.61 vs 10.50. The class branch made little difference to average color error in isolation. The combined changes reduced collateral color error outside the hole on 58 of 60 photos, from 14.54 to 13.35 on average. This measure sums absolute errors over the margin and feather, normalized by the target area.
+
+A lower error does not imply a geometrically complete reconstruction. In the shifted test on image 309391, Generate follows the bus body more closely but still smears the tail lights. In 413689, the crossing stripes do not line up and color error increased by 5.41 levels.
 
 ### Automatic removal in Compose
 
-[The UI benchmark](../../tests/compose-remove-boxes.mjs) opens all 80 JPEGs individually in Chrome, drags the annotated box, records the automatic mask, previews Smooth and switches to Generate with a 3 px margin. No manual refinements are used. A case counts as overlapping when other people occupy an area inside the box at least 1% as large as the visible target. We exclude shared pixels and skip crowd annotations without individual polygons.
+[The UI benchmark](../../tests/compose-remove-boxes.mjs) opens each JPEG in a fresh Chrome session, drags its annotated box, records the automatic mask, previews Smooth and switches to Generate with the default 3 px margin. No manual refinements are used. All 80 masks were identical between revisions. Both produced 80 previews.
 
 | Measurement | Previous | Current |
 | --- | ---: | ---: |
-| Completed previews | 78 / 80 | 80 / 80 |
-| Mean mask intersection over union, all 80 | 72.32% | 75.57% |
-| Mean mask coverage of target, all 80 | 84.00% | 84.68% |
-| Mean mask coverage of target, 36 overlaps | 86.62% | 84.43% |
-| Other people in mask / target area, 36 overlaps | 6.79% | 4.01% |
-| Other people changed / target area, 35 shared successful overlaps | 16.39% | 12.64% |
-| Detection median / p95 | 197.6 / 199.1 ms | 197.4 / 199.3 ms |
-| Generate click to preview median / p95 | 98.4 / 115.6 ms | 98.4 / 115.3 ms |
+| Mean mask intersection over union | 75.57% | 75.57% |
+| Other people changed / target area, 36 overlaps | 12.36% | 12.22% |
+| Detection median / p95 | 197.4 / 199.3 ms | 197.4 / 199.2 ms |
+| Generate click to preview median / p95 | 98.4 / 115.3 ms | 98.4 / 115.2 ms |
 
-Each ratio uses the visible area of the target person as its denominator, then averages across photos. A pixel counts as changed if any displayed RGB channel moves more than three levels out of 255. The preview includes margin and feather, so it can affect more of a neighbor than the red mask suggests. For comparable outputs the table excludes the one overlapping photo previously blocked at the border. With all 36 overlaps and the missing output counted as zero changes, those figures are 15.94% and 12.36%. Nine of the 80 photos have crowd annotations, so these figures can miss some bystanders.
+A case counts as overlapping when other people occupy an area inside the box at least 1% as large as the visible target. We exclude shared pixels and skip crowd annotations without individual polygons. Each ratio uses the visible target area as its denominator. A pixel counts as changed if any displayed RGB channel moves more than three levels out of 255. The preview includes margin and feather. Check hands and shadows with **Add**, protect bystanders with **Erase**, and reduce **Margin** near faces. See the [previous selection comparison](https://github.com/NachoEstevo/svelo-studio/blob/e06aee1/docs/reconstruct/README.md#automatic-removal-in-compose) for the earlier detector changes.
 
-The tighter selection reduced spill on average but missed more of the target in overlapping cases. Check hands, feet and shadows with **Add**. To protect nearby people, brush with **Erase** and reduce **Margin**. The UI timings include frame waits and use successful previews only. Initial downloads and full-resolution RAW edits are outside this measurement.
+### Larger selections
+
+[The scaling test](../../tests/compose-remove-scale.mjs) draws a synthetic silhouette across a window grid and pavement in 8-bit and 16-bit buffers. Serve the previous and current revisions on two local ports, then run the following from the current checkout.
+
+```sh
+REFERENCE_PORT=4174 PORT=4173 node tests/compose-remove-scale.mjs
+```
+
+The table gives median warm milliseconds before → after over nine alternating trials per configuration. Each includes the crop, mask, reconstruction and overlay. Source decoding, PNG compression and UI rendering are excluded. These are controlled inputs, so full-resolution RAW latency may differ.
+
+| Height | Chrome 8-bit | Chrome 16-bit | WebKit 8-bit | WebKit 16-bit |
+| --- | ---: | ---: | ---: | ---: |
+| 300 px | 11.4 → 11.5 | 13.9 → 14.1 | 14 → 14 | 33 → 30 |
+| 600 px | 31.4 → 31.1 | 35.6 → 35.2 | 98 → 87 | 103 → 88 |
+| 1,000 px | 68.5 → 66.8 | 77.9 → 76.7 | 248 → 221 | 261 → 224 |
