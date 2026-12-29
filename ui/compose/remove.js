@@ -63,7 +63,8 @@ function mark(s,mask,prompt){
 function detect(s,point){
   const asset=s.layer.asset
   return s.run('Finding object',async signal=>{
-    const mask=await selectObject(s.sources.get(asset),'subject',point,signal,null,asset)
+    const prompt=point.box?{...point,removal:true}:point
+    const mask=await selectObject(s.sources.get(asset),'subject',prompt,signal,null,asset)
     signal.throwIfAborted()
     mark(s,mask,point.box?point:null)
   })

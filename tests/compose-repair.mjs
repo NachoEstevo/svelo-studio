@@ -115,16 +115,15 @@ async function photos(page,paths,irregular=false){
   },{paths,irregular})
 }
 
-async function checkGeneration(page){
-  await page.addScriptTag({url:'/assets/subject/tflite_web_api_cc_simd.js'})
-  const result=await page.evaluate(async()=>{
+async function checkGeneration(page,cx,cy){
+  const result=await page.evaluate(async({cx,cy})=>{
     const {repair}=await import('/render/compose/heal-patch.js')
     const width=320,height=240,max=65535
     const a=new Uint16Array(width*height*4),mask=new Uint8Array(a.length)
     for(let y=0;y<height;y++)for(let x=0;x<width;x++){
       const i=(y*width+x)*4
       a.set([8000+100*x,9000+200*y,46661+21*y,max],i)
-      if((x-159)**2+(y-122)**2<38**2)mask[i+3]=255
+      if((x-cx)**2+(y-cy)**2<38**2)mask[i+3]=255
     }
     const b=a.slice()
     for(let i=0;i<a.length;i+=4)if(mask[i+3]){
@@ -139,7 +138,7 @@ async function checkGeneration(page){
       deep:first.pixels.some((v,i)=>i%4!==3&&v%257!==0),
       transparent:first.pixels.every((v,i)=>first.pixels[(i&~3)+3]||!v),
     }
-  })
+  },{cx,cy})
   assert.deepEqual(result,{same:true,deep:true,transparent:true})
 }
 
@@ -161,7 +160,11 @@ for(const engine of ['chrome','webkit']){
   const page=await browser.newPage({viewport:{width:1440,height:900}})
   try{
     await check(page,engine)
-    await checkGeneration(page)
+    await page.addScriptTag({url:'/assets/subject/tflite_web_api_cc_simd.js'})
+    await checkGeneration(page,159,122)
+    // Bottom-right selection leaves exactly seven pixels for margin,
+    // feather and clean surroundings at native resolution.
+    await checkGeneration(page,275,195)
     const result=await photos(page,Array.from({length:8},(_,i)=>'/assets/photos/'+(i+1)+'-small.jpg'))
     assert.ok(result.better>=23&&result.improvement>.74,JSON.stringify(result))
     console.log(engine,result)

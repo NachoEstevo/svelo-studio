@@ -26,7 +26,11 @@ function region(source,mask,margin){
   const left=Math.floor(l)-pad,top=Math.floor(t)-pad
   const w=Math.ceil(r)+pad-left,h=Math.ceil(b)+pad-top
   if(w>1200||h>1200)throw Error(smaller)
-  if(Math.min(left,top,width-left-w,height-top-h)<4)throw Error(border)
+  // Texture checks three pixels past each hole. The outermost row and
+  // column of Remove's feather are already clear, so two more suffice.
+  // Keep the original clearance for Heal's different blur footprint.
+  const clearance=margin===undefined?4:2
+  if(Math.min(left,top,width-left-w,height-top-h)<clearance)throw Error(border)
   let mx=Math.max(48,Math.ceil(w*1.15)),my=Math.max(48,Math.ceil(h*1.15))
   while((w+2*mx)*(h+2*my)>3000000){
     mx=Math.floor(mx*.9)

@@ -51,13 +51,38 @@ test('Remove covers proxy cells, painted tips and contaminated edges without tou
 test('Remove rejects invalid margins, empty selections, excessive area and unsafe borders',()=>{
   const photo=frame(160,120,()=>[10,80,150,255])
   const mask=select=>frame(160,120,(x,y)=>[0,0,0,select(x,y)?255:0])
-  const spot=mask((x,y)=>x===8&&y===60)
+  const spot=mask((x,y)=>x===7&&y===60)
   for(const margin of [NaN,-1,2.5,33,'1',null]){
     assert.throws(()=>repair(photo,spot,{margin}),/margin/)
   }
   assert.throws(()=>repair(photo,mask(()=>false),{margin:1}),/first/)
   assert.throws(()=>repair(photo,spot,{margin:4}),/edge/)
   assert.throws(()=>repair(photo,mask((x,y)=>Math.hypot(x-80,y-60)<32),{margin:6}),/smaller/)
+})
+
+test('Remove keeps three clean pixels on every side, including corners and proxy masks',()=>{
+  const width=156,height=120,margin=3
+  for(const right of [false,true])for(const bottom of [false,true]){
+    const x0=right?width-27:7,y0=bottom?height-31:7
+    const inside=(x,y)=>x>=x0&&x<x0+20&&y>=y0&&y<y0+24
+    const mask=frame(width*2,height*2,(x,y)=>[0,0,0,inside(x>>1,y>>1)?255:0])
+    const photo=frame(width,height,(x,y)=>[x,y,60+(x*y)%50,255])
+    const a=repair(photo,mask,{margin})
+    assert.equal(a.x,x0-5)
+    assert.equal(a.y,y0-5)
+    assert.equal(pixel(a,x0,y0)[3],65535)
+    assert.equal(pixel(a,x0+19,y0+23)[3],65535)
+    const changed={...photo,pixels:photo.pixels.slice()}
+    for(let y=0;y<a.height;y++)for(let x=0;x<a.width;x++){
+      const alpha=a.pixels[4*(y*a.width+x)+3]
+      if(!x||!y||x===a.width-1||y===a.height-1)assert.equal(alpha,0)
+      if(alpha)changed.pixels.set([255,0,255],4*((a.y+y)*width+a.x+x))
+    }
+    assert.deepEqual(repair(changed,mask,{margin}),a)
+    const texture=repair(photo,mask,{margin,texture:true})
+    assert.deepEqual(repair(changed,mask,{margin,texture:true}),texture)
+    assert.throws(()=>repair(photo,mask,{margin:margin+1}),/edge/)
+  }
 })
 
 test('makeRepair passes the requested margin through to a 16-bit P3 overlay',async()=>{
