@@ -8,7 +8,7 @@ Results from a local Apple M4 Pro on December 26–28, 2026. The reference run u
 | --- | --- |
 | `(cd engine && blood check && blood test --release && blood lint)` | Type check, 27 native tests and lint. The reference build passed with zero findings. |
 | `npm run build` | Rebuilds the 84,300-byte WebAssembly binary with Blood and wasm-ld. The reference rebuild matched the committed file. |
-| `npm test` | 342 Node tests, followed by the compiled engine checks. Includes portrait edges, layer history, clipping, noise estimates, crop and mask transforms, Lab, CIEDE2000, export metadata, 56 global color controls and 96 tone ramps. |
+| `npm test` | 346 Node tests, followed by the compiled engine checks. Includes portrait edges, layer history, clipping, noise estimates, crop and mask transforms, Lab, CIEDE2000, export metadata, 56 global color controls and 96 tone ramps. |
 | `node tests/color-accuracy.mjs` | Compares an RGB16F interpolation model to an independent exposure reference. [Results and assumptions](color-accuracy.md). |
 | [Renderer and 24 MP benchmark](http://127.0.0.1:4173/tests/renderer.html?stress) | Geometry, alpha, split view, sample readings, overlays, masks, detail, supported encoders, seams, zoom versus export, and timings. |
 | [Verify X-Trans](http://127.0.0.1:4173/tests/raw-performance.html) | Select **Verify X-Trans** and choose a local RAF. Compare the preview, refined frame, direct development and serial reference at native and Fit resolution. |
@@ -45,6 +45,9 @@ node tests/examples.mjs
 node tests/controls.mjs
 node tests/palette.mjs
 node tests/compose-groups.mjs
+node tests/compose-context.mjs
+node tests/compose-smart-text.mjs
+node tests/compose-text-mask-render.mjs
 node tests/compose-p3.mjs
 node tests/compose-png-background.mjs
 node tests/compose-psd.mjs

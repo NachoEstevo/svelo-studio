@@ -1,5 +1,5 @@
 import {layerTree} from '../../lib/compose/document-layer.js'
-import {layout,paint,place} from './content.js'
+import {layout,paint,place,typeMask} from './content.js'
 import {effects} from './effects.js'
 import {maskGroup} from './group-mask.js'
 
@@ -73,7 +73,18 @@ export function layerPainter(colorSpace='srgb'){
   const scratch=(canvas,w,h)=>surface(canvas,w,h,false,colorSpace)
   const temp=document.createElement('canvas'),isolated=document.createElement('canvas')
   let gpu,group,blended,lastInput
+  let border,lastMask,padded
   const planes=[]
+
+  function textCoverage(mask){
+    if(lastMask===mask)return padded
+    // A brush updates its canvas in place. Only decoded snapshots are stable.
+    border??=document.createElement('canvas')
+    lastMask=null
+    padded=typeMask(border,mask)
+    if(typeof ImageBitmap!=='undefined'&&mask instanceof ImageBitmap)lastMask=mask
+    return padded
+  }
 
   function filter(canvas,layer,sigma,key){
     lastInput=null
@@ -90,7 +101,7 @@ export function layerPainter(colorSpace='srgb'){
     }
   }
 
-  function shadow(base,layer,box,{sx,sy,x,y}){
+  function shadow(base,layer,box,{sx,sy,x,y},mask){
     const sigma=box.style.shadowBlur*layer.scale*Math.max(sx,sy)
     const {factor,pad}=blurGrid(sigma)
     // A shadow can enter the document from outside. Extend the sample
@@ -99,14 +110,14 @@ export function layerPainter(colorSpace='srgb'){
     const w=Math.ceil((x+base.canvas.width)/factor)+pad-left
     const h=Math.ceil((y+base.canvas.height)/factor)+pad-top
     const plane=scratch(isolated,w,h)
-    paint(plane,layer,box,null,{sx:sx/factor,sy:sy/factor,x:left,y:top},true)
+    paint(plane,layer,box,null,{sx:sx/factor,sy:sy/factor,x:left,y:top},true,mask)
     const shade=sigma?filter(isolated,{},sigma/factor):isolated
     base.globalAlpha=box.style.shadowOpacity
     base.drawImage(shade,left*factor-x,top*factor-y,w*factor,h*factor)
     base.globalAlpha=1
   }
 
-  function tile(target,{layer,image,mask,box},view,x,y,w,h){
+  function tile(target,{layer,image,mask,box,coverage},view,x,y,w,h){
     const {sx,sy,width,height}=view
     const sigma=(layer.blur||0)*Math.max(sx,sy)
     // Fit the reduction to each full dimension first. A
@@ -133,8 +144,11 @@ export function layerPainter(colorSpace='srgb'){
         base.drawImage(target.canvas,x-view.x,y-view.y,w,h,0,0,w,h)
       }else{
         const local={sx:sx/fx,sy:sy/fy,x:left,y:top}
-        if(box.style?.shadowOpacity)shadow(base,layer,box,local)
-        paint(base,layer,box,image,local)
+        if(box.style?.shadowOpacity)shadow(base,layer,box,local,coverage)
+        // Keep the glyph mask from cutting into the already blurred shadow.
+        const face=coverage&&box.style?.shadowOpacity?scratch(isolated,tw,th):base
+        paint(face,layer,box,image,local,false,coverage)
+        if(face!==base)base.drawImage(isolated,0,0)
       }
     }
     let source=temp
@@ -216,9 +230,11 @@ export function layerPainter(colorSpace='srgb'){
       }
       ctx.resetTransform()
       const {left,top,right,bottom}=affected(entry,view,ctx.canvas)
+      if(right<=left||bottom<=top)continue
       const render=entry.clip?clippedTile:tile
+      const source=!entry.clip&&mask&&layer.type==='text'?{...entry,mask:null,coverage:textCoverage(mask)}:entry
       for(let y=top;y<bottom;y+=2048)for(let x=left;x<right;x+=2048){
-        render(ctx,entry,view,x,y,Math.min(2048,right-x),Math.min(2048,bottom-y))
+        render(ctx,source,view,x,y,Math.min(2048,right-x),Math.min(2048,bottom-y))
       }
     }
     ctx.resetTransform()
@@ -232,6 +248,8 @@ export function layerPainter(colorSpace='srgb'){
     gpu=null
     temp.width=isolated.width=0
     for(const buffer of planes)buffer.width=0
+    if(border)border.width=0
+    lastMask=padded=null
     if(group)group.width=0
     if(blended)blended.width=0
   }

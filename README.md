@@ -48,6 +48,8 @@ Press **Shift C** to move between the RAW editor and Compose. The first visit re
 
 **Move a layout into another editor.** [Export a layered PSD](docs/compose-psd.md) from the Compose Project menu. The file carries tagged sRGB pixel layers and a merged preview. Groups, clipping pairs and text are rasterized. Keep the composition to edit them in Svelo.
 
+**Right-click a layer** or use **…** for the [layer menu](docs/compose.md#erase-or-edit-a-title). Press **E** to erase with a mask on editable type or photos. Use **Smart Text** for linked copies with independent masks and placement.
+
 Press **Cmd/Ctrl K** to find a tool. In Compose, **Cmd/Ctrl G** groups a range of layers. Move, rotate or scale the group, mask it with a rectangle or ellipse, mask a local adjustment and refine smart selections with **High detail**. Choose [Heal selection](docs/compose-selection.md#remove-a-small-object) to cover a distraction with nearby texture on a separate layer. In Develop, try **Patch → Auto → Snap new strokes to wires** for thin cables.
 
 ## Develop a RAW

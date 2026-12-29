@@ -14,7 +14,7 @@ Choose **Compare linear preview** to toggle between Stage and Linear. The Linear
 
 The exporter supports images, text, fills, alpha masks, transformations, clipping pairs, isolated groups and brightness, contrast and saturation controls, including masked adjustment layers. All 16 blend modes work in the chosen linear RGB space.
 
-Visible layer blur and AVIF sources require standard export. Hide those layers or choose a supported layer under **Include**. The dialog explains which feature blocks the current selection.
+Text blur, masked glyphs and their shadows are supported. Visible blur on other layer types and AVIF sources require standard export. Hide those layers or choose a supported layer under **Include**. The dialog explains which feature blocks the current selection.
 
 The output limit is 64 megapixels. Text, outlines and shadows use browser typography at output size. The renderer transfers the 8-bit sRGB type overlay to the worker separately, preserving the precision of photographs inside the letters. Visible text overlays share a 128 MiB limit, included in the source budget. The worker reads each distinct visible source at full resolution and limits decoded source pixels to 512 MiB in total. A smaller output reduces encoding work. Hide unnecessary layers to reduce source memory. Standard project limits still apply to rendered layers and portable projects.
 

@@ -42,7 +42,7 @@ export function connectCompose(ctx){
     $('studio').inert=true
     try{
       const [{openCompose}]=await Promise.all([
-        import('./compose/index.js'),...['studio','panel','project','output'].map(style)
+        import('./compose/index.js'),...['studio','panel','project','output','context'].map(style)
       ])
       await openCompose(ctx,file)
     }catch(error){

@@ -12,6 +12,15 @@ Choose **Open a copy in Compose**. Svelo renders the sample photo and estimates 
 4. Use the eyedropper beside a color swatch to sample the visible composite. Try a shadow with a color sampled from the dark side of a mountain. Text uses DM Sans or fonts available on the device.
 5. Place an adjustment layer above the photos. Move the title above that adjustment if its color should stay unchanged.
 
+## Erase or edit a title
+
+Right-click a row in **Layers** or press its **…** button. Right-clicking the canvas opens actions for the active layer. Use Shift F10 from the keyboard, arrow keys to move and Escape to dismiss.
+
+- **Editable type.** Press **E** or choose **Erase with mask**. Brush over the letters to hide part of the title. Hold Alt or Option to reveal it again. **L** also works for shapes and gradients. A mask follows the text box as you scale, rotate or change the words. The outline and shadow follow the visible letters. Choose **Remove mask** to restore the full title.
+- **Linked type.** Choose **Convert to Smart Text**, then **Duplicate linked text** or Cmd/Ctrl J. Edit the words, font, size, spacing, color, outline or shadow once. Each copy keeps its own placement, transform, mask, blend and layer adjustments. A lock prevents direct edits, but a locked copy still displays shared changes. **Make independent** or **Unlink** separates one copy. Save a `.svelo-compose` project to keep the links. [PSD delivery](compose-psd.md) rasterizes type.
+- **Paint.** Press **E** on a paint layer to erase strokes. Use **B** when you want to edit a mask on that layer.
+- **Lettering inside a photograph.** Select the photo, press **L**, lasso one short section at a time and choose [**Heal selection**](compose-selection.md#remove-a-small-object). The local repair goes on a new layer. For a fine line or a small blemish, try [Patch or Spot repair](optics.md) in Develop.
+
 ## Make a cutout or fade two photos together
 
 - [Change the background of a portrait](https://svelo.nachoestevo.com/?example=cutout). Open a copy and click the color swatch. To try your own photo, press **W**, choose **People** and click **Select**. Choose **Add color backdrop**. The color sits on a separate layer below the masked photo. Select the photo again to refine hair or export the person alone.

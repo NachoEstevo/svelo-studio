@@ -6,14 +6,11 @@ import {keys,toolNames,isSelection,supportsMask} from './shell.js'
 export function composeSearch(s){
   const items=[]
   const repair=canRepair(s.doc)&&isSelection(s.tool)
-  if(!s.layer.locked&&supportsMask(s.layer,'brush')){
-    const paint=s.layer.paint
-    items.push({label:paint?'Erase paint':'Erase with layer mask',tags:'borrar eraser hide pixels transparent',run:()=>{
-      s.command(paint?'paint':'brush')
-      s.command(paint?'paint-off':'erase')
-    }})
-  }
   for(const [key,id] of Object.entries(keys)){
+    if(id==='subject'&&!s.layer.locked&&supportsMask(s.layer,'brush')){
+      items.push({label:s.layer.paint?'Erase paint':'Erase with layer mask',key:'E',
+        tags:'borrar eraser hide pixels transparent',run:()=>s.command('eraser')})
+    }
     if(isSelection(id)&&!supportsMask(s.layer,id))continue
     const tags=({subject:repair?'subject people':'subject people erase remove object borrar objeto',wand:'wand',shape:'lasso rectangle ellipse',hand:'hand'})[id]
     items.push({label:toolNames[id]||'Add text',tags,key:key.toUpperCase(),run:()=>s.command(id)})
@@ -29,6 +26,12 @@ export function composeSearch(s){
     ['help','Keyboard shortcuts','?']
   ]){
     if(!s.root.querySelector(`[data-cmd="${id}"]`)?.disabled)items.push({label,key,picker:id==='open',run:()=>s.command(id)})
+  }
+  if(s.layer.type==='text'&&!s.layer.locked){
+    const linked=!!s.layer.smartId
+    items.push({label:'Edit text',run:()=>s.command('edit-text')},
+      {label:linked?'Make text independent':'Convert to Smart Text',tags:'smart object linked type',
+        run:()=>s.command(linked?'detach-text':'smart-text')})
   }
   if(s.layer.type==='image'&&!s.layer.locked&&!s.layer.paint&&(s.layer.link||!s.layer.mask)){
     items.push({label:s.layer.link?'Update from Develop':'Link to Develop',tags:'source refresh RAW',run:()=>s.command('source')})

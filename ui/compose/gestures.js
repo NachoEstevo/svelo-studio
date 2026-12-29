@@ -155,8 +155,9 @@ export function gestures(s,api,board,localPoint){
       const path=[first],points=[screen]
       const area=s.tool==='shape',box=s.tool==='subject'&&s.prefs.kind==='subject'
       const ramp=area&&['linear','radial'].includes(s.prefs.shape)
-      const scale=Math.min(1,960/Math.max(s.layer.width,s.layer.height))
-      const preview=ramp&&s.prefs.combine==='replace'?createMask(s.layer.width*scale,s.layer.height*scale):null
+      const {width,height}=layerBounds(s.layer)
+      const scale=Math.min(1,960/Math.max(width,height))
+      const preview=ramp&&s.prefs.combine==='replace'?createMask(width*scale,height*scale):null
       return {
         update(p,screen){
           if(!area&&!box)return

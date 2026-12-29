@@ -1,9 +1,10 @@
+import {isShown} from '../../lib/compose/document-layer.js'
 import {sourceDialog} from './linked.js'
 import {groupDialog} from './groups.js'
 import {$,modal,escape,notify,modKey} from '../shell.js'
 import {action,isSelection,toolNames,supportsMask} from './shell.js'
 import {addLayer,addBackdrop,createLayer,removeLayer,duplicateLayer,moveLayer,
-  clipping,toggleClip,clipToNewBase,replaceClippedPhoto,clippedPhoto} from '../../lib/compose/document.js'
+  convertSmartText,detachSmartText,clipping,toggleClip,clipToNewBase,replaceClippedPhoto,clippedPhoto} from '../../lib/compose/document.js'
 import {layerBounds} from '../../render/compose/index.js'
 import {developedLayer,newImage} from './media.js'
 import {behindDialog,maskCommand,selectAt,textLayer} from './masks.js'
@@ -95,6 +96,7 @@ function help(){
     ['Develop / Compose','Shift C'],['Move / Pan','V / H'],['Pan temporarily','Hold Space'],
     ['Zoom / Fit','+ − / 0'],['Focus mode','F'],['Add text','T'],['Sample a color','I'],
     ['Object / Color selection','W / A'],['Shapes, lasso & gradients','L'],['Mask brush / Paint','B / P'],['Brush size','[ ]'],
+    ['Erase / Restore','E / Hold Alt'],['Layer actions','Right click · Shift F10'],
     ['Switch brush side','Hold Alt'],['Show selection','O'],['Move layer','Arrows · Shift for 10 px'],
     ['Disable snapping','Hold Alt'],['Rotate in 15° steps','Hold Shift'],
     ['Duplicate layer',modKey+' J'],['Undo / Redo',modKey+' Z / Shift '+modKey+' Z'],
@@ -113,7 +115,7 @@ export function command(s,cmd){
     }
     if(!isSelection(s.tool))s.setTool('brush')
   }
-  if(s.focus&&(['text','paint','brush','shape','subject','wand','fill','adjustment','new-paint'].includes(cmd)))s.command('focus')
+  if(s.focus&&(['text','edit-text','smart-text','paint','brush','shape','subject','wand','fill','adjustment','new-paint'].includes(cmd)))s.command('focus')
   if(Object.hasOwn(toolNames,cmd)){
     if(isSelection(cmd)&&!supportsMask(l,cmd))return notify('Select a photo layer first.')
     if(cmd==='subject')s.prefs.kind='subject'
@@ -122,6 +124,30 @@ export function command(s,cmd){
   }
   if(cmd.startsWith('align-'))return s.patch({align:cmd.slice(6)},'Text alignment')
   switch(cmd){
+    case 'heal-selection':
+      if(!isSelection(s.tool))s.setTool('brush')
+      return maskCommand(s,cmd)
+    case 'edit-text':
+      if(l.type!=='text'||l.locked||!isShown(l))return notify('Select a visible, unlocked text layer.')
+      s.command('move')
+      s.pane()
+      $('cp-text').focus({preventScroll:true})
+      return $('cp-text').select()
+    case 'smart-text':
+      if(l.locked||l.type!=='text'||l.smartId)return
+      s.pane()
+      s.tool='move'
+      return s.change(convertSmartText(doc),'Convert to Smart Text')
+    case 'detach-text':return s.change(detachSmartText(doc),'Make text independent')
+    case 'eraser':case 'reveal-brush':
+      if(l.locked||!isShown(l)||!supportsMask(l,'brush'))return notify('Choose a visible, unlocked layer first.')
+      s.overlay=false
+      if(l.paint&&cmd==='eraser'){
+        s.prefs.paintErase=true
+        return s.command('paint')
+      }
+      s.prefs.erase=cmd==='eraser'
+      return s.command('brush')
     case 'group':return groupDialog(s)
     case 'properties':return s.pane()
     case 'layers':s.pane(true);return s.stack()
@@ -157,8 +183,7 @@ export function command(s,cmd){
     case 'text':
       s.tool='move'
       s.change(addLayer(doc,textLayer(doc,'Text',{inkBounds:true})),'Add text')
-      $('cp-text').focus({preventScroll:true})
-      return $('cp-text').select()
+      return s.command('edit-text')
     case 'fill':
       s.tool='move'
       return s.change(addLayer(doc,createLayer('fill',{width:doc.width,height:doc.height,color:'#294a4c'})),'Add fill')
@@ -170,6 +195,7 @@ export function command(s,cmd){
       s.prefs.paintErase=cmd==='paint-off'
       return s.refresh()
     case 'lock':return s.patch({locked:!l.locked},l.locked?'Unlock layer':'Lock layer')
+    case 'hide':return s.patch({visible:false},'Hide layer')
     case 'show':return s.patch({visible:true},'Show layer')
     case 'mask':return s.setTool(l.mask?'brush':l.type==='image'?'subject':'shape')
     case 'gradient':s.prefs.shape='linear';return s.setTool('shape')

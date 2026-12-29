@@ -48,6 +48,15 @@ function effects(l,s){
     ${action('reset-style','Reset outline and shadow','reset','Reset style')}
   </details>`
 }
+function typeActions(s,l){
+  const count=l.smartId?s.doc.layers.filter(layer=>layer.smartId===l.smartId).length:0
+  const message=count===1?'Duplicate to share text and style.':count+' linked layers share text and style. Masks and placement stay separate.'
+  return `<div class="cp-row cp-quick">
+    ${action('eraser','Hide parts of the text with an editable mask (E)','brush',l.mask?'Edit mask':'Erase','outline')}
+    ${l.smartId?action('detach-text','Make independent and stop sharing text and style','layers','Unlink','outline'):
+      action('smart-text','Convert to Smart Text to share type edits across duplicates','layers','Smart Text','outline')}
+    </div>${count?'<p>'+message+'</p>':''}`
+}
 function typography(l){
   return `<textarea data-field="text" id="cp-text" rows="2" maxlength="4096" spellcheck="false" aria-label="Layer text">${escape(l.text)}</textarea>
     <div class="cp-font">
@@ -88,7 +97,7 @@ function properties(s){
   const titleTools=pair.linked?'':action('behind','Place a title behind the foreground','layers','Text behind foreground','cp-behind')+
     action('photo-type','Fill editable text with the photo','type','Photo in text','cp-behind')
   return `${clippedPhoto(s.doc)?action('replace-photo','Change the photo inside this clipping mask','image','Replace photo…','cp-behind'):''}
-    ${l.type==='text'?typography(l)+effects(l,s):l.type==='fill'?color(l)+action('gradient','Create gradient mask','mask','Gradient mask','outline'):''}
+    ${l.type==='text'?typography(l)+typeActions(s,l)+effects(l,s):l.type==='fill'?color(l)+action('gradient','Create gradient mask','mask','Gradient mask','outline'):''}
     <details data-section="transform" ${l.type!=='text'||s.sections.transform?'open':''}>
       <summary>Transform</summary>${transform(l)}
     </details>
@@ -141,7 +150,7 @@ function selection(s){
 export function inspector(s){
   const el=$('cp-inspector'),l=s.layer
   const selecting=isSelection(s.tool)||s.tool==='paint'
-  const title=selecting?toolNames[s.tool]:l.paint?'Paint layer':names[l.type]
+  const title=selecting?toolNames[s.tool]:l.smartId?'Smart Text':l.paint?'Paint layer':names[l.type]
   const id=l.id+'/'+s.tool,scroll=el.dataset.id===id?el.scrollTop:0
   const body=l.locked?`<p>Unlock this layer to edit it.</p>${action('lock','Unlock layer','unlock','Unlock layer','outline')}`:
     !l.visible?`<p>This layer is hidden.</p>${action('show','Show layer','eye','Show layer','outline')}`:

@@ -103,7 +103,7 @@ export function place(ctx,layer,box,view){
   ctx.translate(-box.width/2,-box.height/2)
 }
 
-export function paint(ctx,layer,box,image,view,shadow=false){
+export function paint(ctx,layer,box,image,view,shadow=false,mask){
   place(ctx,layer,box,view)
   if(layer.type==='image'){
     ctx.drawImage(image,0,0,box.width,box.height)
@@ -130,5 +130,32 @@ export function paint(ctx,layer,box,image,view,shadow=false){
       ctx.globalAlpha=alpha
     }
     for(const {line,x,y} of lines)ctx.fillText(line,x,y)
+    if(mask){
+      // Erase the combined fill and outline once, in local type bounds.
+      // For a shadow the translation above also moves the mask, so only
+      // the remaining ink casts a shadow, even beyond the original bounds.
+      ctx.globalCompositeOperation='destination-in'
+      const dx=mask.pad*box.width/mask.width,dy=mask.pad*box.height/mask.height
+      ctx.drawImage(mask.image,-dx,-dy,box.width+2*dx,box.height+2*dy)
+    }
   }
+}
+
+// Tight type bounds run through antialiased edge pixels. Clamp the mask's
+// outer texels beyond that box, keeping the original sample positions so
+// revealing the entire layer leaves the edges of unpainted letters intact.
+export function typeMask(canvas,mask){
+  const {width,height}=mask
+  // Bound the scratch allocation even for unusually large imported masks.
+  if(Math.max(width,height)>3072)return {image:mask,width,height,pad:0}
+  const pad=64
+  if(canvas.width!==width+2*pad)canvas.width=width+2*pad
+  if(canvas.height!==height+2*pad)canvas.height=height+2*pad
+  const ctx=canvas.getContext('2d')
+  ctx.clearRect(0,0,canvas.width,canvas.height)
+  ctx.imageSmoothingEnabled=false
+  const slices=n=>[[0,1,0,pad],[0,n,pad,n],[n-1,1,n+pad,pad]]
+  for(const [x,w,left,dw] of slices(width))for(const [y,h,top,dh] of slices(height))
+    ctx.drawImage(mask,x,y,w,h,left,top,dw,dh)
+  return {image:canvas,width,height,pad}
 }

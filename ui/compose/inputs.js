@@ -5,10 +5,12 @@ import {composeSearch} from './search.js'
 import {keys} from './shell.js'
 import {openProject} from './project.js'
 import {placeImages} from './media.js'
+import {bindContext} from './context.js'
 import {inspector} from './inspector.js'
 
 export function bindInputs(s){
   const {root,signal}=s
+  bindContext(s)
   let arrow
   function files(list){
     const files=Array.from(list)
@@ -119,7 +121,7 @@ export function bindInputs(s){
       return
     }
     const shortcuts=mod?{...actions,j:'copy',o:'open',g:'group'}:
-      {...keys,'0':'fit','1':'actual',f:'focus','+':'plus','=':'plus','-':'minus',o:'overlay',delete:'delete',
+      {...keys,e:'eraser','0':'fit','1':'actual',f:'focus','+':'plus','=':'plus','-':'minus',o:'overlay',delete:'delete',
         backspace:'delete','?':'help',escape:s.focus?'focus':'move',c:e.shiftKey?'develop':null}
     if(Object.hasOwn(shortcuts,key)&&shortcuts[key]&&!e.altKey){
       e.preventDefault()

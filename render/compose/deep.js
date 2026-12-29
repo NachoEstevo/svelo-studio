@@ -6,7 +6,8 @@ import {outputSize} from './output.js'
 function unsupported(entries){
   for(const {layer,children,clip} of entries){
     if(!blendModes.includes(layer.blend??'source-over'))return layer.blend+' blending'
-    if(layer.blur)return 'blur'
+    // Text effects are rendered into the overlay before linear blending.
+    if(layer.blur&&layer.type!=='text')return 'blur'
     if(layer.asset?.type==='image/avif')return 'AVIF layers'
     const reason=children?unsupported(children):clip?unsupported([clip]):''
     if(reason)return reason

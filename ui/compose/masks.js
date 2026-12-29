@@ -47,7 +47,10 @@ export function selectAt(s,start,end,path=[]){
   const original=s.tool==='subject'&&p.highDetail?s.layer.asset:null
   return s.run(original?'Selecting in high detail':'Selecting pixels',async signal=>{
     let next,uncertain=false
-    if(s.tool==='shape')next=shapeMask(s.layer.width,s.layer.height,p.shape,path)
+    if(s.tool==='shape'){
+      const {width,height}=maskGrid(s.layer)
+      next=shapeMask(width,height,p.shape,path)
+    }
     else if(s.tool==='wand')next=await wand(src,start,p.tolerance,signal,p.contiguous)
     else{
       let point=start
@@ -63,11 +66,21 @@ export function selectAt(s,start,end,path=[]){
   })
 }
 
+// Type has measured glyph bounds instead of an encoded image. Store a
+// normalized mask with enough resolution to survive later type scaling.
+function maskGrid(layer){
+  if(layer.type!=='text')return layer
+  const {width,height}=layerBounds(layer)
+  const k=2048/Math.max(1,width,height)
+  return {width:width*k,height:height*k}
+}
+
 export function stroke(s,point,zoom,erase){
   const l=s.layer
   const preview=bitmap(s),points=[]
-  const canvas=preview?combineMask(null,preview):createMask(l.width,l.height,erase)
-  const radius=s.prefs.radius/2*canvas.width/(l.width*zoom*l.scale)
+  const {width,height}=maskGrid(l)
+  const canvas=preview?combineMask(null,preview):createMask(width,height,erase)
+  const radius=s.prefs.radius/2*canvas.width/(layerBounds(l).width*zoom*l.scale)
   const options={radius,erase,hardness:s.prefs.hardness/100,opacity:s.prefs.flow/100}
   let last=point
   const draw=to=>{
@@ -114,7 +127,7 @@ function lift(doc,layer,mask){
 
 export function maskCommand(s,cmd){
   const {layer:l,doc,prefs:p}=s
-  if(!canMask(s))return notify('Select an unlocked, visible photo to edit its mask.')
+  if(!canMask(s))return notify('Choose a visible, unlocked layer to edit its mask.')
   if(cmd==='sky'){
     p.kind='sky'
     s.setTool('subject')

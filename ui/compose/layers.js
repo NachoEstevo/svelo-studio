@@ -30,10 +30,14 @@ function row(layer,s){
   item.innerHTML=`<button data-op="visible" aria-label="${layer.visible?'Hide':'Show'} ${name}">${icon(layer.visible?'eye':'hide',16)}</button>
     <button class="cp-pick" data-op="pick" aria-pressed="${layer===s.layer}" aria-label="Select ${name}" title="${name}">
       ${layer.clipTo?icon('clipTo',15):''}
-      <i>${layer.type==='text'?icon('type'):''}</i><span>${name}</span></button>
+      <i>${layer.type==='text'?icon('type'):''}</i><span id="cp-name-${layer.id}">${name}</span></button>
     ${layer.mask?'<button class="cp-matte" title="Edit mask" data-op="mask" aria-label="Edit mask"></button>':''}
-    ${layer.locked?'<button data-op="unlock" title="Unlock layer" aria-label="Unlock layer">'+icon('lock',15)+'</button>':''}`
+    ${layer.locked?'<button data-op="unlock" title="Unlock layer" aria-label="Unlock layer">'+icon('lock',15)+'</button>':''}
+    <button data-op="more" title="More layer actions (Shift+F10)" aria-label="More layer actions"
+      aria-describedby="cp-name-${layer.id}" aria-haspopup="menu" aria-expanded="false">${icon('more')}</button>`
   const tile=item.querySelector('.cp-pick i')
+  if(layer.smartId)tile.insertAdjacentHTML('beforeend',`<svg class="cp-smart-mark" role="img" aria-label="Smart Text" viewBox="0 0 20 20">
+    <path d="m8 8 4-4a3 3 0 0 1 4 4l-3 3m-1 1-4 4a3 3 0 0 1-4-4l3-3m1 3 4-4"/></svg>`)
   if(layer.type==='adjustment')tile.innerHTML=icon('edit')
   if(layer.type==='image')tile.append(thumbnail(s.sources.get(layer.asset)))
   if(layer.type==='fill')tile.style.background=layer.color
@@ -119,7 +123,7 @@ export function bindLayers(s){
   list.onclick=e=>{
     const op=e.target.closest('button')?.dataset.op,id=e.target.closest('.cp-layer')?.dataset.layer
     const l=s.doc.layers.find(l=>l.id===id)
-    if(!l)return
+    if(!l||op==='more')return
     if(op==='visible')s.change(updateLayer(s.doc,id,{visible:!l.visible}),l.visible?'Hide layer':'Show layer')
     else if(op==='unlock')s.change(updateLayer(s.doc,id,{locked:false}),'Unlock layer')
     else pick(s,id,op==='mask')

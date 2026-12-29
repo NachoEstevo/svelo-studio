@@ -8,7 +8,7 @@ export const toolNames={
 }
 export const keys={v:'move',h:'hand',w:'subject',a:'wand',l:'shape',b:'brush',p:'paint',t:'text'}
 export const isSelection=tool=>['subject','wand','shape','brush'].includes(tool)
-export const supportsMask=(layer,tool)=>layer.type==='image'||['fill','adjustment'].includes(layer.type)&&['brush','shape'].includes(tool)
+export const supportsMask=(layer,tool)=>layer.type==='image'||['fill','adjustment','text'].includes(layer.type)&&['brush','shape'].includes(tool)
 
 export function action(command,title,glyph,label='',style=''){
   return `<button type="button" data-cmd="${command}" class="${style}" title="${escape(title)}" aria-label="${escape(title)}">

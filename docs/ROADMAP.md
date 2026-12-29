@@ -9,6 +9,7 @@
 | [Compose](compose.md) | Switch with Shift C. Mix up to 64 photo, paint, text, fill and adjustment layers. Use gradients, outlines and shadows. [Clip a photo into editable text](https://svelo.nachoestevo.com/?example=type). | [Layer rendering](compose-render.md) covers all 16 blend modes, clipping pairs, cancellation, transparent edges and banded PNG export up to 100 MP. |
 | [Progressive RAW](compose-document.md#start-editing-while-the-raw-develops) | Edit on a full-size canvas while the original PNG16 is prepared in a worker. | First-frame pixels, immediate edits, full-depth layer data, archive, undo and reload on two camera files. |
 | [Live P3](compose-render.md) | Match the Develop space, including GPU effects, blend previews and masks. | Two color patches, tagged uploads and synchronized drag tests in Chrome and WebKit. |
+| [Editable masked type](compose.md#erase-or-edit-a-title) | Right-click a layer, use E to erase a letter, or convert to Smart Text and duplicate it. | Linked editing, independent masks, undo, transparent PNG16 export and reopening in Chrome and WebKit. |
 | [Layered PSD](compose-psd.md) | Download visible pixel layers with a tagged sRGB profile and a merged image. | Read layer records, transparency, Unicode and ICC data independently. |
 | [Linear HDR](linear-raw.md) | Export a single scene-linear RAW as Float32 OpenEXR with sRGB or P3 primaries and a D65 white point. | Known negative and above-white values, full-image FFmpeg readback, crop, orientation and tile seams. |
 | [Linear export](compose-deep.md) | Inspect linear blending and export an sRGB or Display P3 PNG at 16 bits per channel. | Test all 65,536 codes, translucent pixels, clipping, 16 blend modes and the color-managed comparison in Chrome and WebKit. |
@@ -46,7 +47,7 @@
 ### Compose priorities
 
 1. **Layer groups.** Extend group masks to painted selections and allow masked adjustments to follow group transforms. Measure peak memory on physical phones.
-2. **Color-managed composition.** Extend the [linear export and preview](compose-deep.md) to layer blur and AVIF inputs. Compare against calibrated P3 displays. Profile interactive editing while retaining the standard fast preview.
+2. **Color-managed composition.** Extend the [linear export and preview](compose-deep.md) to non-text blur and AVIF inputs. Compare against calibrated P3 displays. Profile interactive editing while retaining the standard fast preview.
 3. **Editable source updates.** A change to crop or lens geometry currently protects the existing mask by placing the new shot separately. Test automatic mask reprojection against hand-aligned revisions before offering it in place.
 4. **Selection detail.** Extend the [portrait measurements](compose-matte.md) to fine branches, reflections and translucent fabric. Measure visible halos and background color spill on both light and dark backdrops at export size.
 

@@ -1,0 +1,31 @@
+.cp-layer [data-op=more]{flex:none;width:32px;min-height:36px;padding:0}
+.cp-layer [data-op=more][aria-expanded=true]{background:var(--cp-accent);color:var(--accent)}
+/* A lingering notification must not cover the lower menu actions. */
+body:has(#cp-context) #toast{opacity:0}
+#cp-context{
+  position:fixed;z-index:10;width:min(236px,100vw - 16px);max-height:calc(100dvh - 16px);
+  overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:5px;
+  border-radius:12px;border:1px solid #44464c;background:#222327;
+  box-shadow:0 12px 34px #0007,0 2px 6px #0003
+}
+.cp-context-title{
+  color:var(--muted);font-size:12px;font-weight:600;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;padding:5px 10px 7px
+}
+#cp-context button{
+  width:100%;justify-content:flex-start;gap:10px;min-height:32px;padding:0 10px;
+  color:var(--text);font-size:13px;font-weight:500;outline-offset:-2px
+}
+#cp-context button:focus-visible,#cp-context button:enabled:hover{background:#ffffff10}
+#cp-context button[data-action=delete]{color:#ff9c92}
+#cp-context small{margin-left:auto;color:var(--muted);font-size:11px}
+#cp-context hr{margin:5px 7px;border:none;border-top:1px solid #ffffff17}
+@media(pointer:coarse){
+  .cp-layer [data-op=more]{width:38px;min-height:42px}
+  #cp-context button{min-height:40px}
+}
+.cp-layer .cp-pick i{position:relative}
+.cp-smart-mark{
+  position:absolute;bottom:0;right:0;width:15px;height:15px;border-radius:4px;
+  color:var(--ink);background:var(--accent);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round
+}
