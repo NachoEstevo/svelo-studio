@@ -48,7 +48,7 @@ Press **Cmd/Ctrl K** to find a tool. In Compose, **Cmd/Ctrl G** groups a range o
 
 ![Six Film and street looks with the original at left, compared across a portrait, city lights, a forest, the ocean and mountains](docs/images/film-street.jpg)
 
-Press **P** in Develop to preview six looks on your photo. Try **Rice Paper** on a portrait, **Marigold** in afternoon light, **Sea Glass** on the coast, **Brick Lane** on a city street, **Last Train** under neon or **Newsprint** for monochrome. Set **Look intensity** from 0 to 100. Each recipe replaces curves, mixer, grading and the applied LUT while preserving exposure, white balance, masks and crop. Undo restores the previous grade.
+Press **P** in Develop to preview six looks on your photo. Try **Rice Paper** on a portrait, **Marigold** in afternoon light, **Sea Glass** on the coast, **Brick Lane** on a city street, **Last Train** under neon or **Newsprint** for monochrome. Set **Look intensity** from 0 to 100. Turn on **Film print curves** for individually editable red, green and blue responses in the shadows, midtones and highlights. Each recipe replaces curves, mixer, grading and the applied LUT while preserving exposure, white balance, masks and crop. Undo restores the previous grade.
 
 [Download the six sRGB LUTs](https://svelo.nachoestevo.com/assets/looks/Film-and-Street.zip) for use with developed photos in other editors. The ZIP includes six full-strength 33³ cubes and the [usage terms](#license). Intermediate strengths can differ because Svelo interpolates the editable settings.
 
@@ -66,6 +66,8 @@ Press **P** in Develop to preview six looks on your photo. Try **Rice Paper** on
 Earlier RAW edits retain their original rendering. Choose **Make linear copy** on a legacy RAW to try the new process with the existing history. Keep external DCP files with your projects so another browser can relink them.
 
 [Camera color and Kelvin](docs/white-balance.md) · [Measured RAW chart results](docs/camera-check/README.md) · [Highlight reconstruction](docs/reconstruction.md) · [High ISO comparisons](docs/high-iso.md) · [Fuji timings](docs/fuji.md) · [RAW pipeline](docs/raw.md) · [P3 display check](docs/display.md) · [Nikon sample and credit](docs/scene-input.md#reproduction-and-observations)
+
+On a noisy RAW, choose **Detail → Adaptive → Auto**. Check **[AI denoise](docs/raw-detail.md#ai-denoise)** at 100% to compare smooth shadows and fine texture. The optional local model uses the Blood noise estimate.
 
 ## Point Color and Skin
 
@@ -86,7 +88,7 @@ Earlier RAW edits retain their original rendering. Choose **Make linear copy** o
 
 ## Masks
 
-Press **M** and choose [Subject, People or Sky](docs/subject.md). Click an object or [drag a box around it](docs/masks/objects.md). Select one face, hair, skin, clothing or another portrait region. The arrow next to **Sky** also offers **Water** and **Vegetation**. Every selection becomes an editable brush mask.
+Press **M** and choose [Subject, People or Sky](docs/subject.md). Click an object or [drag a box around it](docs/masks/objects.md). Select one face, hair, skin, clothing or another portrait region. The arrow next to **Sky** also offers **Water**, **Vegetation**, **Buildings** and **Mountains**. Every selection becomes an editable brush mask.
 
 [Combine up to six masks](docs/masks/combine.md). Add, subtract or intersect other selections, sample hue and light from the original or refine with a pressure-sensitive brush. Try intersecting **Water** with a linear gradient to adjust just the distant reflections. **O** toggles the overlay. **Shift O** cycles through red, aqua and white on black. [See real-photo comparisons](docs/masks/results.md) for common misses.
 
@@ -102,9 +104,9 @@ Choose **Masks → Sky → Replace sky**. Drag one of four skies into place or a
 
 **Retouch (Q)** opens Patch, Heal and Clone in both workspaces. In Develop you can move a pin and refine the path later. Choose **Remove in Compose** to open the object selection tools directly, or find them with **Cmd/Ctrl K**. In Compose, each stroke creates a separate layer above the selected photo. Toggle its eye to compare, lower its opacity or mask the edges.
 
-[**Try Remove in Misty Forest**](https://svelo.nachoestevo.com/?example=remove) or start with your own photo in Compose. Press **Q** and choose **Remove**. Drag a box around a small distraction, brush in its shadow with **Add**, then choose **Preview**. Try **Smooth** for sky, **Texture** for foliage or [**Generate**](docs/reconstruct/README.md) for a neural fill based on the surrounding photo. Check edges, lettering and repeated patterns before choosing **Apply**. The repair goes on a separate layer.
+[**Try Remove in Misty Forest**](https://svelo.nachoestevo.com/?example=remove) or start with your own photo in Compose. Press **Q** and choose **Remove**. Drag a box around a small distraction, brush in its shadow with **Add**, then choose **Auto fill** for a suggested preview or **Preview** to start with Smooth. Try **Smooth** for sky, **Texture** for foliage or [**Generate**](docs/reconstruct/README.md) for a neural fill based on the surrounding photo. Compare **Natural**, **Detail** and **Soft** on demand. Check edges, lettering and repeated patterns before choosing **Apply**. The repair goes on a separate layer.
 
-**When people overlap.** Draw a tight box around the person to remove. Check the red mask, especially hands and feet. If it grabs a neighbor, choose **Try another selection** or brush with **Erase**. **Add** covers missing details. Lower **Margin** if the preview affects a nearby face. Generate borrows texture from nearby areas and follows perspective when enough visible edges agree. Leave a strip of the same pattern on both sides. Check windows, railings, lettering and the visible parts of objects at full zoom. See the [80-photo comparison](docs/reconstruct/geometry.md) for measured tradeoffs.
+**When people overlap.** Draw a tight box around the person to remove. Check the red mask, especially hands and feet. If it grabs a neighbor, choose **Try another selection** or brush with **Erase**. The turquoise overlay protects erased details even inside the margin. **Add** puts them back into the selection. Generate borrows texture from nearby areas and follows perspective when enough visible edges agree. Leave a strip of the same pattern on both sides. Check windows, railings, lettering and the visible parts of objects at full zoom. See the [300-photo comparison](docs/reconstruct/texture.md) for measured tradeoffs.
 
 [Try the three wires over Shinjuku](https://svelo.nachoestevo.com/?example=patch). Open a copy and press **Q**. Each wire has its own path. Toggle a repair to check the lettering behind it at 100%.
 
@@ -122,6 +124,8 @@ In Develop, choose **Line** for a straight cable, **Freehand** for a curve or cl
 [Color inspector](docs/images/inspector.jpg) · [Saved LUTs](docs/images/luts.jpg) · [Library](docs/images/library.jpg) · [Three-way grading](docs/images/grading.jpg) · [Print export](docs/images/export.jpg) · [Mobile crop](docs/images/mobile.jpg)
 
 ## Looks and LUTs
+
+To use another photo as a reference, choose **Color → [Color match](docs/color-match.md)**. Match tone, palette or both. Adjust the amount, compare against the current edit and apply once. Svelo keeps the curves and color wheels editable and discards the reference.
 
 | Goal | Use | What travels |
 | --- | --- | --- |
