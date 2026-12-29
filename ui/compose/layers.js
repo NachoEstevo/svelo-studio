@@ -122,7 +122,10 @@ export function bindLayers(s){
     $('cp-percent').textContent=e.target.value+'%'
     s.patch({opacity:Number(e.target.value)/100},'Opacity',group??={},true)
   }
-  $('cp-opacity').onchange=()=>{group=null}
+  $('cp-opacity').onchange=()=>{
+    group=null
+    if(s.tool==='retouch')s.refresh()
+  }
   list.onclick=e=>{
     const op=e.target.closest('button')?.dataset.op,id=e.target.closest('.cp-layer')?.dataset.layer
     const l=s.doc.layers.find(l=>l.id===id)

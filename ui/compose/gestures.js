@@ -1,6 +1,7 @@
 import {isShown} from '../../lib/compose/document-layer.js'
 import {$,notify} from '../shell.js'
 import {canMask,selectAt,stroke} from './masks.js'
+import {retouchStroke} from './retouch.js'
 import {paintStroke} from './paint.js'
 import {isSelection} from './shell.js'
 import {pick} from './layers.js'
@@ -137,6 +138,7 @@ export function gestures(s,api,board,localPoint){
         layout()
       }}
     }
+    if(s.tool==='retouch')return retouchStroke(s,origin,e,localPoint)
     if(s.tool==='paint'){
       const first=localPoint(s.layer,origin)
       if(!inside(first))return

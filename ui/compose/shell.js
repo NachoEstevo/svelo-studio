@@ -4,10 +4,10 @@ import {imageTypes} from './media.js'
 import {blendModes} from '../../lib/compose/document.js'
 
 export const toolNames={
-  move:'Move',hand:'Pan',subject:'Object selection',wand:'Color selection',shape:'Shapes & gradients',brush:'Mask brush',paint:'Paint'
+  move:'Move',hand:'Pan',subject:'Object selection',wand:'Color selection',shape:'Shapes & gradients',retouch:'Retouch',brush:'Mask brush',paint:'Paint'
 }
-export const keys={v:'move',h:'hand',w:'subject',a:'wand',l:'shape',b:'brush',p:'paint',t:'text'}
-const captions={move:'Move',hand:'Pan',subject:'Object',wand:'Color',shape:'Shape',brush:'Mask',paint:'Paint'}
+export const keys={v:'move',h:'hand',w:'subject',a:'wand',l:'shape',q:'retouch',b:'brush',p:'paint',t:'text'}
+const captions={move:'Move',hand:'Pan',subject:'Object',wand:'Color',shape:'Shape',retouch:'Retouch',brush:'Mask',paint:'Paint'}
 export const isSelection=tool=>['subject','wand','shape','brush'].includes(tool)
 export const supportsMask=(layer,tool)=>layer.type==='image'||['fill','adjustment','text'].includes(layer.type)&&['brush','shape'].includes(tool)
 
@@ -30,8 +30,8 @@ const grip=name=>`<i data-grip="${name}"></i>`
 export function shell(name){
   const tools=Object.entries(toolNames).map(([tool,title])=>{
     const key=Object.keys(keys).find(key=>keys[key]===tool)
-    const button=action(tool,title+' ('+key.toUpperCase()+')',({move:'pointer',shape:'marquee'})[tool]||tool,captions[tool])
-    return (['subject','brush'].includes(tool)?line:'')+button+
+    const button=action(tool,title+' ('+key.toUpperCase()+')',({move:'pointer',shape:'marquee',retouch:'repair'})[tool]||tool,captions[tool])
+    return (['subject','retouch'].includes(tool)?line:'')+button+
       (tool==='brush'?action('eraser','Erase on the selected layer (E)','eraser','Erase'):'')
   }).join('')
   return `<div class="cp-top">
@@ -59,6 +59,10 @@ export function shell(name){
       <div id="cp-page">
         <canvas id="cp-canvas" role="img" aria-label="Composite image"></canvas>
         <div id="cp-tint" hidden></div>
+        <svg id="cp-retouch-mark" hidden aria-hidden="true" fill="none" stroke-linecap="round">
+          <path stroke="var(--accent)" opacity=".56"/>
+          <g hidden stroke="white" stroke-width="1.5"><circle r="7"/><path d="M-11 0h7M4 0h7M0-11v7M0 4v7"/></g>
+        </svg>
         <div id="cp-frame" hidden>
           ${['nw','ne','se','sw','rotate'].map(grip).join('')}
         </div>

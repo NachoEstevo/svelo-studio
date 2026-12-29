@@ -23,7 +23,11 @@ const paths=[...html,'/robots.txt','/sitemap.xml','/llms.txt','/llms-full.txt','
   '/render/compose/group-mask.js','/render/compose/preview-space.js','/render/compose/effects.js',
   '/render/compose/psd.js','/render/compose/psd-writer.js','/ui/compose/psd.js',
   '/lib/compose/heal.js','/lib/compose/storage.js','/lib/wire-snap.js',
-  '/lib/subject-worker.js','/lib/subject-refine.js','/lib/compose/document.js']
+  '/ui/patch.js','/ui/panel.js','/ui/shell.js','/ui/develop-search.js','/ui/optics.css','/ui/mobile.css','/ui/points.css',
+  '/ui/compose/retouch.js','/ui/compose/search.js','/lib/compose/retouch.js','/lib/compose/repair.js',
+  '/lib/compose/groups.js','/lib/compose/document-layer.js','/lib/compose/linked.js','/lib/wire-signal.js',
+  '/render/compose/retouch.js','/render/compose/retouch-worker.js','/render/patch.js','/render/pipeline.js',
+  '/lib/subject-box.js','/lib/selection-model.js','/lib/subject-worker.js','/lib/subject-refine.js','/lib/compose/document.js']
 
 function request(url,method='HEAD') {
   return fetch(url,{method,redirect:'manual',signal:AbortSignal.timeout(20000)})

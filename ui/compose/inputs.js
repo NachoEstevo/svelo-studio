@@ -112,9 +112,14 @@ export function bindInputs(s){
       e.preventDefault()
       return s.command('sample-'+($('cp-inspector').querySelector('[data-field=color]')?'color':'paintColor'))
     }
-    if(!mod&&['brush','paint'].includes(s.tool)&&['[',']'].includes(key)){
+    if(!mod&&['brush','paint','retouch'].includes(s.tool)&&['[',']'].includes(key)){
       e.preventDefault()
       s.board.cursor.resize(key==='['?-4:4)
+      return
+    }
+    if(!mod&&!e.altKey&&s.tool==='retouch'&&(key==='q'||key==='escape')&&!s.focus){
+      e.preventDefault()
+      if(!e.repeat)s.command(s.pickingSource&&key==='escape'?'patch-source':'move')
       return
     }
     const shortcuts=mod?{...actions,j:'copy',o:'open',g:'group'}:

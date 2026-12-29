@@ -12,7 +12,7 @@ export function composeSearch(s){
         tags:'borrar eraser hide pixels transparent',run:()=>s.command('eraser')})
     }
     if(isSelection(id)&&!supportsMask(s.layer,id))continue
-    const tags=({subject:repair?'subject people':'subject people erase remove object borrar objeto',wand:'wand',shape:'lasso rectangle ellipse',hand:'hand'})[id]
+    const tags=({subject:repair?'subject people':'subject people erase remove object borrar objeto',wand:'wand',shape:'lasso rectangle ellipse',hand:'hand',retouch:'patch heal clone wires cable retoque reparar'})[id]
     items.push({label:toolNames[id]||'Add text',tags,key:key.toUpperCase(),run:()=>s.command(id)})
   }
   for(const [id,label,key] of [

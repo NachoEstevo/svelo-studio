@@ -1,9 +1,12 @@
+import {retouchPanel} from './retouch.js'
+import {pick} from './layers.js'
 import {canRepair} from '../../lib/compose/repair.js'
 import {$,escape,modKey} from '../shell.js'
 import {action,isSelection,options,toolNames} from './shell.js'
 import {textStyleDefaults,clipping,clippedPhoto} from '../../lib/compose/document.js'
 
 const labels={
+  patchSize:'Width',patchFeather:'Feather',patchOpacity:'Opacity',patchMatch:'Match color',
   brightness:'Brightness',contrast:'Contrast',saturation:'Saturation',blur:'Blur',
   x:'X',y:'Y',scale:'Scale %',rotation:'Angle °',size:'Size px',weight:'Weight',lineHeight:'Leading',
   tracking:'Tracking',tolerance:'Tolerance',radius:'Size',hardness:'Hardness',flow:'Opacity',edge:'Radius',
@@ -164,12 +167,12 @@ function selection(s){
 
 export function inspector(s){
   const el=$('cp-inspector'),l=s.layer
-  const selecting=isSelection(s.tool)||s.tool==='paint'
+  const retouch=s.tool==='retouch',selecting=retouch||isSelection(s.tool)||s.tool==='paint'
   const toolTitle=s.activeTool==='eraser'?'Eraser':toolNames[s.tool]
   const title=selecting?toolTitle:l.smartId?'Smart Text':l.paint?'Paint layer':names[l.type]
-  const target=s.tool==='brush'||s.tool==='paint'?`<small title="${escape(l.name)}">${escape(l.name)}</small>`:''
+  const target=retouch||s.tool==='brush'||s.tool==='paint'?`<small title="${escape(l.name)}">${escape(l.name)}</small>`:''
   const id=l.id+'/'+s.activeTool,scroll=el.dataset.id===id?el.scrollTop:0
-  const body=l.locked?`<p>Unlock this layer to edit it.</p>${action('lock','Unlock layer','unlock','Unlock layer','outline')}`:
+  const body=retouch?retouchPanel(s,range):l.locked?`<p>Unlock this layer to edit it.</p>${action('lock','Unlock layer','unlock','Unlock layer','outline')}`:
     !l.visible?`<p>This layer is hidden.</p>${action('show','Show layer','eye','Show layer','outline')}`:
       l.folders?.some(f=>!f.visible||!f.opacity)?'<p>This group is hidden. Check its visibility and opacity in Layers.</p>':
       s.tool==='paint'?paintSettings(s.prefs):selecting?selection(s):properties(s)
@@ -177,6 +180,7 @@ export function inspector(s){
     action('size','Canvas size','crop','Canvas')}</div><div class="cp-fields">${body}</div>`
   el.dataset.id=id
   el.scrollTop=scroll
+  if(retouch)el.querySelector('[data-cmd="patch-source"]')?.setAttribute('aria-pressed',!!s.pickingSource)
   for(const button of el.querySelectorAll('.cp-brush-tabs button'))button.setAttribute('aria-pressed',button.classList.contains('active'))
   el.querySelectorAll('details').forEach(item=>item.ontoggle=()=>{
     if(item.isConnected)s.sections[item.dataset.section]=item.open
@@ -188,6 +192,7 @@ export function bindInspector(s){
   let group
   el.oninput=e=>{
     const f=e.target,{field,pref}=f.dataset
+    if(f.id==='cp-retouch-photo'&&f.value)return pick(s,f.value)
     if(!field&&!pref)return
     const n=f.type==='number'||f.type==='range'
     let value=n?f.valueAsNumber:f.type==='checkbox'?f.checked:f.value
@@ -196,6 +201,10 @@ export function bindInspector(s){
     if(out?.tagName==='OUTPUT')out.textContent=value+(out.dataset.unit||'')
     if(pref){
       s.prefs[pref]=value
+      if(pref==='patchSize')s.board.cursor.sync()
+      if((pref==='patchSize'||pref==='patchSnap')&&$('cp-snap-width')){
+        $('cp-snap-width').hidden=!s.prefs.patchSnap||s.prefs.patchSize<=16
+      }
       if(pref==='kind'||pref==='shape')inspector(s)
       return
     }

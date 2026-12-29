@@ -26,7 +26,7 @@
 .cp-rail button.active{background:color-mix(in srgb,var(--accent) 18%,transparent)}
 @media(min-width:761px) and (min-height:660px){
   #compose .cp-rail{gap:clamp(1px,calc(2vh - 13px),5px);padding:10px 0}
-  #compose .cp-rail button{flex-direction:column;gap:3px;width:calc(var(--cp-rail) - 8px);height:clamp(42px,calc(7vh - 4px),54px)}
+  #compose .cp-rail button{flex-direction:column;gap:3px;width:calc(var(--cp-rail) - 8px);height:clamp(40px,calc(6.8vh - 5px),54px)}
   #compose .cp-rail button span{display:block;font-size:10.5px;font-weight:580;line-height:1.1}
   .cp-rail .divider{margin:2px 0}
 }
@@ -40,6 +40,10 @@
 #cp-board:is([data-tool=hand],.cp-hand){cursor:grab}
 #cp-board.cp-panning{cursor:grabbing}
 #cp-board:is([data-tool=brush],[data-tool=paint]):not(.cp-hand){cursor:none}
+#cp-board[data-tool=retouch]:not(.cp-hand):has(#cp-cursor:not([hidden])){cursor:none}
+#cp-retouch-mark{position:absolute;pointer-events:none;overflow:hidden}
+#cp-retouch-mark g{filter:drop-shadow(0 1px 1px #000)}
+#cp-retouch-mark [hidden],#cp-retouch-mark[hidden]{display:none}
 #cp-page,.cp-pick i,.cp-out-swatch{
   background-color:#292b2f;background-image:conic-gradient(#36383c 25%,transparent 0 50%,#36383c 0 75%,transparent 0);
   background-size:20px 20px
@@ -124,6 +128,7 @@
 }
 @media(min-width:380px) and (max-width:760px) and (min-height:551px),(min-width:380px) and (max-width:559px){
   .cp-rail button span{display:block;font-size:10px;line-height:1.1}
+  .cp-rail button{min-width:max-content}
   .cp-rail button .i{width:18px;height:18px}
 }
 @media(max-width:540px){

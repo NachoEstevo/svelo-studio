@@ -1,19 +1,22 @@
+import {canRetouch} from '../../lib/compose/repair.js'
 import {$} from '../shell.js'
 import {wheelSize} from '../wheel.js'
 
-// A brush is measured in screen pixels. Changing its diameter only updates
-// the cursor and the existing slider, never the compositor or layer history.
+// Retouch uses layer pixels. Paint and mask brushes use screen pixels.
+// Resizing only updates the cursor and slider, leaving layer history intact.
 export function brushCursor(s,board){
   const ring=$('cp-cursor'),badge=$('cp-diameter')
   let point,timer,slider,precise
-  const field=()=>s.tool==='brush'?'radius':s.tool==='paint'?'paintSize':null
+  const field=()=>s.tool==='brush'?'radius':s.tool==='paint'?'paintSize':
+    s.tool==='retouch'&&canRetouch(s.doc)?'patchSize':null
+  const diameter=size=>s.tool==='retouch'?Math.max(3,size*s.board.view.k*s.layer.scale):size
   function dismiss(){
     clearTimeout(timer)
     badge.hidden=true
   }
   s.signal.addEventListener('abort',dismiss)
   function sync(){
-    const size=s.prefs[field()]
+    const size=diameter(s.prefs[field()])
     const hidden=!size||!point||board.classList.contains('cp-hand')||s.picker?.active
     if(ring.hidden!==!!hidden)ring.hidden=!!hidden
     if(ring.hidden)return
@@ -42,7 +45,7 @@ export function brushCursor(s,board){
     sync()
     const size=s.prefs[key]
     const x=point?.x??w/2,y=point?.y??h-10
-    const gap=point?size/2+10:0
+    const gap=point?diameter(size)/2+10:0
     badge.textContent=size+' px'
     badge.style.left=Math.max(38,Math.min(w-38,x))+'px'
     badge.style.top=Math.max(6,Math.min(h-32,y-gap>=32?y-gap-26:y+gap))+'px'

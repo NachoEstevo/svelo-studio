@@ -92,6 +92,13 @@ float patchDistance(int index,int count,vec2 p,float radius,out vec2 normal,out 
 
 vec4 patchRead(vec2 p) {
     if(any(lessThan(p,vec2(0.))) || any(greaterThan(p,sourceSize))) return vec4(0.);
+#ifdef PATCH_SECOND_WINDOW
+    vec2 q=p-sampleRect.xy;
+    if(all(greaterThanEqual(q,vec2(.5))) && all(lessThanEqual(q,sampleRect.zw-.5)))
+        return textureLod(samplePhoto,q/sampleRect.zw,0.);
+    if(sampleRect.z>0. && (any(lessThan(p,sourceRect.xy)) || any(greaterThan(p,sourceRect.xy+sourceRect.zw))))
+        return textureLod(samplePhoto,q/sampleRect.zw,0.);
+#endif
     return textureLod(photo,(p-sourceRect.xy)/sourceRect.zw,0.);
 }
 

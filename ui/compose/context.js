@@ -30,7 +30,7 @@ function actions(s){
     ${item('eraser',layer.paint?'Erase paint':'Erase with mask','eraser',brush,'E')}
     ${mask?item('reveal-brush','Restore with brush','brush',brush):''}
     ${item('brush','Mask brush','mask',brush,'B')}
-    ${canRepair(doc)?item('heal-selection','Heal selection','repair'):''}
+    ${canRepair(doc)?item('heal-selection','Heal selection','repair'):layer.type==='image'&&!layer.paint?item('retouch','Retouch photo','repair',blocked,'Q'):''}
     <hr role="separator">
     ${item('rename','Rename…','rename')}
     ${item('copy',copy,'copy',doc.layers.length+(linked?2:1)>maxLayers,modKey+' J')}

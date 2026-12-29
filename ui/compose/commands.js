@@ -1,3 +1,4 @@
+import {patchCommand} from './retouch.js'
 import {isShown} from '../../lib/compose/document-layer.js'
 import {sourceDialog} from './linked.js'
 import {groupDialog} from './groups.js'
@@ -96,6 +97,7 @@ function help(){
     ['Develop / Compose','Shift C'],['Move / Pan','V / H'],['Pan temporarily','Hold Space'],
     ['Zoom / Fit','+ − / 0'],['Focus mode','F'],['Add text','T'],['Sample a color','I'],
     ['Object / Color selection','W / A'],['Shapes, lasso & gradients','L'],['Mask brush / Paint','B / P'],
+    ['Retouch','Q'],['Set Heal or Clone source','Alt/Option + click'],
     ['Eraser','E'],['Resize brush or eraser','Alt/Option + scroll · [ ]'],['Reverse brush','Alt/Option + drag'],
     ['Zoom with any tool',modKey+' + scroll'],['Layer actions','Right click · Shift F10'],
     ['Show selection','O'],['Move layer','Arrows · Shift for 10 px'],
@@ -116,7 +118,8 @@ export function command(s,cmd){
     }
     if(!isSelection(s.tool))s.setTool('brush')
   }
-  if(s.focus&&(['text','edit-text','smart-text','paint','brush','eraser','reveal-brush','shape','subject','wand','fill','adjustment','new-paint'].includes(cmd)))s.command('focus')
+  if(s.focus&&(['retouch','text','edit-text','smart-text','paint','brush','eraser','reveal-brush','shape','subject','wand','fill','adjustment','new-paint'].includes(cmd)))s.command('focus')
+  if(cmd.startsWith('patch-'))return patchCommand(s,cmd.slice(6))
   if(Object.hasOwn(toolNames,cmd)){
     if(isSelection(cmd)&&!supportsMask(l,cmd))return notify('Select a photo layer first.')
     if(cmd==='subject')s.prefs.kind='subject'

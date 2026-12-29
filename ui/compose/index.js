@@ -1,5 +1,6 @@
 import {$,escape,modal,notify} from '../shell.js'
 import {activeLayer,createHistory,createDocument,updateLayer,openComposition} from '../../lib/compose/document.js'
+import {retouchSession} from '../../lib/compose/retouch.js'
 import {quickRaw} from './progressive.js'
 import {autoSave} from './save.js'
 import {prepare,discardUnused,developedLayer} from './media.js'
@@ -58,7 +59,9 @@ function workspace(ctx,root,signal){
   const sources=new Map()
   const s={
     root,ctx,sources,signal,sections:{},tool:'move',snap:true,
-    prefs:{erase:true,radius:46,hardness:80,flow:100,tolerance:16,contiguous:true,kind:'subject',combine:'replace',edge:3,
+    retouch:retouchSession(signal),
+    prefs:{patchMode:'auto',patchLine:false,patchSize:12,patchFeather:24,patchOpacity:100,patchMatch:85,patchSnap:false,
+      erase:true,radius:46,hardness:80,flow:100,tolerance:16,contiguous:true,kind:'subject',combine:'replace',edge:3,
       shape:'rectangle',paintSize:22,paintColor:'#89dfd4',paintOpacity:100,paintErase:false},
     get doc(){return s.transformPreview||s.history.current},
     get layer(){return activeLayer(s.doc)},
@@ -93,6 +96,13 @@ function workspace(ctx,root,signal){
       s.board.cursor.dismiss()
       if(isSelection(s.tool)&&!supportsMask(s.layer,s.tool))s.tool='move'
       if(s.tool==='paint'&&!s.layer.paint)s.tool='move'
+      const retouchLayer=s.tool==='retouch'?s.layer.id:null
+      if(s.retouchLayer!==retouchLayer){
+        s.pickingSource=false
+        s.samplePin=null
+        s.retouch.release()
+        s.retouchLayer=retouchLayer
+      }
       if(!s.layer.mask)s.overlay=false
       for(const btn of root.querySelectorAll('.cp-rail button,[data-cmd="snap"],[data-cmd="focus"]')){
         const key=btn.dataset.cmd

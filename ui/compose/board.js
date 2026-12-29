@@ -5,6 +5,7 @@ import {wheelPixels} from '../wheel.js'
 import {brushCursor} from './brush-cursor.js'
 import {createCompositor,layerBounds} from '../../render/compose/index.js'
 import {tintMask} from '../../lib/compose/selection.js'
+import {syncRetouch} from './retouch.js'
 import {gestures} from './gestures.js'
 import {isSelection} from './shell.js'
 
@@ -82,6 +83,8 @@ export function createBoard(s){
       transform:'translate(-50%,-50%) rotate('+l.rotation+'deg)'}
     frame.hidden=s.tool!=='move'||l.type==='adjustment'||l.locked||!isShown(l)||s.focus
     Object.assign(frame.style,pos)
+    syncRetouch(s,pos,scale)
+    if(s.tool==='retouch')cursor.sync()
     tint.hidden=!showOverlay()||!(s.stroke||l.mask)||!isShown(l)
     if(!tint.hidden){
       if(tinted!==l.mask||s.stroke){
@@ -174,7 +177,7 @@ export function createBoard(s){
     e.preventDefault()
     if(s.dragging||s.busy)return
     const delta=wheelPixels(e)
-    if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&(s.tool==='brush'||s.tool==='paint')){
+    if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&(s.tool==='brush'||s.tool==='paint'||s.tool==='retouch')){
       if(!delta||cursor.resize(0,delta,position(e)))return
     }
     if(e.altKey||e.ctrlKey||e.metaKey||Math.abs(delta)>=40){

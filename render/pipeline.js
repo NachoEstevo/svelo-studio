@@ -81,7 +81,7 @@ export function createTarget(gl, floating=false) {
   }
 }
 
-export function createPipeline(gl, engine) {
+export function createProgram(gl, vertex, fragment) {
   const program = gl.createProgram()
   const vert = compile(gl, program, gl.VERTEX_SHADER, vertex)
   const frag = compile(gl, program, gl.FRAGMENT_SHADER, fragment)
@@ -98,6 +98,11 @@ export function createPipeline(gl, engine) {
     u[name.replace('[0]', '')] = gl.getUniformLocation(program, name)
   }
   gl.uniform1i(u.photo, 0)
+  return {program,u}
+}
+
+export function createPipeline(gl, engine) {
+  const {program,u}=createProgram(gl,vertex,fragment)
   gl.uniform1i(u.colors, 1)
   gl.activeTexture(gl.TEXTURE1)
   const lattice = createTexture(gl, gl.TEXTURE_3D)
