@@ -13,6 +13,7 @@ import {createRequire} from 'node:module'
 import {readFileSync,mkdirSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
+import {streetInput} from './compose-street-input.mjs'
 import {lineScorer} from './compose-geometry-score.mjs'
 import {samples} from './compose-street-samples.mjs'
 
@@ -41,34 +42,8 @@ if(neutral)assert.ok(modes.includes('generate'),'STREET_NEUTRAL requires Generat
 
 async function measure({id,polygons,shift,modes,save,offset}){
   const {repair}=await import('/render/compose/heal-patch.js')
-  const image=await createImageBitmap(await (await fetch('/street/'+id)).blob())
-  const {width,height}=image
-  const canvas=document.createElement('canvas')
-  canvas.width=width
-  canvas.height=height
-  const ctx=canvas.getContext('2d',{willReadFrequently:true})
-  ctx.drawImage(image,0,0)
-  image.close()
-  const clean=ctx.getImageData(0,0,width,height)
-  const pixels=clean.data.slice(),source={width,height,max:255,pixels}
-  ctx.clearRect(0,0,width,height)
-  for(const polygon of polygons){
-    ctx.beginPath()
-    for(let i=0;i<polygon.length;i+=2)ctx.lineTo(polygon[i]+shift,polygon[i+1])
-    ctx.fill()
-  }
-  const alpha=ctx.getImageData(0,0,width,height).data
-  const mask={...source,pixels:alpha}
-  const inside=[]
-  for(let i=0;i<alpha.length;i+=4){
-    alpha[i+3]=alpha[i+3]>=128?255:0
-    if(!alpha[i+3])continue
-    inside.push(i)
-    if(shift){
-      pixels[i]=pixels[i+2]=255
-      pixels[i+1]=0
-    }
-  }
+  const {source,mask,clean,inside}=await window.streetInput({id,polygons,shift})
+  const {width,height,pixels}=source,alpha=mask.pixels
   const line=shift&&window.lineScorer(clean,alpha,inside)
   const preview=document.createElement('canvas')
   preview.width=0
@@ -192,6 +167,7 @@ try{
     await route.fulfill({response,body})
   })
   await page.goto(origin+'/credits/')
+  await page.addScriptTag({content:'window.streetInput='+streetInput.toString()})
   await page.addScriptTag({content:'window.lineScorer='+lineScorer.toString()})
   if(modes.includes('generate'))await page.addScriptTag({url:'/assets/subject/tflite_web_api_cc_simd.js'})
   await page.route(origin+'/street/*',route=>{

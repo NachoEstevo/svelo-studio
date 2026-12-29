@@ -12,7 +12,7 @@ wasm.__wasm_call_ctors?.()
 const w=112,h=152,left=29,span=51,top=12,rows=128,center=76,pitch=24
 const n=w*h,scratch=8*h,ptr=wasm.blood_alloc(9*n+8*scratch,16)>>>0
 assert.ok(ptr)
-function trace({deep=false,transpose=false,scale=1,shift=0,flat=false,split=false,noise=false,transparent=false}={}){
+function trace({deep=false,two=false,transpose=false,scale=1,shift=0,flat=false,split=false,noise=false,transparent=false}={}){
   const unit=deep?257:1,Type=deep?Uint16Array:Uint8Array
   const data=new Type(wasm.memory.buffer,ptr,4*n)
   const mask=new Uint8Array(wasm.memory.buffer,ptr+8*n,n)
@@ -24,7 +24,8 @@ function trace({deep=false,transpose=false,scale=1,shift=0,flat=false,split=fals
   const truth=new Type(4*n)
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     const i=index(x,y),t=(x-left+2)/(span+3)
-    const u=center+(y-center-t*shift)/(1+t*(scale-1))
+    const move=two?(y<center?-4:5):shift
+    const u=center+(y-center-t*move)/(1+t*(scale-1))
     const value=flat?120:Math.cos(2*Math.PI*u/pitch)>0?216:36
     const hidden=x>=left&&x<left+span&&y>=top&&y<top+rows
     mask[i]=hidden&&!(split&&x===52)?1:0
@@ -55,10 +56,17 @@ function trace({deep=false,transpose=false,scale=1,shift=0,flat=false,split=fals
       }
     }
   }
-  return {status,fit:[lines[7],lines[15],lines[23]],rgb,right,error:error/count}
+  return {status,fit:[lines[7],lines[15],lines[23]],second:[lines[31],lines[39]],rgb,right,error:error/count}
 }
 for(const deep of [false,true]){
   const depth=deep?'16-bit':'8-bit'
+  test(depth+' two distinct families of rails support opposing slopes',()=>{
+    const result=trace({deep,two:true})
+    assert.equal(result.second[0],1)
+    assert.deepEqual([result.fit[1],result.second[1]].sort((a,b)=>a-b),[-4,5])
+    assert.ok(result.error<47)
+    assert.deepEqual(trace({deep,two:true,transpose:true}),result)
+  })
   test(depth+' parallel and sloping rails keep their spacing',()=>{
     for(const shift of [0,6,-6]){
       const result=trace({deep,shift})

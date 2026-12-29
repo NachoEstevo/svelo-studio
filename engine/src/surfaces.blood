@@ -11,16 +11,19 @@ priv fn direction_penalty(bytes: [u8], words: [u16], a: u64, b: u64,
     let r = (surface_sample(bytes,words,4*a)-surface_sample(bytes,words,4*b)).abs()
     let g = (surface_sample(bytes,words,4*a+1)-surface_sample(bytes,words,4*b+1)).abs()
     let blue = (surface_sample(bytes,words,4*a+2)-surface_sample(bytes,words,4*b+2)).abs()
-    let contrast = (r+2.0*g+blue)/(384.0*unit)
-    1.0+contrast*contrast
+    let contrast = (r+2.0*g+blue)/(232.0*unit)
+    // Even a high-contrast intact island must anchor its immediate neighbor.
+    (1.0+contrast*contrast).min(5.5)
 }
 
 // A two-pixel average protects the color. Carry a bounded amount of
 // transverse detail into the first few pixels of a rail or window frame.
 // Every tap must be original, including the taps adjacent to another run.
 priv fn read_boundary(bytes: [u8], words: [u16], mask: [u8], p: u64, q: u64,
-    stride: u64, unit: f32, mut cache: [f32], at: u64) {
+    stride: u64, wide: bool, unit: f32, mut cache: [f32], at: u64) {
     let intact = mask[p-stride] == 0 && mask[p+stride] == 0
+    let far = intact && wide && mask[p-2*stride] == 0 && mask[p+2*stride] == 0 &&
+        mask[p-3*stride] == 0 && mask[p+3*stride] == 0
     for k in 0..3 {
         let v = surface_sample(bytes,words,4*p+k)
         cache[at+k] = if mask[q] != 0 { v } else { (v+surface_sample(bytes,words,4*q+k))*0.5 }
@@ -30,6 +33,12 @@ priv fn read_boundary(bytes: [u8], words: [u16], mask: [u8], p: u64, q: u64,
             let r = surface_sample(bytes,words,4*(p+stride)+k)
             d = (v-0.5*(l+r)).clamp(-28.0*unit,28.0*unit)
         }
+        if far {
+            let l = surface_sample(bytes,words,4*(p-3*stride)+k)
+            let r = surface_sample(bytes,words,4*(p+3*stride)+k)
+            let band = (v-0.5*(l+r)-d).clamp(-32.0*unit,32.0*unit)
+            d += 0.70*band
+        }
         cache[at+3+k] = d
     }
 }
@@ -38,8 +47,12 @@ priv fn read_boundary(bytes: [u8], words: [u16], mask: [u8], p: u64, q: u64,
 // contrast penalty. Cache them once per run, independent of its length.
 priv fn cache_run(bytes: [u8], words: [u16], mask: [u8], a: u64, b: u64,
     step: u64, stride: u64, unit: f32, mut cache: [f32], at: u64) {
-    read_boundary(bytes,words,mask,a,a-step,stride,unit,mut cache,at)
-    read_boundary(bytes,words,mask,b,b+step,stride,unit,mut cache,at+6)
+    let w = step*stride
+    let coord = if step == 1 { a/w } else { a%w }
+    let limit = if step == 1 { mask.len()/w } else { w }
+    let wide = coord >= 3 && coord+3 < limit
+    read_boundary(bytes,words,mask,a,a-step,stride,wide,unit,mut cache,at)
+    read_boundary(bytes,words,mask,b,b+step,stride,wide,unit,mut cache,at+6)
     cache[at+12] = direction_penalty(bytes,words,a,b,unit)
 }
 
@@ -53,7 +66,7 @@ priv fn boundary(cache: [f32], i: u64, detail: f32) -> f32 {
 @export("anchor_surfaces")
 pub fn anchor_surfaces(mut bytes: [u8], mut words: [u16], mask: [u8], width: u32,
     left: u32, top: u32, span: u32, rows: u32,
-    grid: [u8], probabilities: [f32], mut links: [u32], mut cache: [f32]) -> i32 {
+    grid: [u8], probabilities: [f32], mut links: [u32], mut cache: [f32], amount: f32) -> i32 {
     let w = width.to_u64()
     if w == 0 || mask.len()%w != 0 { return 0 }
     let h = mask.len()/w
@@ -66,6 +79,8 @@ pub fn anchor_surfaces(mut bytes: [u8], mut words: [u16], mask: [u8], width: u32
     if size != 4*mask.len() || x < 2 || y < 2 || x+n+2 > w || end+2 > h ||
         grid.len() != w+h || probabilities.len() != 1024 || links.len() != 2*n || cache.len() != 13*(n+1) { return 0 }
     let unit: f32 = if deep { 257.0 } else { 1.0 }
+    // A cached caller may still omit this trailing argument.
+    let texture: f32 = if amount >= 0.0 && amount <= 2.0 { amount } else { 1.0 }
     for u in 0..n {
         links[2*u] = top-1
         links[2*u+1] = top
@@ -105,11 +120,11 @@ pub fn anchor_surfaces(mut bytes: [u8], mut words: [u16], mask: [u8], width: u32
             if s >= probabilities.len() { return 0 }
             let wx = (1.0/dx+1.0/ex)/cache[12]
             let wy = (1.0/dy+1.0/ey)/cache[col+12]
-            let strength = 0.60+0.40*(probabilities[s+1]+probabilities[s+2])
-            let gain = strength*((24.0-near)/12.0).min(1.0)/(0.16+wx+wy)
+            let strength = 0.83+0.17*(probabilities[s+1]+probabilities[s+2])
+            let gain = strength*((24.0-near)/12.0).min(1.0)/(0.07+wx+wy)
             let ax = wx*ex/(dx+ex)
             let ay = wy*ey/(dy+ey)
-            let detail = 1.45*((18.0-near)/10.0).clamp(0.0,1.0)
+            let detail = texture*(0.44+0.18*near).min(1.58)*((18.0-near)/10.0).clamp(0.0,1.0)
             for k in 0..3 {
                 let color = boundary(cache,k,detail)*ax+boundary(cache,k+6,detail)*(wx-ax)+
                     boundary(cache,col+k,detail)*ay+boundary(cache,col+k+6,detail)*(wy-ay)

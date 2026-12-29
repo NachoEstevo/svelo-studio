@@ -40,7 +40,7 @@ pub fn match_patch(bytes: [u8], words: [u16], offsets: [u32], taps: [f64],
         // Minimize over every possible remaining RGB difference. For
         // weighted sum S so far and unseen weight W, the lowest possible
         // final error is cost - |S|²/(total/0.4 - W). Update that divisor
-        // as taps become known and check the bound every eight samples.
+        // as taps become known and check after four samples, then every eight.
         let denom = 1.5*total
         for j in 0..offsets.len() {
             let k = start+offsets[j].to_u64()
@@ -63,7 +63,7 @@ pub fn match_patch(bytes: [u8], words: [u16], offsets: [u32], taps: [f64],
             blue += c*weight
             cost += weight*(a*a+b*b+c*c)
             denom += weight
-            if j%8 == 7 && (cost-cutoff)*denom > red*red+green*green+blue*blue {
+            if j%8 == 3 && (cost-cutoff)*denom > red*red+green*green+blue*blue {
                 skip = true
                 break
             }

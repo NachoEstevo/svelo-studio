@@ -39,7 +39,7 @@ export function prepareGenerator(){
   return session??=Promise.all([reconstructionEngine(),modelRunner(base,'reconstruct')])
 }
 
-export async function generate(pixels,holes,box,count){
+export async function generate(pixels,holes,box,count,variation='natural'){
   const [engine,runner]=await prepareGenerator()
   const {width,height,w,h}=box,x=box.left-box.x,y=box.top-box.y
   const size=Math.max(width,height)
@@ -47,6 +47,7 @@ export async function generate(pixels,holes,box,count){
   const input=engine.pack(pixels,holes,width,view)
   const rgb=engine.unpack(infer(runner,input),{x,y,w,h},view)
   const scene=sceneMap(runner.output(1),view,width,height)
+  scene.variation=variation
   const max=pixels.BYTES_PER_ELEMENT===1?255:65535
   for(let j=0,q=0;j<h;j++)for(let i=0;i<w;i++,q+=3){
     const p=(y+j)*width+x+i

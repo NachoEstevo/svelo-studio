@@ -71,6 +71,10 @@ export function matchWorkspace(wasm,maxSide) {
     for(let i=-reach;i<=reach;i+=stride){
       axis.push(.44+.35*Math.abs(i)/reach,.65+.28*Math.abs(i)/reach)
     }
+    // Evaluate the nearest plausible donors first. A good early score
+    // tightens Blood's exact rejection bound for the remaining proposals.
+    const order=Array.from({length:axis.length/2},(_,j)=>j)
+    if(patch)order.sort((a,b)=>axis[2*a]-axis[2*b])
     const n=Math.min(pool.length,scene?SCENE_RANDOM:RANDOM)
     // Semantic scores let the search rely more on the prediction and
     // aligned proposals, with fewer random locations to score per cell.
@@ -125,12 +129,13 @@ export function matchWorkspace(wasm,maxSide) {
         add(center+d,.48)
       }
       // Search along both axes for aligned road markings and masonry.
-      for(let i=-reach,j=0;i<=reach;i+=stride,j+=2){
+      for(let k=0;k<order.length;k++){
+        const j=2*order[k],i=order[k]*stride-reach
         if(x+i>=0&&x+i<width)add(center+i,axis[j])
         add(center+width*i,axis[j+1])
       }
       // The stratified pool is already checked against the complete mask.
-      let seed=center
+      let seed=scene?.variation==='detail'?center^0x94d29:scene?.variation==='soft'?center^0x5b3a1:center
       for(let i=0;i<n;i++){
         seed=(Math.imul(seed,1664525)+1013904223)>>>0
         const q=pool[Math.floor((i+seed/4294967296)*pool.length/n)]
