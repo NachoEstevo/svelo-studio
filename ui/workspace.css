@@ -53,7 +53,16 @@ button .i{transition:transform .15s ease}
 @keyframes reveal{from{opacity:.65;transform:translateY(-3px)}to{opacity:1;transform:none}}
 .brand:before{content:"";background:url('../assets/seta.png') center/contain no-repeat;width:32px;aspect-ratio:1}
 #panel-title h2{letter-spacing:-.5px}
-#panel-title #auto{border-color:#47494d;gap:6px;padding:0 12px;border-radius:18px;font-weight:600}
+#panel-title #open-retouch{color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent);border-color:transparent}
+#panel-title #open-retouch:hover{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+#panel-title :is(#auto,#open-retouch){
+  font-size:12px;min-height:28px;border-color:#47494d;gap:6px;padding:0 12px;border-radius:18px;font-weight:600
+}
+@media(max-width:1100px),(max-height:550px){
+  #panel-title:has(#open-retouch){gap:4px}
+  #panel-title :is(#open-retouch,#auto){padding-inline:7px;gap:4px}
+  #panel-title :is(#inspect,#reset){padding:0;width:26px}
+}
 .i-meter{stroke-width:1.9}
 #zoom-label{font-variant-numeric:tabular-nums}
 .zoom-choice:focus-within{outline:2px solid var(--accent);border-radius:15px}

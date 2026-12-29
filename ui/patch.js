@@ -69,7 +69,17 @@ export function patchPanel(area,ctx,current,update) {
       update()
     }})
   if(active&&target.mode==='auto'){
-    choose.insertAdjacentHTML('beforeend','<label><input id="patch-snap" type="checkbox"> Snap new strokes to wires</label>')
+    choose.insertAdjacentHTML('beforeend',`<div class="row wire-options">
+      <label><input id="patch-snap" type="checkbox"> Snap to wires</label>
+      ${button('wire-preset','Start a new 8 px line with wire snapping','','Wire preset','outline')}
+    </div>`)
+    choose.querySelector('#wire-preset').onclick=()=>{
+      ctx.healIndex=-1
+      ctx.patchSource=null
+      ctx.patchLine=ctx.snapWire=true
+      Object.assign(preset(ctx),defaults,{radius:Math.min(100,8/px)})
+      ctx.refresh()
+    }
     const snap=choose.querySelector('#patch-snap')
     snap.checked=!!ctx.snapWire
     snap.onchange=()=>{ctx.snapWire=snap.checked;ctx.refresh()}
