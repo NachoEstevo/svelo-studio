@@ -7,8 +7,11 @@
 | Area | Workflow | Check |
 | --- | --- | --- |
 | [Compose](compose.md) | Switch with Shift C. Mix up to 64 photo, paint, text, fill and adjustment layers. Use gradients, outlines and shadows. [Clip a photo into editable text](https://svelo.nachoestevo.com/?example=type). | [Layer rendering](compose-render.md) covers all 16 blend modes, clipping pairs, cancellation, transparent edges and banded PNG export up to 100 MP. |
+| [Progressive RAW](compose-document.md#start-editing-while-the-raw-develops) | Edit on a full-size canvas while the original PNG16 is prepared in a worker. | First-frame pixels, immediate edits, full-depth layer data, archive, undo and reload on two camera files. |
+| [Live P3](compose-render.md) | Match the Develop space, including GPU effects, blend previews and masks. | Two color patches, tagged uploads and synchronized drag tests in Chrome and WebKit. |
+| [Layered PSD](compose-psd.md) | Download visible pixel layers with a tagged sRGB profile and a merged image. | Read layer records, transparency, Unicode and ICC data independently. |
 | [Linear export](compose-deep.md) | Inspect linear blending and export an sRGB or Display P3 PNG at 16 bits per channel. | Test all 65,536 codes, translucent pixels, clipping, 16 blend modes and the color-managed comparison in Chrome and WebKit. |
-| [Groups and linked photos](compose-document.md) | Group up to four levels, mask an adjustment, compare a Develop revision and update one or more copies. | Protect masks on changed crops, preserve locked layers and test archive storage, undo, reload and mobile layout. |
+| [Groups and linked photos](compose-document.md) | Transform and mask groups up to four levels, mask an adjustment, compare a Develop revision and update one or more copies. | Protect masks on changed crops, preserve locked layers and test archive storage, undo, reload and mobile layout. |
 | [Layer masks](compose-selection.md) | Use High detail up to 3,072 px and 8 MP. Click or box a subject, isolate hair, a face or a landscape region and refine with a brush. Put editable type behind the foreground. Export the cutout or a clipping pair separately. | Compare mask pixels against Develop. [Portrait edge tests](compose-matte.md) cover 100 portraits and 470 scenes. Verify mask coordinates after a flip, touch gestures and local recovery. |
 | [Layer projects](compose-document.md) | Reopen from the library or download a portable composition. Start over with a blank canvas or a fresh Develop rendering. | Reopen a Nikon D810 project, limit decoded previews as the stack grows, preserve fine mask edges, interrupt saves and verify two-tab conflict handling. |
 | [Point Color and Skin](color-science.md) | Choose up to six references. Adjust hue, chroma and lightness in OKLCH, refine the feathered range and limit a correction to a mask. Start with a person's own skin tone. | Red hue wrap, neutrals, skin lightness, same-colored background, independent samples and global LUT round trip. |
@@ -41,7 +44,7 @@
 
 ### Compose priorities
 
-1. **Layer groups.** Add group transforms and group masks. Check isolation when an entire folder moves across a clipping pair. Measure peak memory on physical phones.
+1. **Layer groups.** Extend group masks to painted selections and allow masked adjustments to follow group transforms. Measure peak memory on physical phones.
 2. **Color-managed composition.** Extend the [linear export and preview](compose-deep.md) to layer blur and AVIF inputs. Compare against calibrated P3 displays. Profile interactive editing while retaining the standard fast preview.
 3. **Editable source updates.** A change to crop or lens geometry currently protects the existing mask by placing the new shot separately. Test automatic mask reprojection against hand-aligned revisions before offering it in place.
 4. **Selection detail.** Extend the [portrait measurements](compose-matte.md) to fine branches, reflections and translucent fabric. Measure visible halos and background color spill on both light and dark backdrops at export size.

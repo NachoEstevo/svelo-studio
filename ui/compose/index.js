@@ -1,6 +1,6 @@
 import {$,escape,modal,notify} from '../shell.js'
 import {activeLayer,createHistory,createDocument,updateLayer,openComposition} from '../../lib/compose/document.js'
-import {createCompositor} from '../../render/compose/index.js'
+import {quickRaw} from './progressive.js'
 import {autoSave} from './save.js'
 import {prepare,discardUnused,developedLayer} from './media.js'
 import {createBoard} from './board.js'
@@ -199,14 +199,22 @@ export async function openCompose(ctx,file){
       signal.throwIfAborted()
       let doc=s.storage?.doc
       if(!doc){
-        doc=createDocument(await developedLayer(ctx,ctx.photo,signal,progress))
+        if(!file)doc=await quickRaw(s,signal)
+        doc??=createDocument(await developedLayer(ctx,ctx.photo,signal,progress))
       }
       await Promise.all([document.fonts.ready,prepare(s.sources,doc,signal)])
       s.history=createHistory(doc)
-      s.saver=autoSave(s.storage,status,s.signal)
+      let state,percent=null
+      function show(...args){
+        if(s.signal.aborted)return
+        if(args.length)state=args
+        if(percent===null||state[1])status(...state)
+        else status('RAW · '+Math.min(99,Math.round(percent*100))+'%')
+      }
+      s.progress=f=>{percent=f;show()}
+      s.saver=autoSave(s.storage,show,s.signal)
       if(warning)notify('Local storage unavailable. Download a separate composition. '+warning,7500)
-      status(warning?'Temporary':s.storage?.doc?'Saved locally':'From Develop',warning)
-      s.renderer=createCompositor($('cp-canvas'))
+      show(warning?'Temporary':s.storage?.doc?'Saved locally':'From Develop',warning)
       s.board=createBoard(s)
       s.picker=colorPicker(s)
       bindInspector(s)
@@ -219,6 +227,7 @@ export async function openCompose(ctx,file){
     if(!ready)return
     const closed=new Promise(resolve=>handleExit(s,resolve))
     $('cp-board').focus({preventScroll:true})
+    s.beginRaw?.()
     if(file instanceof Blob)openProject(s,file)
     if(file==='title')s.command('title-example')
     if(file==='type')s.command('type-example')

@@ -1,3 +1,4 @@
+import {originalDocument} from '../../lib/compose/original.js'
 import {layerTree,validateSize,blendModes} from '../../lib/compose/document-layer.js'
 import {typeFrames} from './deep-type.js'
 import {outputSize} from './output.js'
@@ -31,6 +32,7 @@ export async function exportDeep(doc,{maxEdge=0,colorSpace='srgb',signal,onProgr
   signal?.throwIfAborted()
   const message=deepLimit(doc,maxEdge)
   if(message)throw Error(message)
+  doc=await originalDocument(doc,signal)
   const frames=await typeFrames(doc,maxEdge,signal)
   signal?.throwIfAborted()
   const worker=new Worker(new URL('./deep-worker.js',import.meta.url),{type:'module'})

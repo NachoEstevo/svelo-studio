@@ -1,6 +1,6 @@
 import {isShown} from '../../lib/compose/document-layer.js'
 import {$,notify} from '../shell.js'
-import {layerBounds} from '../../render/compose/index.js'
+import {createCompositor,layerBounds} from '../../render/compose/index.js'
 import {tintMask} from '../../lib/compose/selection.js'
 import {gestures} from './gestures.js'
 import {isSelection} from './shell.js'
@@ -25,6 +25,42 @@ export function createBoard(s){
   let raf=0,tinted,lastError
   const paint=()=>{if(!raf)raf=requestAnimationFrame(draw)}
   const showOverlay=()=>s.overlay&&!s.focus&&isSelection(s.tool)
+
+  // Canvas color space is fixed by its first context. Recreate the stage
+  // and cached tiles together when Develop changes mode or Auto follows
+  // the window to a different monitor. Retain sources and history.
+  const display=s.ctx.display
+  let requested
+  function stage(){
+    const wide=display?.mode==='display-p3'||display?.mode==='auto'&&display.wideScreen
+    const colorSpace=wide?'display-p3':'srgb'
+    if(requested===colorSpace)return
+    let canvas=$('cp-canvas')
+    if(requested){
+      const next=canvas.cloneNode(false)
+      canvas.replaceWith(next)
+      canvas.width=0
+      canvas=next
+      s.renderer.dispose()
+    }
+    s.renderer=createCompositor(canvas,{colorSpace})
+    requested=colorSpace
+    const label=$('cp-space')
+    const p3=s.renderer.colorSpace==='display-p3'
+    label.textContent=p3?'P3':'sRGB'
+    label.title=p3?'Display P3 preview'+(display.wideScreen?'':'. This screen may limit some colors.'):
+      wide?'sRGB preview. Display P3 could not be verified.':'sRGB preview'
+    canvas.setAttribute('aria-label','Composite image · '+label.title)
+  }
+  stage()
+  if(display){
+    const previous=display.onchange
+    display.onchange=()=>{
+      previous?.()
+      paint()
+    }
+    s.signal.addEventListener('abort',()=>{display.onchange=previous})
+  }
 
   function sync(){
     const {doc,layer:l}=s
@@ -73,6 +109,7 @@ export function createBoard(s){
       doc={...doc,layers:doc.layers.map(v=>v===l?{...v,mask}:v)}
     }
     try{
+      stage()
       s.renderer.draw(doc,s.sources,{width,height})
       sync()
       lastError=null

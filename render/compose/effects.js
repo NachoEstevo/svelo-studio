@@ -1,4 +1,6 @@
-// Canvas filters differ between engines. Grade premultiplied sRGB channels
+import {p3Transfer} from './preview-space.js'
+
+// Canvas filters differ between engines. Grade premultiplied RGB channels
 // in one pass on both platforms. Separable blur samples premultiplied alpha
 // too, avoiding a dark rim on transparent subjects and letterforms.
 const vertex=`#version 300 es
@@ -13,6 +15,8 @@ in vec2 uv;
 uniform sampler2D photo;
 uniform vec3 grade;
 uniform bool adjustment;
+uniform bool straight;
+uniform vec3 lumaWeights;
 uniform vec2 stepUV;
 uniform float weight[13];
 uniform int radius;
@@ -25,9 +29,9 @@ void main(){
     p+=(texture(photo,uv+offset)+texture(photo,uv-offset))*weight[i];
   }
   vec3 color=(p.rgb*grade.x-.5*p.a)*grade.y+.5*p.a;
-  float luma=dot(color,vec3(.2126,.7152,.0722));
+  float luma=dot(color,lumaWeights);
   vec3 graded=clamp(mix(vec3(luma),color,grade.z),0.,p.a);
-  fragment=adjustment ? vec4(graded/max(p.a,1e-6),1.) : vec4(graded,p.a);
+  fragment=vec4((adjustment||straight)?graded/max(p.a,1e-6):graded,adjustment?1.:p.a);
 }`
 
 function kernel(sigma){
@@ -52,7 +56,7 @@ function texture(gl){
   return t
 }
 
-export function effects(){
+export function effects(colorSpace='srgb'){
   const canvas=document.createElement('canvas')
   const gl=canvas.getContext('webgl2',{antialias:false,depth:false,premultipliedAlpha:true})
   if(!gl)throw Error('Enable WebGL 2 to adjust a layer.')
@@ -72,17 +76,22 @@ export function effects(){
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true)
   const uniform=name=>gl.getUniformLocation(program,name)
   const grade=uniform('grade'),step=uniform('stepUV'),weights=uniform('weight[0]'),radius=uniform('radius')
-  const adjustment=uniform('adjustment')
+  const adjustment=uniform('adjustment'),straight=uniform('straight')
+  const wide=colorSpace==='display-p3'
+  gl.uniform3fv(uniform('lumaWeights'),wide?[.228975,.691739,.079287]:[.2126,.7152,.0722])
   const input=texture(gl),horizontal=texture(gl)
   const target=gl.createFramebuffer()
-  let w,h
+  let w,h,transfer
   function filter(source,layer,sigma){
-    const {width,height}=source
+    const {width,height}=source||canvas
     if(canvas.width!==width)canvas.width=width
     if(canvas.height!==height)canvas.height=height
     gl.viewport(0,0,width,height)
     gl.bindTexture(gl.TEXTURE_2D,input)
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source)
+    if(source&&transfer?.rawInput){
+      const frame=source.getContext('2d').getImageData(0,0,width,height,{colorSpace})
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(frame.data.buffer))
+    }else if(source)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source)
     const kernel1d=kernel(sigma)
     gl.uniform1fv(weights,kernel1d.weights)
     gl.uniform1i(radius,kernel1d.radius)
@@ -96,25 +105,33 @@ export function effects(){
         w=width;h=height
         gl.bindTexture(gl.TEXTURE_2D,input)
       }
+      gl.uniform1i(straight,0)
       gl.uniform3f(grade,1,1,1)
       gl.uniform2f(step,1/width,0)
       gl.drawArrays(gl.TRIANGLES,0,3)
       gl.bindTexture(gl.TEXTURE_2D,horizontal)
       gl.bindFramebuffer(gl.FRAMEBUFFER,null)
     }
+    gl.uniform1i(straight,transfer?1:0)
     gl.uniform2f(step,0,1/height)
     gl.uniform3f(grade,1+(layer.brightness||0)/100,1+(layer.contrast||0)/100,1+(layer.saturation||0)/100)
     gl.drawArrays(gl.TRIANGLES,0,3)
+    const output=transfer?transfer.read(width,height):canvas
     if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('The graphics device could not adjust this layer.')
-    return canvas
+    return output
   }
   function dispose(){
+    transfer?.dispose()
     gl.deleteTexture(input)
     gl.deleteTexture(horizontal)
     gl.deleteFramebuffer(target)
     gl.deleteProgram(program)
     gl.getExtension('WEBGL_lose_context')?.loseContext()
     canvas.width=0
+  }
+  if(wide){
+    try{transfer=p3Transfer(gl,filter)}
+    catch(error){dispose();throw error}
   }
   return {filter,dispose}
 }

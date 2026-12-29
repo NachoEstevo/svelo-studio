@@ -13,6 +13,9 @@ const paths=[...html,'/robots.txt','/sitemap.xml','/llms.txt','/llms-full.txt','
   '/app.js','/ui/compose-open.js','/ui/compose/commands.js','/ui/compose/board.js','/ui/compose/studio.css',
   '/ui/compose/linear-preview.js','/ui/compose/groups.js','/ui/compose/linked.js','/ui/palette.js',
   '/render/compose/deep-worker.js','/render/compose/deep-color.js','/render/compose/heal-worker.js',
+  '/lib/compose/original.js','/ui/compose/progressive.js','/render/png-worker.js','/render/png-background.js',
+  '/render/compose/group-mask.js','/render/compose/preview-space.js','/render/compose/effects.js',
+  '/render/compose/psd.js','/render/compose/psd-writer.js','/ui/compose/psd.js',
   '/lib/compose/heal.js','/lib/compose/storage.js','/lib/wire-snap.js',
   '/lib/subject-worker.js','/lib/subject-refine.js','/lib/compose/document.js']
 

@@ -12,6 +12,25 @@ async function check(page,mobile,name){
   const layers=()=>mobile?click('#cp-stack-tab'):null
   const ready=async()=>{await el('#cp-busy').waitFor({state:'hidden'})}
   await page.goto(base+'?example=compose')
+  const samples=await page.evaluate(async()=>{
+    const {createCompositor}=await import('/render/compose/index.js')
+    const {createLayer}=await import('/lib/compose/document.js')
+    const canvas=document.createElement('canvas'),renderer=createCompositor(canvas)
+    const width=4098,height=10
+    function alpha(shape,invert,feather){
+      const mask={shape,x:2048,y:5,width:100,height:10,rotation:0,invert,feather}
+      const folders=[{name:'Mask',id:'test',visible:true,opacity:.5,blend:'source-over',mask}]
+      const layers=['a','b'].map(id=>createLayer('fill',{id,width,height,folders}))
+      renderer.draw({width,height,layers,activeId:'a'},new Map())
+      const data=canvas.getContext('2d').getImageData(0,5,width,1).data
+      return [10,1997,2010,2047,2048,2085,2098,4097].map(x=>data[x*4+3])
+    }
+    try{return [alpha('rectangle',false,0),alpha('ellipse',true,.5)]}
+    finally{renderer.dispose()}
+  })
+  const close=(a,b)=>Math.abs(a-b)<=3
+  assert.ok(samples[0].every((v,i)=>close(v,[0,0,128,128,128,128,0,0][i])),JSON.stringify(samples))
+  assert.ok(samples[1].every((v,i)=>close(v,[128,128,66,0,0,66,128,128][i])),JSON.stringify(samples))
   await click('#cp-demo')
   await page.waitForFunction(()=>document.querySelectorAll('.cp-layer').length===3)
   await ready()
@@ -29,11 +48,25 @@ async function check(page,mobile,name){
   await el('#cp-frame').waitFor({state:'hidden'})
   await click('[aria-label="Show group Postcard"]')
   await click(edit)
+  await el('#cp-group-dx').fill('30')
+  await el('#cp-group-scale').fill('80')
+  await el('#cp-group-rotation').fill('15')
+  await el('#cp-group-mask').selectOption('ellipse')
+  await el('#cp-group-feather').fill('37')
+  await el('#cp-group-invert').check()
+  assert.ok(await el('#dialog').evaluate(el=>el.scrollWidth<=el.clientWidth))
+  if(process.env.QA_DIR)await page.screenshot({path:process.env.QA_DIR+'/'+name+'-group.png'})
   await el('#cp-group-opacity').fill('43')
   await el('#cp-group-blend').selectOption('screen')
   await click('#cp-group .primary')
   assert.match(await el(edit).textContent(),/43%/)
   await click(edit)
+  assert.equal(await el('#cp-group-mask').inputValue(),'ellipse')
+  assert.equal(await el('#cp-group-feather').inputValue(),'37')
+  assert.equal(await el('#cp-group-angle').inputValue(),'15')
+  assert.equal(await el('#cp-group-scale').inputValue(),'100')
+  assert.ok(await el('#cp-group-invert').isChecked())
+  assert.equal(await el('#cp-group-error').textContent(),'')
   await click('#cp-group [value=copy]')
   await layers()
   assert.equal(await el('.cp-folder').count(),2)

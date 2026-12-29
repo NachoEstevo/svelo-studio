@@ -1,3 +1,4 @@
+import {originalAsset,isDeveloping} from '../../lib/compose/original.js'
 import {developLink} from '../../lib/compose/linked.js'
 import {isShown} from '../../lib/compose/document-layer.js'
 import {addLayer,createLayer} from '../../lib/compose/document.js'
@@ -22,6 +23,7 @@ export function release(source) {
 }
 
 async function readImage(asset) {
+  if(isDeveloping(asset))asset=await originalAsset(asset)
   if(asset.size>256*1024*1024)throw Error('Choose a layer smaller than 256 MiB.')
   try{return await createImageBitmap(asset,{imageOrientation:'from-image'})}
   catch{
@@ -55,7 +57,7 @@ async function decode(asset,limit,cached) {
       const canvas=document.createElement('canvas')
       canvas.width=width
       canvas.height=height
-      const ctx=canvas.getContext('2d')
+      const ctx=canvas.getContext('2d',{colorSpace:'display-p3'})
       ctx.imageSmoothingQuality='high'
       ctx.drawImage(source,0,0,width,height)
       return canvas
@@ -80,7 +82,7 @@ async function preflight(sizes,signal,full) {
   let pixels=0
   for(const [asset,edge] of sizes){
     signal.throwIfAborted()
-    const original=decodedSizes.get(asset)||await assetSize(asset)
+    const original=decodedSizes.get(asset)||await assetSize(await originalAsset(asset,signal))
     const longest=Math.max(original.width,original.height)
     if(full){
       // EXIF can swap width and height without changing this area.
@@ -100,6 +102,11 @@ async function preflight(sizes,signal,full) {
     if(pixels<=36e6)return edge
   }
   return 512
+}
+
+export function seedSource(sources,layer,preview){
+  decodedSizes.set(layer.asset,{width:layer.width,height:layer.height})
+  sources.set(layer.asset,preview)
 }
 
 export async function prepare(sources,doc,signal,full=false,maxEdge=0) {
@@ -127,6 +134,7 @@ export async function prepare(sources,doc,signal,full=false,maxEdge=0) {
       continue
     }
     signal.throwIfAborted()
+    if(isDeveloping(asset))await originalAsset(asset,signal)
     const source=await decode(asset,limit,cached)
     sources.set(asset,source)
     if(cached!==source)release(cached)
@@ -138,8 +146,8 @@ export async function prepare(sources,doc,signal,full=false,maxEdge=0) {
 
 // Render the selected Develop revision, including crop, masks and repairs.
 // The original photo and Develop history stay in the library.
-export async function developedAsset(ctx,photo,signal,onProgress) {
-  const options={type:'image/png',maxEdge:0,signal,onProgress}
+export async function developedAsset(ctx,photo,signal,onProgress,background=false) {
+  const options={type:'image/png',maxEdge:0,signal,onProgress,background}
   const data=photo.data
   // Preserve high-depth Develop revisions in the immutable layer itself.
   // Later exports and portable projects cannot recover a quantized snapshot.

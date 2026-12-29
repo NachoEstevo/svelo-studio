@@ -9,7 +9,15 @@ Use **Export** in Compose to create a flattened copy. Keep the layered project i
 - **Download** saves a file through the browser. Browsers that support folder access also offer **Choose folder**. If a name is taken, Svelo adds a number.
 - **Send to Develop** adds the rendered image to the local library. The composition stays open. When you return to Develop, the original photo is still selected.
 
-The canvas and standard exports use 8-bit sRGB. Choose [PNG 16-bit](compose-deep.md) for linear compositing with alpha in sRGB or Display P3. Develop the RAW and adjust highlight recovery, camera profile and white balance before placing a photo. The flattened files carry the chosen color tag. Scene-linear RAW data, Develop history and editable layers stay outside the exported image.
+Standard PNG and JPEG exports use 8-bit sRGB. Choose [PNG 16-bit](compose-deep.md) for linear compositing with alpha in sRGB or Display P3. Develop the RAW and adjust highlight recovery, camera profile and white balance before placing a photo. The flattened files carry the chosen color tag. Scene-linear RAW data, Develop history and editable layers stay outside the exported image.
+
+## Preview color
+
+Compose follows **Preview color space** in Develop. Choose **Display P3** to edit a tagged wide-gamut photo, **sRGB** to preview standard delivery, or **Auto** to follow the screen. The label next to the canvas dimensions shows the active space. A P3 preview can contain colors that a particular display cannot show. If the browser fails the canvas color check, the preview uses sRGB.
+
+The interactive canvas blends 8-bit channels in the selected space. Changing the preview can change how blends and saturation look. It preserves the original layer files and edit history. Text, fills and paint use sRGB hex colors. The eyedropper converts the selected pixel to sRGB before showing its hex value. Choose the 16-bit Display P3 export to keep a wide gamut in a flattened file and use **Compare linear preview** to check how linear blending changes the result.
+
+The renderer checks two color patches through the canvas and the first WebGL effect. Some browsers clip saturated P3 pixels when copying a WebGL canvas. On those devices, Compose transfers the affected tile through tagged P3 image data. The rest of the stack, including cached layers, masks, clipped pairs and nested groups, stays in the active preview space.
 
 ## Photo in text
 
@@ -31,9 +39,9 @@ New text and **Photo in text** use the visible letterforms for alignment. A titl
 
 Unadjusted layers draw directly into the destination. Brightness, contrast, saturation and blur use WebGL 2 only when needed. The shader works on premultiplied color to keep translucent edges clean. The blur radius is expressed in document pixels. Large blurs use a reduced sampling grid and two one-dimensional passes. Each tile reads neighboring pixels before clipping to its own output area. A layer's optional mask multiplies the alpha after adjustments, then opacity and blend mode apply to the masked result. See [Selections](compose-selection.md) for mask resolution and edge controls.
 
-**Adjustment layers** change brightness, contrast and saturation of the combined layers beneath them. Moving an adjustment changes which layers it affects. Opacity mixes the result with the previous color while preserving the existing alpha, even on soft edges. An adjustment covers the document, so it has no transform, blur, mask or blend mode control.
+**Adjustment layers** change brightness, contrast and saturation of the combined layers beneath them. Moving an adjustment changes which layers it affects. Opacity mixes the result with the previous color while preserving the existing alpha, even on soft edges. An adjustment covers the document. Use a layer mask to restrict its effect to part of the image. Transform, blur and blend mode controls stay unavailable.
 
-The renderer limits work on a small adjusted or masked layer to its rotated bounds plus the area needed for blur. The preview reuses the composite underneath the active layer while all contributing layers and decoded bitmaps stay unchanged. Live brush canvases always render fresh. Export reads the document again from decoded originals, independently of preview zoom and resolution. A reduced-size export can resample images and masks before drawing. It keeps up to 1.5 source samples per output pixel along each axis, based on the largest visible placement of each shared asset.
+The renderer limits work on a small adjusted or masked layer to its rotated bounds plus the area needed for blur. The preview reuses the composite underneath the active layer while all contributing layers and decoded bitmaps stay unchanged. While dragging a brightness, contrast or saturation control, Compose can reuse the last uploaded texture for an unchanged image placement or cached background. Live brush canvases always render fresh. Export reads the document again from decoded originals, independently of preview zoom and resolution. A reduced-size export can resample images and masks before drawing. It keeps up to 1.5 source samples per output pixel along each axis, based on the largest visible placement of each shared asset.
 
 | Limit | Behavior |
 | --- | --- |
@@ -52,11 +60,14 @@ Start the source server with `node server.js`. Run these commands in a second te
 ```sh
 node tests/compose-render.mjs --stress --limits
 node tests/compose-output.mjs
+node tests/compose-p3.mjs --bench
 ```
 
-The full render suite runs 152 checks per browser. It checks actual pixels, all 16 blend modes, transforms, live mask edits, cache invalidation, multi-line type, transparency, color tags, blurred tile seams, cancellation and a 24 MP PNG round trip. It compares 135,168 pixels along tile and strip boundaries in a photographic PNG against a full-size preview. The optional `--limits` run decompresses and inspects exports up to 100 MP, including very tall and wide canvases.
+The standard sRGB render suite checks actual pixels, all 16 blend modes, transforms, live mask edits, cache invalidation, multi-line type, transparency, color tags, blurred tile seams, cancellation and a 24 MP PNG round trip. It compares 135,168 pixels along tile and strip boundaries in a photographic PNG against a full-size preview. The optional `--limits` run decompresses and inspects exports up to 100 MP, including very tall and wide canvases.
 
 A separate 18-layer fixture compares the renderer with a full-frame Canvas 2D reference using independently derived transform matrices. It also rerenders the same file after switching the active layer, resizing the preview and changing the cached backdrop. Small differences can occur at antialiased edges. The repeatability test allows a mean difference below 0.01 and a peak of five channel levels on a 0–255 scale.
+
+The P3 suite measures wide-gamut pixels in both browsers, including a saturated red that would change from (255, 38, 51) to about (234, 51, 49) after an sRGB round trip. It also places a tagged 3,100 px image in the editor, grades it, undoes the edit, switches preview spaces and checks the eyedropper. The optional `--bench` compares sRGB and P3 on a 1,536 × 1,024 preview of a 2,560 px photo over two cached layers. Each operation reports 20 frames after ten warm-ups, with a one-pixel readback to include pending rendering work.
 
 The output suite exercises the dialogs in disposable profiles, including the local library, size limits, custom background color, folder cancellation and filename collisions. It also opens Compose from the studio, sends a JPEG to the library, downloads a PNG and returns to the active photo.
 

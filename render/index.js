@@ -151,6 +151,33 @@ export async function createRenderer(canvas) {
     return engine.histogram(rgba)
   }
 
+  // Render the cached Develop texture without zoom, comparison or warning
+  // overlays. The first Compose frame never needs a full sensor readback.
+  function composePreview(settings,width,height){
+    if(!input?.scene||!highPrecision||Math.max(width,height)>limit)return null
+    const surface=document.createElement('canvas')
+    surface.width=width
+    surface.height=height
+    const ctx=surface.getContext('2d',{colorSpace:'display-p3'})
+    if(!ctx)return null
+    const wide=ctx.getContextAttributes?.().colorSpace==='display-p3'
+    const view={...geometry(input.width,input.height,settings),width,height}
+    const target=createTarget(gl)
+    try{
+      target.bind(width,height)
+      pipeline.draw(texture,settings,view,input,{x:0,y:0,w:width,h:height},
+        {readback:true,preciseGrade:true,toP3:wide})
+      const data=new Uint8ClampedArray(target.read().buffer)
+      const frame=new ImageData(data,width,height,{colorSpace:wide?'display-p3':'srgb'})
+      if(wide&&frame.colorSpace!=='display-p3')return null
+      ctx.putImageData(frame,0,0)
+      return surface
+    }finally{
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+      target.dispose()
+    }
+  }
+
   function dispose() {
     display.dispose()
     patch.dispose()
@@ -161,7 +188,7 @@ export async function createRenderer(canvas) {
   }
 
   return {
-    engine, display, highPrecision, limit, restore, setSource, draw, histogram, sample, sampleOriginal, inspect, dispose,
+    engine, display, highPrecision, limit, composePreview, restore, setSource, draw, histogram, sample, sampleOriginal, inspect, dispose,
     bakeColor: (settings,space)=>bakeColor(gl,pipeline,engine,settings,highPrecision,input,space),
     sampleBase: (x,y)=>samplePatch(x,y,false,true,workingP3(input,frame?.settings)),
     exportImage: (original, settings, options) => exportImage(gl, pipeline, original, copySettings(settings), options),

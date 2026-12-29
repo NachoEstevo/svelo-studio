@@ -10,7 +10,7 @@ import {readRows} from './read-png.js'
 
 if(!process.argv[2])throw Error('Run node tests/compose-document-raw.mjs path/to/photo.NEF')
 const {chromium,webkit}=createRequire(import.meta.url)(process.env.PLAYWRIGHT||'playwright')
-const site='http://127.0.0.1:'+Number(process.env.PORT||4173)
+const site=process.env.SVELO_ORIGIN||'http://127.0.0.1:'+Number(process.env.PORT||4173)
 const raw=resolve(process.argv[2])
 const safari=process.env.QA_ENGINE==='webkit'
 const browser=safari?await webkit.launch():await chromium.launch({channel:'chrome'})
@@ -55,6 +55,29 @@ async function compose(){
   await page.waitForFunction(()=>/^[0-9]+ × [0-9]+$/.test(document.querySelector('#cp-size')?.textContent))
   return page.textContent('#cp-size')
 }
+async function visibleSample(){
+  return page.evaluate(async()=>{
+    const canvas=document.getElementById('cp-canvas')
+    await new Promise(resolve=>requestAnimationFrame(resolve))
+    const out=document.createElement('canvas')
+    out.width=out.height=24
+    const ctx=out.getContext('2d')
+    ctx.imageSmoothingQuality='high'
+    ctx.drawImage(canvas,0,0,24,24)
+    const data=ctx.getImageData(0,0,24,24).data
+    // Ignore the center occupied by the title after reopening.
+    return [...data].filter((v,i)=>i%4<3&&(i<24*6*4||i>=24*18*4))
+  })
+}
+async function checkMaster(path,size){
+  const blob=await openAsBlob(path)
+  const header=new DataView(await blob.slice(0,44).arrayBuffer())
+  const offset=44+header.getUint32(8,true)
+  const first=new DataView(await blob.slice(offset,offset+25).arrayBuffer())
+  assert.equal(first.getUint32(0),0x89504e47)
+  assert.equal(first.getUint8(24),16)
+  assert.equal(first.getUint32(16)+' × '+first.getUint32(20),size)
+}
 async function download(button,path){
   const [file]=await Promise.all([page.waitForEvent('download'),page.click(button)])
   await file.saveAs(path)
@@ -72,16 +95,40 @@ try{
   await page.click('#project-restore')
   await selected()
   await measure('Restored RAW project')
+  if(process.argv.includes('--cancel')){
+    await compose()
+    await command('develop')
+    await page.waitForSelector('#compose',{state:'detached'})
+    await selected()
+  }
   const start=Date.now()
   const size=await compose()
-  console.log('Compose',size,Date.now()-start,'ms')
+  const opened=Date.now()-start
+  const quick=await visibleSample()
+  assert.ok(Math.max(...quick)-Math.min(...quick)>30,'Blank first frame')
+  console.log('Compose',size,{opened,firstSampleMs:Date.now()-start})
+  await page.evaluate(()=>{
+    let previous=performance.now()
+    window.gaps=[]
+    window.measureFrame=requestAnimationFrame(function tick(t){
+      window.gaps.push(t-previous)
+      previous=t
+      window.measureFrame=requestAnimationFrame(tick)
+    })
+  })
   await command('text')
   await page.fill('#cp-text','RAW round-trip')
   await saved()
+  console.log('First save',Date.now()-start,'ms',await page.evaluate(()=>{
+    cancelAnimationFrame(window.measureFrame)
+    const gaps=window.gaps.sort((a,b)=>a-b)
+    return {frames:gaps.length,p95:Math.round(gaps[Math.floor(gaps.length*.95)]),max:Math.round(gaps.at(-1))}
+  }))
   await measure('Edited layers')
   await command('file')
   const compositionBytes=await download('#cp-save-project',layers)
   await ready()
+  await checkMaster(layers,size)
   console.log({projectBytes,compositionBytes})
   await page.fill('#cp-text','Updated')
   await page.setInputFiles('#cp-archive',layers)
@@ -99,6 +146,10 @@ try{
   await selected()
   assert.equal(await compose(),size)
   assert.equal(await page.inputValue('#cp-text'),'Updated')
+  const final=await visibleSample()
+  const mae=quick.reduce((a,v,i)=>a+Math.abs(v-final[i]),0)/quick.length
+  console.log('First vs reopened outer bands, mean absolute code error',mae.toFixed(2))
+  assert.ok(mae<10,'A progressive preview should match the full scene')
   await measure('Reloaded')
   if(process.argv.includes('--linear')){
     const [width,height]=size.split(' × ').map(Number)

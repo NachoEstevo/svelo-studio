@@ -1,6 +1,12 @@
 # Compose documents
 
-Open a photo in Develop and press **Shift C**. Compose starts with a full-size PNG of the current edit, including its crop, masks and repairs. Later changes in Develop leave this snapshot intact. **Project → Add latest edit from Develop** places a new rendition above the selected layer.
+Open a photo in Develop and press **Shift C**. Compose keeps a full-size PNG of the current edit, including its crop, masks and repairs. Later changes in Develop leave this snapshot intact. **Project → Add latest edit from Develop** places a new rendition above the selected layer.
+
+## Start editing while the RAW develops
+
+On a new scene-linear RAW composition of at least four megapixels, the first frame uses the Develop texture at up to 2,560 pixels on the long edge. The canvas dimensions are already full resolution. Add type, move a layer or make a selection while **RAW** shows progress. Fine texture and grain can change as the preview refines.
+
+Svelo renders the full-size 16-bit Display P3 layer once. A separate worker compresses the PNG a tile at a time. Autosave, project downloads, final exports and tools that require original pixels wait for this file. The first preview never becomes a saved layer. Wait for **Saved locally** before closing the tab. Going back to Develop with no changes cancels background work. A saved composition always opens from its stored layers.
 
 ## Review a new Develop edit
 
@@ -100,7 +106,7 @@ In the earlier 8-bit workflow, the [Fujifilm X-T4 reference file](fuji-pressure.
 
 ## High-precision RAW checks
 
-The Nikon D810 and Fujifilm X-H1 [concert photographs](portrait-raw.md) passed the layer archive, undo and reload sequence in Chrome 159 and WebKit 26 on an Apple M4 Pro. This run used the local production build for the extra linear export check. These are individual timings. Opening Compose starts after the RAW project has opened in Develop. It includes rendering and encoding the first full-size P3 layer, so it measures a different operation from [RAF decoding](fuji.md).
+The Nikon D810 and Fujifilm X-H1 [concert photographs](portrait-raw.md) passed the layer archive, undo and reload sequence in Chrome 159 and WebKit 26 on an Apple M4 Pro. The following baseline predates progressive opening and used the local production build for the extra linear export check. These are individual timings. Opening Compose starts after the RAW project has opened in Develop. It includes rendering and encoding the first full-size P3 layer, so it measures a different operation from [RAF decoding](fuji.md).
 
 | Operation | Chrome | WebKit |
 | --- | ---: | ---: |

@@ -65,7 +65,8 @@ export function shell(name){
       <i id="cp-cursor" hidden></i>
     </div>
     <div class="cp-bottom">
-      <button type="button" data-cmd="size" id="cp-size" title="Canvas size"></button>
+      <div class="cp-geometry"><button type="button" data-cmd="size" id="cp-size" title="Canvas size"></button>
+        <span id="cp-space"></span></div>
       <div class="cp-zoom">${action('minus','Zoom out (−)','minus')}<button data-cmd="fit" title="Fit canvas (0)" id="cp-zoom"></button>${action('plus','Zoom in (+)','plus')}</div>
       <div>${action('snap','Snap to canvas','snap')+action('focus','Focus mode (F)','full')}</div>
     </div>

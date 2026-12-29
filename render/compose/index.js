@@ -1,4 +1,5 @@
 import {layerPainter,surface,visible} from './layers.js'
+import {previewSpace} from './preview-space.js'
 import {exportComposition} from './output.js'
 export {layerBounds} from './content.js'
 export {blendModes} from '../../lib/compose/document-layer.js'
@@ -19,15 +20,16 @@ function same(a,b){
     (a.clip?b.clip&&same(a.clip,b.clip):!b.clip)
 }
 
-export function createCompositor(canvas){
-  const painter=layerPainter(),backdrop=document.createElement('canvas')
-  let previous=[],previousView
+export function createCompositor(canvas,options={}){
+  const colorSpace=previewSpace(canvas,options.colorSpace)
+  const painter=layerPainter(colorSpace),backdrop=document.createElement('canvas')
+  let previous=[],previousView,revision=0
   function draw(doc,sources,{width=doc.width,height=doc.height}={}){
     if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width*height>16777216){
       throw Error('Choose a smaller composition preview.')
     }
-    const ctx=surface(canvas,width,height)
-    const view={x:0,y:0,width,height,sx:width/doc.width,sy:height/doc.height}
+    const ctx=surface(canvas,width,height,false,colorSpace)
+    const view={x:0,y:0,width,height,preview:true,sx:width/doc.width,sy:height/doc.height}
     const layers=visible(doc,sources)
     const prefix=layers.findIndex(entry=>!reusable(entry,doc.activeId))
     if(prefix>0&&document.fonts.status==='loaded'){
@@ -36,11 +38,16 @@ export function createCompositor(canvas){
         view.sx===previousView.sx&&view.sy===previousView.sy&&bottom.every((entry,i)=>same(entry,previous[i]))
       if(!valid){
         previous=[]
-        painter.draw(surface(backdrop,width,height),bottom,view)
+        painter.draw(surface(backdrop,width,height,false,colorSpace),bottom,view)
         previous=bottom
-        previousView=view
+        previousView={sx:view.sx,sy:view.sy}
+        revision++
       }
       ctx.drawImage(backdrop,0,0)
+      if(layers[prefix].layer.type==='adjustment'){
+        view.adjustment=layers[prefix].layer
+        view.background=revision
+      }
       painter.draw(ctx,layers.slice(prefix),view)
     }else{
       previous=[]
@@ -56,5 +63,5 @@ export function createCompositor(canvas){
     backdrop.width=0
     painter.dispose()
   }
-  return {draw,exportImage,dispose}
+  return {draw,exportImage,dispose,colorSpace}
 }

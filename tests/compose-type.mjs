@@ -31,7 +31,15 @@ async function check(page,mobile){
   await el('#cp-text').waitFor()
   await settle()
   assert.deepEqual(await names(),['Fitz Roy · Type','WILD','Background'])
-  assert.deepEqual(await sample(),[245,241,232,255])
+  // Auto can select P3. Compare the paper to its native canvas encoding.
+  const paper=await page.evaluate(()=>{
+    const {colorSpace}=document.querySelector('#cp-canvas').getContext('2d').getContextAttributes()
+    const ref=document.createElement('canvas').getContext('2d',{colorSpace})
+    ref.fillStyle='#f5f1e8'
+    ref.fillRect(0,0,1,1)
+    return Array.from(ref.getImageData(0,0,1,1).data)
+  })
+  assert.deepEqual(await sample(),paper)
   const clip=el('[data-cmd=clip]')
   assert.equal(await clip.getAttribute('aria-pressed'),'true')
   assert.ok(await el('[data-cmd=delete]').isDisabled())
@@ -56,7 +64,7 @@ async function check(page,mobile){
   },png.toString('base64'))
   assert.equal(alpha[0],0)
   assert.ok(alpha[1]>300&&alpha[1]<4000,'Expected only the letters, without paper')
-  assert.deepEqual(await sample(),[245,241,232,255])
+  assert.deepEqual(await sample(),paper)
   await run('replace-photo')
   const [picker]=await Promise.all([
     page.waitForEvent('filechooser'),el('#cp-add-menu [data-cmd=image]').click()
@@ -82,7 +90,7 @@ async function check(page,mobile){
   if(mobile)await run('layers')
   await run('clip')
   await settle()
-  assert.notDeepEqual(await sample(),[245,241,232,255])
+  assert.notDeepEqual(await sample(),paper)
   await select('Fitz Roy')
   if(mobile)await run('layers')
   await run('clip')

@@ -3,6 +3,7 @@ import {cubes} from '../engine/cube.js'
 import {reconstructionHalo} from './reconstruct.js'
 import {defaults} from '../lib/settings.js'
 import {createTiff16} from '../lib/tiff16.js'
+import {createBackgroundPng} from './png-background.js'
 import {createPng16} from '../lib/png16.js'
 import {uploadRaw} from '../lib/raw-upload.js'
 import { geometry, sourceBounds, sourceSize } from './geometry.js'
@@ -119,7 +120,10 @@ export async function exportImage(gl, pipeline, source, settings, options = {}) 
   let encoder
   let completed=0
   try {
-    if (deep) encoder=createEncoder()
+    // Rewrap above borrows subarrays of the original. Only readback tiles
+    // created by this export can be transferred to a background encoder.
+    const background=deep&&!tiff&&options.background===true
+    if (deep) encoder=background?createBackgroundPng(view.width,view.height,space,options.signal):createEncoder()
     for (let y = 0; y < view.height; y += rows) {
       for (let x = 0; x < view.width; x += step) {
         options.signal?.throwIfAborted()
@@ -140,7 +144,7 @@ export async function exportImage(gl, pipeline, source, settings, options = {}) 
         if(deep)await encoder.write(tile,bytes)
         else data.putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer), tile.w, tile.h), x, y)
         options.onProgress?.(++completed/total)
-        if (x + step < view.width || y + rows < view.height) {
+        if (!background&&(x + step < view.width || y + rows < view.height)) {
           await new Promise(resolve => setTimeout(resolve, 0))
         }
       }

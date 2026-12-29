@@ -1,3 +1,4 @@
+import {savePsd} from './psd.js'
 import {$,escape,modal,notify} from '../shell.js'
 import {button,icon} from '../icons.js'
 import {download} from '../dialogs.js'
@@ -61,6 +62,10 @@ export function projectDialog(s) {
       ${button('cp-open-project','Open composition','folder','Open composition','outline')}
     </div>
     <p class="hint">A .svelo-compose file keeps layers, masks, hidden pixels and metadata in placed images. Save a Develop project separately for the original and edits. Undo history stays here.</p>
+    <div class="cp-project-actions">
+      ${button('cp-save-psd','Export layered PSD','export','Export layered PSD','outline')}
+    </div>
+    <p class="hint">Visible layers only · 8-bit sRGB. Text, effects and masks become pixels. Each group or clipping pair becomes one layer. Adjustments merge with the layers below.</p>
     <div class="cp-project-tools">
       ${button('cp-change-size','Canvas size','crop','Canvas size')}
       ${button('cp-from-develop','Add latest edit from Develop','plus','Add latest edit from Develop')}
@@ -68,6 +73,7 @@ export function projectDialog(s) {
     </div>`,'cp-modal')
   $('cp-save-project').onclick=()=>{close();saveProject(s)}
   $('cp-open-project').onclick=()=>{close();$('cp-archive').click()}
+  $('cp-save-psd').onclick=()=>{close();savePsd(s)}
   $('cp-change-size').onclick=()=>resizeDialog(s)
   $('cp-from-develop').onclick=()=>{close();s.command('developed')}
   $('cp-start-over').onclick=()=>resizeDialog(s,true)

@@ -5,15 +5,21 @@ import {deepLimit} from './deep.js'
 import {loadSources} from './deep-source.js'
 import {encodeBand,grade,over} from './deep-color.js'
 import {sampler,typeSampler} from './deep-sample.js'
+import {groupSampler} from './group-mask.js'
 
-function paintBand(entries,buffers,depth,width,y,h){
+function paintBand(entries,buffers,depth,width,y,h,view){
   const length=width*h*4
   const band=buffers[depth]??=new Float32Array(length)
   band.fill(0,0,length)
   const pixel=new Float64Array(4),top=new Float64Array(4)
   for(const {layer,children,read,clip} of entries){
     if(children){
-      const group=paintBand(children,buffers,depth+1,width,y,h)
+      const group=paintBand(children,buffers,depth+1,width,y,h,view)
+      if(layer.mask){
+        const alpha=groupSampler(layer.mask,view)
+        let i=3
+        for(let row=y;row<y+h;row++)for(let x=0;x<width;x++,i+=4)group[i]*=alpha(x,row)
+      }
       for(let i=0;i<length;i+=4)over(band,i,group,i,layer)
     }else if(layer.type==='adjustment'){
       if(!layer.brightness&&!layer.contrast&&!layer.saturation)continue
@@ -66,7 +72,7 @@ export async function renderDeep(doc,{maxEdge=0,colorSpace='srgb',frames=new Map
   try{
     for(let y=0;y<height;y+=rows){
       const h=Math.min(height-y,rows)
-      const band=paintBand(entries,buffers,0,width,y,h)
+      const band=paintBand(entries,buffers,0,width,y,h,view)
       encodeBand(band)
       await png.write({x:0,y,w:width,h},band)
       onProgress?.(.3+.68*(y+h)/height)

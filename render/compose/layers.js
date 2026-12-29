@@ -1,11 +1,12 @@
 import {layerTree} from '../../lib/compose/document-layer.js'
 import {layout,paint,place} from './content.js'
 import {effects} from './effects.js'
+import {maskGroup} from './group-mask.js'
 
-export function surface(canvas,width,height,read=false){
+export function surface(canvas,width,height,read=false,colorSpace='srgb'){
   if(canvas.width!==width)canvas.width=width
   if(canvas.height!==height)canvas.height=height
-  const ctx=canvas.getContext('2d',{alpha:true,colorSpace:'srgb',willReadFrequently:read})
+  const ctx=canvas.getContext('2d',{alpha:true,colorSpace,willReadFrequently:read})
   if(!ctx||ctx.isContextLost?.())throw Error('Insufficient graphics memory. Try a smaller size.')
   ctx.resetTransform()
   ctx.globalCompositeOperation='source-over'
@@ -68,15 +69,20 @@ function blurGrid(sigma){
 
 // Keep intermediate canvases bounded regardless of the number or native size
 // of the layers. Every band uses the same sample grid, including blur margins.
-export function layerPainter(){
+export function layerPainter(colorSpace='srgb'){
+  const scratch=(canvas,w,h)=>surface(canvas,w,h,false,colorSpace)
   const temp=document.createElement('canvas'),isolated=document.createElement('canvas')
-  let gpu,group,blended
+  let gpu,group,blended,lastInput
   const planes=[]
 
-  function filter(canvas,layer,sigma){
-    gpu??=effects()
-    try{return gpu.filter(canvas,layer,sigma)}
-    catch(error){
+  function filter(canvas,layer,sigma,key){
+    lastInput=null
+    gpu??=effects(colorSpace)
+    try{
+      const output=gpu.filter(canvas,layer,sigma)
+      lastInput=key
+      return output
+    }catch(error){
       // Allow the next paint to recover after a GPU reset.
       gpu.dispose()
       gpu=null
@@ -92,7 +98,7 @@ export function layerPainter(){
     const left=Math.floor(x/factor)-pad,top=Math.floor(y/factor)-pad
     const w=Math.ceil((x+base.canvas.width)/factor)+pad-left
     const h=Math.ceil((y+base.canvas.height)/factor)+pad-top
-    const plane=surface(isolated,w,h)
+    const plane=scratch(isolated,w,h)
     paint(plane,layer,box,null,{sx:sx/factor,sy:sy/factor,x:left,y:top},true)
     const shade=sigma?filter(isolated,{},sigma/factor):isolated
     base.globalAlpha=box.style.shadowOpacity
@@ -111,22 +117,34 @@ export function layerPainter(){
     const left=Math.max(0,Math.floor(x/fx)-pad),top=Math.max(0,Math.floor(y/fy)-pad)
     const tw=Math.min(gridW,Math.ceil((x+w)/fx)+pad)-left
     const th=Math.min(gridH,Math.ceil((y+h)/fy)+pad)-top
-    const base=surface(temp,tw,th)
-    if(layer.type==='adjustment'){
-      base.drawImage(target.canvas,x-view.x,y-view.y,w,h,0,0,w,h)
-    }else{
-      const local={sx:sx/fx,sy:sy/fy,x:left,y:top}
-      if(box.style?.shadowOpacity)shadow(base,layer,box,local)
-      paint(base,layer,box,image,local)
+    // The last uploaded texture survives a slider drag. Match the exact
+    // sampled input. Mask, opacity and grade apply after the upload.
+    const graded=layer.brightness||layer.contrast||layer.saturation
+    let key
+    if(view.preview&&graded&&!sigma){
+      if(layer===view.adjustment)key=[view.background,x,y,w,h]
+      else if(typeof ImageBitmap!=='undefined'&&image instanceof ImageBitmap)
+        key=[image,box.width,box.height,layer.scale,layer.x,layer.y,layer.rotation,layer.flipX,layer.flipY,sx,sy,x,y,w,h]
+    }
+    const reuse=key&&lastInput&&key.every((v,i)=>v===lastInput[i])
+    if(!reuse){
+      const base=scratch(temp,tw,th)
+      if(layer.type==='adjustment'){
+        base.drawImage(target.canvas,x-view.x,y-view.y,w,h,0,0,w,h)
+      }else{
+        const local={sx:sx/fx,sy:sy/fy,x:left,y:top}
+        if(box.style?.shadowOpacity)shadow(base,layer,box,local)
+        paint(base,layer,box,image,local)
+      }
     }
     let source=temp
-    if(sigma||layer.brightness||layer.contrast||layer.saturation){
-      source=filter(temp,layer,sigma/factor)
+    if(sigma||graded){
+      source=filter(reuse?null:temp,layer,sigma/factor,key)
     }
     // Clip the destination, never the source. WebKit otherwise clamps
     // bilinear samples at the inner edge of each crop and ignores the halo.
     if(mask){
-      const plane=surface(isolated,w,h)
+      const plane=scratch(isolated,w,h)
       plane.drawImage(source,left*fx-x,top*fy-y,tw*fx,th*fy)
       plane.globalCompositeOperation='destination-in'
       place(plane,layer,box,{sx,sy,x,y})
@@ -147,7 +165,7 @@ export function layerPainter(){
     const base={...entry,clip:null,layer:{...entry.layer,opacity:1,blend:'source-over'}}
     const top=entry.clip
     group??=document.createElement('canvas')
-    const plane=surface(group,w,h)
+    const plane=scratch(group,w,h)
     if(!top.layer.blend||top.layer.blend==='source-over'){
       // Evaluate the child inside the original alpha, then apply the
       // base opacity and stack blend just once to the finished group.
@@ -158,7 +176,7 @@ export function layerPainter(){
       // original coverage. This avoids darkening soft edges twice.
       draw(plane,[base],local)
       blended??=document.createElement('canvas')
-      const colors=surface(blended,w,h)
+      const colors=scratch(blended,w,h)
       colors.drawImage(filter(group,{type:'adjustment'},0),0,0)
       draw(colors,[top],local)
       plane.globalCompositeOperation='source-atop'
@@ -182,8 +200,10 @@ export function layerPainter(){
         const buffer=planes[depth]??=document.createElement('canvas')
         const {width,height}=ctx.canvas
         for(let dy=0;dy<height;dy+=2048)for(let dx=0;dx<width;dx+=2048){
-          const plane=surface(buffer,Math.min(2048,width-dx),Math.min(2048,height-dy))
-          draw(plane,entry.children,{...view,x:view.x+dx,y:view.y+dy},depth+1)
+          const plane=scratch(buffer,Math.min(2048,width-dx),Math.min(2048,height-dy))
+          const local={...view,x:view.x+dx,y:view.y+dy}
+          draw(plane,entry.children,local,depth+1)
+          if(layer.mask)maskGroup(plane,layer.mask,local)
           ctx.drawImage(buffer,dx,dy)
         }
         continue
@@ -207,6 +227,7 @@ export function layerPainter(){
   }
 
   function dispose(){
+    lastInput=null
     gpu?.dispose()
     gpu=null
     temp.width=isolated.width=0

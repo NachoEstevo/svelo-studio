@@ -61,9 +61,11 @@ export function createTarget(gl, floating=false) {
       }
       w = width
       h = height
-      pixels = floating ? new Float32Array(w*h*4) : new Uint8Array(w*h*4)
+      pixels = null
     },
     read() {
+      // A background PNG write transfers the previous readback buffer.
+      if (!pixels?.byteLength) pixels = floating ? new Float32Array(w*h*4) : new Uint8Array(w*h*4)
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, frame)
       gl.readPixels(0, 0, w, h, gl.RGBA, floating?gl.FLOAT:gl.UNSIGNED_BYTE, pixels)
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)

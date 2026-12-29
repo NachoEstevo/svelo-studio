@@ -3,10 +3,12 @@ import {$,notify} from '../shell.js'
 // Read only the composite. The checkerboard, handles and mask overlay live
 // outside this canvas. Use a separate 1 px surface to keep the preview on GPU.
 export function colorPicker(s){
-  const board=$('cp-board'),canvas=$('cp-canvas')
+  const board=$('cp-board')
   const sample=document.createElement('canvas')
   sample.width=sample.height=1
-  const ctx=sample.getContext('2d',{willReadFrequently:true})
+  // Document swatches are sRGB hex. Convert from the active preview
+  // before sampling so wide RGB bytes are never interpreted as sRGB.
+  const ctx=sample.getContext('2d',{colorSpace:'srgb',willReadFrequently:true})
   const chip=document.createElement('div')
   chip.className='cp-swatch'
   chip.hidden=true
@@ -33,6 +35,7 @@ export function colorPicker(s){
     notify('Pick a color on the canvas. Esc cancels.',1800)
   }
   function read(e){
+    const canvas=$('cp-canvas')
     const r=canvas.getBoundingClientRect()
     const x=Math.floor((e.clientX-r.left)/r.width*canvas.width)
     const y=Math.floor((e.clientY-r.top)/r.height*canvas.height)

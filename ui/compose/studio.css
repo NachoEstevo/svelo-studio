@@ -129,3 +129,6 @@
   .cp-bottom{height:34px}
   #cp-size{font-size:0}
 }
+.cp-geometry{gap:5px}
+#cp-space{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:530px){.cp-geometry{flex-direction:column;gap:0}#cp-space{font-size:10px}#compose .cp-geometry #cp-size{height:auto;min-height:0}}
