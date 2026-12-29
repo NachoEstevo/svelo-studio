@@ -56,6 +56,26 @@ Local runs with the models already downloaded gave these timings. They cover the
 | Same portrait regions, uncached | 282–307 ms | 293–333 ms |
 | Contiguous color | 32 ms | 34 ms |
 
+## A second point for sparse object selections
+
+The center of a drawn box can land between limbs or on a small object in front of a person. If the first prediction covers less than 18% of the box, the worker tries another point 20% of the box height above the center. It skips this step for boxes covering fewer than 16 pixels on the model grid. Both predictions use the same crop and model. The second must cover at least 6% of the box and 1.5 times as much of it as the first. The number of selected pixels outside the box must be at most 10% of the number inside. A rejected retry preserves the original prediction. A direct click still uses only the exact point you chose.
+
+The [instance benchmark](../tests/subject-quality.mjs) uses 400 COCO validation JPEGs, with one target covering 0.3–35% of each photo. We alternated tuning and evaluation photos within each group. The table shows mean intersection over union on the reserved half, using the same [loose, offset boxes](../tests/mask-quality.js) in both runs. Each score compares a mask at 50% coverage with the target polygons rasterized in that browser. An empty mask scores zero. The [earlier small-object benchmark](masks/objects.md) used panoptic labels, smaller subjects and a single center point.
+
+| Target | Chrome 159, center only → retry enabled | WebKit 26, center only → retry enabled |
+| --- | ---: | ---: |
+| Animals | 75.20% → 75.20% | 75.19% → 75.19% |
+| Vehicles | 64.88% → 65.64% | 64.77% → 65.52% |
+| Other objects | 63.73% → 64.80% | 63.52% → 64.59% |
+| People | 75.26% → 75.26% | 75.24% → 75.24% |
+| All 200 | 69.77% → 70.23% | 69.68% → 70.13% |
+
+In both browsers, four scores rose and 196 stayed the same. Two vehicles and two other objects improved, though one object still scored only 0.3%. The count below 20% overlap fell from 16 to 14 in Chrome and 15 to 13 in WebKit.
+
+Each retry adds one inference on the existing runner. Across all 200 photos, median time went from 169 to 170 ms in Chrome and 172 to 171 ms in WebKit. The four improved selections took an extra 79–95 ms in Chrome and 73–103 ms in WebKit. Timing spans worker startup through mask canvas creation. These local tests shared the machine with other browser runs. They exclude image decoding, PNG encoding and persistence.
+
+With the source server running, set `COCO_PHOTOS` to the validation JPEG folder and `COCO_INSTANCES` to `instances_val2017.json`. Run `node tests/subject-quality.mjs` to reproduce the evaluation or add `TUNE=1` for the other 200 photos. The benchmark uses fixed annotation IDs and reads both the [COCO data](https://cocodataset.org/#download) and the photos locally.
+
 ## Face selection across photographs
 
 For 70 additional JPEGs, follow the [COCO photo setup](face-check/README.md) and run `COCO_PHOTOS=/path/to/photos node tests/compose-selection-portraits.mjs`. Each JPEG is checked against its stored digest and drawn to one canvas before comparing the Compose and Develop paths. The test uses all 70 cheek clicks, including the monochrome photo. It does not require a skin color sample.

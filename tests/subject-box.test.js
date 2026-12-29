@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {subjectWindow,limitSubject} from '../lib/subject-box.js'
+import {subjectWindow,limitSubject,boxedSubject} from '../lib/subject-box.js'
 import {boxPrompt} from './mask-quality.js'
 
 test('A boxed subject uses context on each axis and keeps its center near photo edges',()=>{
@@ -45,4 +45,56 @@ test('Reference boxes use deterministic padding, jitter and clipping, independen
   const [x,y,w,h]=boxPrompt(entry)
   assert.ok(x<.85&&y<.04&&x+w===1&&h>.06)
   assert.deepEqual(boxPrompt({...entry,x:0,y:0}),[x,y,w,h])
+})
+
+const windowAtEdge={bounds:[0,10,20,40],w:50,h:100,edge:100,point:{x:.2,y:.3}}
+function block(map,x,y,w,h){
+  for(let j=y;j<y+h;j++)map.fill(1,j*100+x,j*100+x+w)
+  return map
+}
+
+test('A sparse center retries once above it and recovers a larger, contained silhouette',()=>{
+  const tensor=new Float32Array(10000),points=[]
+  const mask=boxedSubject(windowAtEdge,point=>{
+    points.push(point)
+    return points.length===1?block(tensor,15,23,10,14):block(tensor.fill(0),3,12,28,32)
+  })
+  assert.equal(points.length,2)
+  assert.deepEqual(points[0],windowAtEdge.point)
+  assert.equal(points[1].x,.2)
+  assert.ok(Math.abs(points[1].y-.22)<1e-8)
+  assert.equal(mask[12*100+3],1)
+  assert.equal(mask[44*100+3],0)
+})
+
+test('A usable subject has no second pass and a weak center can recover',()=>{
+  const full=block(new Float32Array(10000),7,15,24,32)
+  let calls=0
+  assert.equal(boxedSubject(windowAtEdge,()=>{calls++;return full}),full)
+  assert.equal(calls,1)
+  assert.equal(boxedSubject(windowAtEdge,p=>p.y<.25?full:null),full)
+  assert.ok(!boxedSubject(windowAtEdge,()=>null))
+})
+
+test('A rejected retry keeps the center mask even when inference overwrites its tensor',()=>{
+  for(const retry of [
+    tensor=>block(tensor,10,18,80,30),
+    tensor=>block(tensor,14,17,12,14),
+    ()=>null,
+    ()=>{throw Error('Inference failed')}
+  ]){
+    const tensor=block(new Float32Array(10000),15,23,10,14)
+    const snapshot=tensor.slice()
+    const result=boxedSubject(windowAtEdge,p=>p.y<.25?retry(tensor.fill(0)):tensor)
+    assert.deepEqual(result,snapshot)
+  }
+  assert.throws(()=>boxedSubject(windowAtEdge,()=>{throw Error('First inference failed')}),/First inference/)
+})
+
+test('A subpixel box cannot justify changing the prompt',()=>{
+  let calls=0
+  const data={...windowAtEdge,bounds:[0,0,.1,.1],point:{x:.001,y:.0005}}
+  const prediction=new Float32Array(10000)
+  assert.equal(boxedSubject(data,()=>{calls++;return prediction}),prediction)
+  assert.equal(calls,1)
 })

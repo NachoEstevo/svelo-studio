@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {refineMask,selectSky} from '../lib/subject-refine.js'
 
-import {pickFace,probabilities} from '../lib/selection-model.js'
+import {pickFace,probabilities,subject} from '../lib/selection-model.js'
 import {scoreSelection,summarize,modesFor} from './mask-quality.js'
 import {autoMask} from '../lib/subject.js'
 
@@ -77,4 +77,19 @@ test('Mask metrics exclude unlabeled pixels and distinguish one person from the 
   assert.match(summarize([{...negative,ms:5}]),/No sky\s+1\s+100.00%/)
   assert.deepEqual(modesFor('people'),['people','subject'])
   assert.throws(()=>scoreSelection(labels,image,3,2),/dimensions/)
+})
+
+test('A weak subject prompt returns no candidate while a broken model still fails',()=>{
+  const input=new Float32Array(512*512*4)
+  const map=new Float32Array(512*512)
+  const runner={input:()=>input,infer:()=>map}
+  const low=new Uint8Array(input.length),point={x:.5,y:.5}
+  const index=256*512+256
+  map[index]=.34
+  assert.equal(subject(runner,low,point),null)
+  map[index]=.36
+  assert.equal(subject(runner,low,point),map)
+  assert.equal(input[index*4+3],1)
+  runner.infer=()=>map.subarray(1)
+  assert.throws(()=>subject(runner,low,point),/Invalid subject output/)
 })
