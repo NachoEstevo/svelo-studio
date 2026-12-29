@@ -54,3 +54,24 @@ test('Transfers irregular texture deterministically without reading selected RGB
   }
   assert.ok(Math.sqrt(energy/n)>2200)
 })
+
+test('Limits reconstruction error on a curved edge, curved stripes and crossing waves',()=>{
+  for(const [signal,limit] of [
+    [(x,y)=>y>.017*x*x?200:20,21],
+    [(x,y)=>127+Math.sin((x+.02*y*y)/4)*80,4],
+    [(x,y)=>127+Math.sin(x/10)*60+Math.sin(y/8)*60,23]
+  ]){
+    const {pixels,mask,apply}=scene(140,124,Uint8ClampedArray,(x,y)=>{
+      const value=signal(x-70,y-62)
+      return [value,value,value]
+    },circle)
+    const output=apply(0)
+    assert.deepEqual(output,apply(255))
+    let sum=0,count=0
+    for(let i=0;i<mask.length;i++)if(mask[i]){
+      sum+=Math.abs(output[i*4]-pixels[i*4])
+      count++
+    }
+    assert.ok(sum/count<limit,`Mean absolute error ${sum/count} exceeded ${limit}`)
+  }
+})

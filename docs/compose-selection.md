@@ -74,7 +74,7 @@ These probes measure 7 × 7 patches. Edges elsewhere may still need a brush corr
 
 Choose a photo in Compose and press **L** to trace the unwanted detail with a lasso, rectangle or ellipse. You can also press **W** and select the object. Keep a small margin around it. Choose **Heal selection**. Svelo restores the full photo and puts the repair on its own layer. Hide **Repair** to compare, or undo once to return to the selection. Recheck the repair after changing the underlying photo or moving it.
 
-This tool works locally. It searches nearby pixels for a texture that matches the selection boundary and corrects color differences at several scales. Where a line continues across the selection, it can interpolate along that direction instead. It does not synthesize a new subject. Repeating details, corners, large missing regions or multiple unrelated objects may need separate passes. For thin cables use [Patch in Develop](optics.md).
+This tool works locally. It searches nearby pixels for a texture that matches the selection boundary and corrects color differences at several scales. Where a line continues across the selection, it can interpolate along that direction instead. When neither a patch nor a single direction matches well, it compares the pixels on opposite sides of the hole along 16 directions. Short crossings with similar endpoint colors contribute more. It adds fine texture from nearby pixels while limiting the contrast of copied edges. It does not synthesize a new subject. Repeating details, corners, large missing regions or multiple unrelated objects may need separate passes. For thin cables use [Patch in Develop](optics.md).
 
 - Start with an unlocked photo at full opacity, using Normal blend, without a clipping pair or blur. Choose a PNG, JPEG or WebP layer or place a Develop edit. Leave opaque pixels around the object and space at the photo edges.
 - One repair covers up to 500,000 source pixels or 20% of the photo, whichever is smaller. Its bounding box with feathering fits within 1,200 px per side. The local search area is capped at 3 MP. The original and mask must fit the [decoded source budget](compose-deep.md).
@@ -84,4 +84,12 @@ This tool works locally. It searches nearby pixels for a texture that matches th
 
 The [browser test](../tests/compose-repair.mjs) selects a dark spot on a known P3 gradient. It restores the center value and unchanged samples on a separate row segment exactly after PNG16 export in Chrome and WebKit. It also checks visibility, undo and redo. [Geometry tests](../tests/compose-repair.test.js) cover an offset, flipped and rotated layer in a group, masks at another resolution, transparent pixels and rejected selections.
 
-For a repeatable image test, the script adds one 16 px magenta disk at a time at three positions in each photo. It compares the absolute RGB error against the clean photograph, counting changes to nearby pixels as well. On the eight bundled thumbnails, 23 of 24 repairs improved the result in each browser. Pooled error dropped by 72.3%. On 200 local COCO validation images, 572 of 600 repairs improved the result and pooled error dropped by 64.7% in each browser. These are synthetic occlusions and supplied masks. They measure the repair separately from object detection. Set REPAIR_COCO to a directory of numbered COCO JPEGs to include the first 200 in filename order.
+The script covers three positions per photo with a magenta shape. It measures the absolute RGB error against the clean photo, including any changes to nearby pixels. The table shows how many repairs reduced the error and how much the pooled error fell. Both versions used the same supplied masks. This checks reconstruction under synthetic occlusions, independently of object detection.
+
+| Photos and occlusion | Previous result | Chrome | WebKit |
+| --- | --- | --- | --- |
+| 8 bundled thumbnails, 16 px disk | 23/24, 72.3% | 24/24, 77.6% | 24/24, 76.2% |
+| 200 COCO validation photos, 16 px disk | 572/600, 64.7% | 578/600, 67.7% | 578/600, 67.7% |
+| 100 other COCO photos, slanted stem with a wider head | 295/300, 64.7–64.8% | 296/300, 69.4% | 296/300, 69.4% |
+
+Set `REPAIR_COCO` to a directory of numbered COCO JPEGs. The browser test uses the first 200 filenames in sorted order for disks and the next 100, when available, for irregular shapes. The [pattern tests](../tests/compose-heal.test.js) also check curved stripes, a curved edge, crossing waves, a sharp diagonal and exact 16-bit ramps.

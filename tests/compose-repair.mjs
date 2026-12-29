@@ -69,8 +69,8 @@ async function check(page,engine){
   console.log('PASS',engine,'P3 object removal, visibility, undo, redo and exact 16-bit gradient')
 }
 
-async function photos(page,paths){
-  return page.evaluate(async paths=>{
+async function photos(page,paths,irregular=false){
+  return page.evaluate(async ({paths,irregular})=>{
     const {repair}=await import('/render/compose/heal-patch.js')
     let total=0,remaining=0,better=0,count=0
     const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true})
@@ -87,7 +87,10 @@ async function photos(page,paths){
         const pixels=ref.slice(),mask=new Uint8ClampedArray(pixels.length)
         let before=0,after=0
         for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-          const d=(x-width*cx)**2+(y-height*cy)**2
+          const u=x-width*cx,v=y-height*cy
+          // A slanted stem with a wider, offset head and a concave shoulder.
+          const d=irregular?Math.min((u-4)**2+(v+10)**2,
+            (u+.32*v)**2+Math.max(0,Math.abs(v-4)-11)**2+39):u*u+v*v
           const i=4*(y*width+x)
           if(d<10**2)mask[i+3]=255
           if(d<8**2)for(let k=0;k<3;k++){
@@ -109,18 +112,20 @@ async function photos(page,paths){
       }
     }
     return {better,count,improvement:1-remaining/total}
-  },paths)
+  },{paths,irregular})
 }
 
-async function corpus(page,dir){
+async function corpus(page,dir,engine){
   assert.ok(origin.startsWith('http://127.0.0.1:'))
-  const names=(await readdir(dir)).filter(name=>/^\d{12}\.jpg$/.test(name)).sort().slice(0,200)
+  const names=(await readdir(dir)).filter(name=>/^\d{12}\.jpg$/.test(name)).sort().slice(0,300)
   assert.ok(names.length)
   await page.route('**/repair-check/*',route=>{
     const i=Number(new URL(route.request().url()).pathname.split('/').pop())
     return route.fulfill({path:join(dir,names[i])})
   })
-  return photos(page,names.map((_,i)=>'/repair-check/'+i))
+  const paths=names.map((_,i)=>'/repair-check/'+i)
+  console.log(engine,'COCO',await photos(page,paths.slice(0,200)))
+  if(paths.length>200)console.log(engine,'COCO irregular',await photos(page,paths.slice(200),true))
 }
 
 for(const engine of ['chrome','webkit']){
@@ -129,9 +134,9 @@ for(const engine of ['chrome','webkit']){
   try{
     await check(page,engine)
     const result=await photos(page,Array.from({length:8},(_,i)=>'/assets/photos/'+(i+1)+'-small.jpg'))
-    assert.ok(result.better>=20&&result.improvement>.55,JSON.stringify(result))
+    assert.ok(result.better>=23&&result.improvement>.74,JSON.stringify(result))
     console.log(engine,result)
-    if(process.env.REPAIR_COCO)console.log(engine,'COCO',await corpus(page,process.env.REPAIR_COCO))
+    if(process.env.REPAIR_COCO)await corpus(page,process.env.REPAIR_COCO,engine)
   }catch(error){
     if(process.env.QA_DIR)await page.screenshot({path:process.env.QA_DIR+'/'+engine+'-repair.jpg'})
     throw error
