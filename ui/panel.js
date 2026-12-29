@@ -28,12 +28,6 @@ export const sections=[
 ]
 const open=new Set(['sun','color'])
 
-export function togglePatch(ctx) {
-  if(ctx.mode!=='edit')ctx.switchMode('edit')
-  if(!open.has('optics'))$('fold-optics').click()
-  $('patch-tool').click()
-}
-
 function monochrome(body,ctx) {
   const mono=ctx.s.mono
   body.innerHTML='<label class="row">Black & white<input id="mono-enabled" type="checkbox"></label><div class="mono-controls"></div>'
@@ -134,12 +128,12 @@ export function buildPanel(ctx,resetScroll=false) {
   const panel=$('panel')
   const y=resetScroll?0:panel.scrollTop
   panel.replaceChildren()
-  const done=['point','crop','masks'].includes(mode)
+  const done=['point','crop','masks','retouch'].includes(mode)
   $('panel-title').innerHTML=`<h2>${modes[mode]}</h2><div class="flex"></div>
     ${mode==='edit'?button('inspect','Inspect color (I or Shift-click)','target','', '',18)+button('auto','Auto light','meter','Auto','outline',15):''}
     ${done?button('done','Done','check','Done','primary',16):button('reset','Reset all edits','reset','','',17)}`
   setupInspector(ctx)
-  if(done) $('done').onclick=()=>ctx.switchMode('edit')
+  if(done) $('done').onclick=()=>$('edit').click()
   else $('reset').onclick=()=>{
     const original=ctx.photo.data.history[0].settings
     ctx.s=defaults()
@@ -153,7 +147,8 @@ export function buildPanel(ctx,resetScroll=false) {
     ctx.refresh()
   }
   if(mode==='edit') adjustments(panel,ctx)
-  if(mode==='point') pointPanel(panel,ctx)
+  if(mode==='retouch') opticsPanel(panel,ctx)
+  else if(mode==='point') pointPanel(panel,ctx)
   else if(done) buildGeometry(panel,ctx)
   if(mode==='presets') stylesPanel(panel,ctx)
   if(mode==='cube') profiles(panel,ctx)

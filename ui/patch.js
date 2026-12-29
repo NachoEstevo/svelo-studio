@@ -47,12 +47,6 @@ export function patchPanel(area,ctx,current,update) {
     source.setAttribute('aria-pressed',pick)
     source.onclick=()=>{ctx.patchSource=pick?null:current;ctx.refresh()}
   }
-  if(active&&target.mode==='auto'){
-    choose.insertAdjacentHTML('beforeend','<label><input id="patch-snap" type="checkbox"> Snap new strokes to wires</label>')
-    const snap=choose.querySelector('#patch-snap')
-    snap.checked=!!ctx.snapWire
-    snap.onchange=()=>{ctx.snapWire=snap.checked;ctx.refresh()}
-  }
   const px=2*scale(ctx)
   const pixels=r=>Math.max(1,Math.round(px*r))
   const width={width:pixels(target.radius)}
@@ -74,6 +68,12 @@ export function patchPanel(area,ctx,current,update) {
       else delete target.wireSignal
       update()
     }})
+  if(active&&target.mode==='auto'){
+    choose.insertAdjacentHTML('beforeend','<label><input id="patch-snap" type="checkbox"> Snap new strokes to wires</label>')
+    const snap=choose.querySelector('#patch-snap')
+    snap.checked=!!ctx.snapWire
+    snap.onchange=()=>{ctx.snapWire=snap.checked;ctx.refresh()}
+  }
   for(const [key,name] of [['feather','Feather'],['match','Match color'],['opacity','Opacity']]) {
     if(key==='match' && target.mode!=='heal')continue
     slider(choose,controls,target,key,{name,label:'Patch · '+name,reset:defaults[key],range:[0,100],
@@ -85,10 +85,11 @@ export function patchHint(ctx,current) {
   const mode=(current||preset(ctx)).mode
   if(current && ctx.patchSource===current) return 'Click clean texture to place the source.'
   if(current && mode!=='auto')return 'Drag the colored pin or Alt-click to set the source. '+(mode==='heal'?'Heal matches local color.':'Clone copies exact texture.')
-  if(mode!=='auto')return 'Mark the area first. Then move the colored pin to choose clean texture.'
+  if(mode==='heal')return 'Paint over the mark, then move the colored pin to clean texture. Heal matches local color.'
+  if(mode==='clone')return 'Paint where you want an exact copy, then move the colored pin to the source.'
   if(ctx.snapWire)return 'Use a 2–16 px brush. Release to center the stroke on a distinct wire.'
   return ctx.patchLine?'Drag from end to end along a wire. Set the width just wider than the wire.':
-    'Paint over a wire or tap a blemish. Keep the brush just wider than the mark.'
+    'Paint over a distraction. For wires, choose Line and drag along each straight section.'
 }
 
 // Construct the two sides and round caps in sensor space. Project both

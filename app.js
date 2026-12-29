@@ -17,7 +17,7 @@ import {openLibrary,loadPhoto} from './lib/library.js'
 import {defaults,newEdits,record,styleFrom,applyStyle} from './lib/settings.js'
 import {connectPreview} from './lib/preview.js'
 import {$,activate,cancelDrag,escape,mount,modes,tools,notify} from './ui/shell.js'
-import {buildPanel,togglePatch} from './ui/panel.js'
+import {buildPanel} from './ui/panel.js'
 import {viewport} from './ui/view.js'
 import {dialogs,shortcuts as showShortcuts} from './ui/dialogs.js'
 
@@ -91,9 +91,10 @@ function refresh(reset=false) {
   ctx.draw()
 }
 
-function switchMode(mode) {
+function switchMode(mode,keepZoom=false) {
   cancelDrag()
-  ctx.opticTool=ctx.subjectPick=null
+  ctx.patchSource=ctx.subjectPick=null
+  ctx.opticTool=mode==='retouch'?'patch':null
   ctx.healIndex=0
   ctx.mode=mode
   ctx.skyTool=mode==='masks'&&ctx.s?.sky?'move':null
@@ -107,7 +108,7 @@ function switchMode(mode) {
   ctx.showMask=ctx.rawWarning=false
   ctx.clipping=0
   activate(mode)
-  ctx.view.fit()
+  if(!keepZoom)ctx.view.fit()
   refresh(true)
 }
 
@@ -185,7 +186,10 @@ function wire() {
     const {openLibraryGrid}=await import('./ui/library.js')
     openLibraryGrid(ctx)
   }
-  for(const key in modes) $(key).onclick=()=>switchMode(key)
+  for(const key in modes) $(key).onclick=()=>{
+    const keepZoom=key==='retouch'&&ctx.mode==='edit'||key==='edit'&&ctx.mode==='retouch'
+    switchMode(key,keepZoom)
+  }
   $('file-menu').onclick=()=>showMenu($('menu').hidden)
   document.addEventListener('click',e=>{if(!e.target.closest('#file-menu')) showMenu(false)})
   $('import').onclick=$('add').onclick=()=>$('files').click()
@@ -264,6 +268,11 @@ function keyDown(e) {
     return
   }
   if(!mod&&e.shiftKey&&key==='c')return ctx.compose()
+  if(!mod&&key==='q'){
+    if(e.altKey||e.repeat)return
+    if(ctx.mode==='retouch')return $('done').click()
+    if($('studio').classList.contains('expanded'))$('full').click()
+  }
   const shortcuts=mod?{z:e.shiftKey?'redo':'undo',y:'redo',e:'export',o:'import',c:'copy',v:'paste'}:
     {...tools,b:'library',f:'full',c:'compare',g:'film','+':'plus','=':'plus','-':'minus','?':'keys'}
   if(mod&&(key==='s'||Object.hasOwn(shortcuts,key)))cancelDrag()
@@ -274,7 +283,6 @@ function keyDown(e) {
   }else if(mod&&key==='s'){e.preventDefault();$('project').click()}
   else if(key==='['||key===']')resizeBrush(ctx,e)
   else if(mod||e.altKey) return
-  else if(key==='q'&&!e.repeat)togglePatch(ctx)
   else if(/^[0-5]$/.test(key)) rating(+key)
   else if(key==='o'&&!e.repeat)toggleSelectionView(e.shiftKey)
   else if(key==='i') $('inspect')?.click()
@@ -287,6 +295,7 @@ function keyDown(e) {
   }
   else if(key==='escape') {
     if(!$('menu').hidden) showMenu(false)
+    else if(ctx.mode==='retouch') $('done').click()
     else if(ctx.opticTool){ctx.opticTool=null;ctx.refresh()}
     else if(ctx.cancelSelection)ctx.cancelSelection()
     else if(ctx.sampling&&$('cancel-point')) $('cancel-point').click()

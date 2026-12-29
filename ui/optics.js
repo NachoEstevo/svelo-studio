@@ -14,11 +14,14 @@ const active = (ctx,tool) => ctx.opticTool===tool
 const currentPatch=ctx=>ctx.s.heals[ctx.healIndex]?.path?ctx.s.heals[ctx.healIndex]:null
 
 function selectTool(ctx,tool) {
+  const direct=ctx.mode==='retouch'
+  if(direct&&active(ctx,tool))return
   ctx.opticTool=active(ctx,tool)?null:tool
   ctx.patchSource=null
   ctx.inspecting=ctx.compare=false
   ctx.pick(false)
-  ctx.refresh()
+  ctx.refresh(direct)
+  if(direct)return
   if(ctx.opticTool==='patch'||ctx.opticTool==='heal') {
     const panel=$('panel')
     const top=$('optics-panel').getBoundingClientRect().top-panel.getBoundingClientRect().top
@@ -27,7 +30,8 @@ function selectTool(ctx,tool) {
 }
 
 export function opticsPanel(body,ctx) {
-  const {optics,heals}=ctx.s
+  const direct=ctx.mode==='retouch'
+  const {heals}=ctx.s
   const patch=active(ctx,'patch'),spot=active(ctx,'heal')
   let index=clamp(ctx.healIndex??0,0,heals.length-1)
   if(patch && ctx.healIndex===-1)index=-1
@@ -37,37 +41,33 @@ export function opticsPanel(body,ctx) {
   if(index>=0)ctx.healIndex=index
   const current=heals[index]
   let hint=patch?patchHint(ctx,current):spot?
-    'Click a blemish, or drag from it to choose the source. Move either pin to refine.':
+    'Tap a blemish or drag from it to clean texture. Move either pin to refine.':
     'Use Spot for dust or Patch to paint over wires and small distractions.'
-  if((patch&&(!current||ctx.patchSource!==current))||(spot&&current))hint+=' Alt/Option + scroll to resize.'
+  const resizable=patch?(!current||ctx.patchSource!==current):spot&&current
+  if(!direct&&resizable)hint+=' Alt/Option + scroll to resize.'
   const area=document.createElement('div')
   area.id='optics-panel'
   body.append(area)
   area.innerHTML=`
     <div class="retouch">
-    <div class="repair-title row">
+    ${direct?`<div class="tabs">
+      ${button('patch-tool','Patch','brush','Patch',patch?'active':'',15)}
+      ${button('repair-tool','Spot repair','target','Spot',spot?'active':'',15)}
+    </div>`:`<div class="repair-title row">
       <strong>${patch?'Patch':spot?'Spot repair':'Retouch'}</strong><span class="flex"></span>
       ${button('repair-tool','Toggle spot repair',spot?'check':'target',spot?'Done':'Spot',spot?'primary':'outline',15)}
-      ${button('patch-tool','Toggle patch tool (Q)',patch?'check':'brush',patch?'Done':'Patch',patch?'primary':'outline',15)}
-    </div>
+      ${button('patch-tool','Toggle patch tool',patch?'check':'brush',patch?'Done':'Patch',patch?'primary':'outline',15)}
+    </div>`}
     <p class="hint">${hint}</p>
     <div class="repair-controls"></div>
-    </div>
-    <div class="optic-tools">
-      ${button('guide-vertical','Draw a vertical guide','linear','Vertical','outline',16)}
-      ${button('guide-horizontal','Draw a horizontal guide','linear','Horizontal','outline',16)}
-    </div>
-    <p class="hint">${ctx.opticTool&&!spot&&!patch?'Trace a '+ctx.opticTool+' edge near the side of the frame.':'Trace a straight edge with a guide, or adjust perspective below.'}</p>
-    <div class="lens-controls"></div>`
-  for(const tool of ['vertical','horizontal','heal','patch']) {
-    const b=area.querySelector(tool==='heal'?'#repair-tool':tool==='patch'?'#patch-tool':'#guide-'+tool)
+    ${direct&&resizable?'<p class="hint repair-keys">Resize with [ ] or Alt/Option + scroll. Hold Space and drag to pan when zoomed.</p>':''}
+    </div>`
+  for(const [tool,id] of [['patch','patch-tool'],['heal','repair-tool']]){
+    const b=$(id)
     b.onclick=()=>selectTool(ctx,tool)
     b.setAttribute('aria-pressed',active(ctx,tool))
   }
-  const lens=area.querySelector('.lens-controls')
-  for(const [key,name] of [['vertical','Vertical'],['horizontal','Horizontal'],['distortion','Distortion'],['redCA','Red fringe'],['blueCA','Blue fringe']]) {
-    slider(lens,ctx,optics,key,{name,onInput:()=>showOptics(ctx)})
-  }
+  if(!direct)lensPanel(area,ctx,ctx.opticTool&&!spot&&!patch)
   const controls=area.querySelector('.repair-controls')
   if(!current && (!patch||!heals.length)) {
     if(patch)patchPanel(controls,ctx,null,()=>showOptics(ctx))
@@ -104,6 +104,25 @@ export function opticsPanel(body,ctx) {
   }
 }
 
+function lensPanel(area,ctx,guiding) {
+  area.insertAdjacentHTML('beforeend',`
+    <div class="optic-tools">
+      ${button('guide-vertical','Draw a vertical guide','linear','Vertical','outline',16)}
+      ${button('guide-horizontal','Draw a horizontal guide','linear','Horizontal','outline',16)}
+    </div>
+    <p class="hint">${guiding?'Trace a '+ctx.opticTool+' edge near the side of the frame.':'Trace a straight edge with a guide, or adjust perspective below.'}</p>
+    <div class="lens-controls"></div>`)
+  for(const tool of ['vertical','horizontal']){
+    const b=$('guide-'+tool)
+    b.onclick=()=>selectTool(ctx,tool)
+    b.setAttribute('aria-pressed',active(ctx,tool))
+  }
+  const lens=area.querySelector('.lens-controls')
+  for(const [key,name] of [['vertical','Vertical'],['horizontal','Horizontal'],['distortion','Distortion'],['redCA','Red fringe'],['blueCA','Blue fringe']]) {
+    slider(lens,ctx,ctx.s.optics,key,{name,onInput:()=>showOptics(ctx)})
+  }
+}
+
 function ring(ctx,view,x,y,radius) {
   const points=[]
   for(let i=0;i<40;i++) {
@@ -121,7 +140,7 @@ const line = ([x,y],[a,b]) => `<line x1="${100*x}" y1="${100*y}" x2="${100*a}" y
 
 export function showOptics(ctx,trace) {
   $('optical-overlay')?.remove()
-  if(!ctx.opticTool || ctx.mode!=='edit' || ctx.compare) return
+  if(!ctx.opticTool || ctx.compare) return
   const node=document.createElement('div')
   node.id='optical-overlay'
   const view=dimensions(ctx)

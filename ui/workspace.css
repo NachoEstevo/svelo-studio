@@ -130,6 +130,9 @@ dialog h3{font-size:13px;margin:20px 0 8px}
 
 #compose-open{border-radius:20px;padding:0 11px;gap:6px;font-weight:600;color:var(--accent);height:36px;background:color-mix(in srgb,var(--accent) 7%,transparent)}
 #compose-open:enabled:hover{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+@media(min-width:1101px) and (max-width:1140px){
+  #switcher{--unit:41px}
+}
 @media(max-width:1280px){
   #compose-open{width:32px;height:32px;padding:0}
   #compose-open span{display:none}
@@ -147,5 +150,5 @@ dialog h3{font-size:13px;margin:20px 0 8px}
 @media(max-width:345px){
   #studio .brand{display:none}
   #studio .head-group{gap:2px}
-  #studio #switcher{--unit:33px;--selected:80px}
+  #studio #switcher{--selected:80px}
 }

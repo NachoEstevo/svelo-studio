@@ -44,10 +44,10 @@ export function developSearch(ctx){
     }
   }
   for(const [id,label,key,tags] of [
-    ['patch-tool','Patch','Q','heal retouch erase eraser remove object wire cable borrar objeto'],
+    ['patch-tool','Patch',null,'clone heal retouch erase eraser remove object wire cable borrar objeto'],
     ['repair-tool','Spot repair',null,'heal retouch erase remove blemish dust borrar mancha']
   ])items.push({label,key,tags,run:()=>{
-    reveal('optics','#'+id)
+    showPanel('retouch')
     if($(id).getAttribute('aria-pressed')!=='true')$(id).click()
   }})
   for(const [id,label,key] of [

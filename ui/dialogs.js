@@ -171,7 +171,7 @@ export function shortcuts(){
     ['Find tools',modKey+' K'],['Develop / Compose','Shift C'],
     ['Edit / Crop / Masks','E / R / M'],['Presets / LUTs / History','P / L / H'],
     ['Point Color','D'],['Selection preview / Change style','O / Shift O'],['Compare / Show original','C / Hold \\'],['Clipping warnings','J'],['Inspect color','I / Shift-click'],['Focus / Filmstrip / Library','F / G / B'],
-    ['Open or close Patch','Q'],['Brush or patch width','Alt/Option + scroll · [ ]'],['Pan while zoomed','Hold Space and drag'],
+    ['Open or close Retouch','Q'],['Brush or patch width','Alt/Option + scroll · [ ]'],['Pan while zoomed','Hold Space and drag'],
     ['Previous / Next photo','← →'],['Rate / Clear rating','1–5 / 0'],
     ['Copy / Paste settings',modKey+' C / '+modKey+' V'],['Undo / Redo',modKey+' Z / Shift '+modKey+' Z'],
     ['Save or open a project',modKey+' S'],['Import / Export',modKey+' O / '+modKey+' E'],['Reset a slider','Double-click its label'],

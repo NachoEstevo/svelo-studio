@@ -28,7 +28,7 @@ export function viewport(ctx,renderer) {
   const geometryMode=()=>ctx.mode==='crop'||ctx.mode==='masks'
   const locked=()=>ctx.mode==='crop'
   const canPan=()=>zoom&&!ctx.compare&&
-    (ctx.mode==='masks'||ctx.mode==='edit'&&ctx.opticTool&&!ctx.picking&&!ctx.inspecting)
+    (ctx.mode==='masks'||ctx.opticTool&&!ctx.picking&&!ctx.inspecting)
   function releaseHand(){surface.removeAttribute('data-pan')}
   window.addEventListener('keydown',e=>{
     if(e.key!==' '||e.defaultPrevented||!canPan()||e.metaKey||e.ctrlKey||e.altKey||$('dialog').open)return
@@ -143,7 +143,7 @@ export function viewport(ctx,renderer) {
     const hand=surface.hasAttribute('data-pan')
     if((geometryMode()&&!hand)||e.target.closest('.split')) return
     const rect=surface.getBoundingClientRect()
-    if(!hand&&ctx.mode==='edit'&&ctx.opticTool&&!ctx.compare&&!e.shiftKey&&!ctx.picking&&!ctx.inspecting)return opticalDrag(ctx,e,rect)
+    if(!hand&&ctx.opticTool&&!ctx.compare&&!e.shiftKey&&!ctx.picking&&!ctx.inspecting)return opticalDrag(ctx,e,rect)
     if(ctx.mode==='point'&&(ctx.sampling||e.shiftKey)){
       addSample(ctx,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height)
       $('point-pin').hidden=true
