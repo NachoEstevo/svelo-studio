@@ -83,6 +83,7 @@ node tests/compose-rapid-paint.mjs
 node tests/compose-project.mjs
 node tests/compose-document-raw.mjs /path/to/photo.NEF
 QA_ENGINE=webkit node tests/compose-document-raw.mjs /path/to/photo.NEF
+node tests/compose-document-raw.mjs /path/to/photo.RAF --linear
 ```
 
 The RAW tests are optional and require your own local fixture. They use disposable browser profiles and remove their temporary project copies. The project test also exercises a two-tab conflict and restores a downloaded copy.
@@ -95,4 +96,17 @@ A separate test added 32 independent photo assets from eight bundled samples and
 
 A Nikon D810 NEF at 7,380 × 4,928 and ISO 6400 completed the Develop project, layer archive, undo and reload checks in both browsers. The older 8-bit workflow used about 134 MiB locally. With a Display P3 16-bit rendering, the same test in Chrome used 257 MiB and the layer archive was 219.6 MB. The test reopens the project, checks the editable title, undoes the restore, reloads the editor and verifies the previous title. The measurement includes the original RAW and the saved composition. Performance, storage estimates and available export sizes vary by browser and device. See [rendering and export](compose-render.md).
 
-The [Fujifilm X-T4 reference file](fuji-pressure.md) produced a 6,246 × 4,170 canvas. One local run from a restored RAW project to a visible canvas took 2.91 s in Chrome 159 and 3.35 s in WebKit 26. Timing begins at the Compose button, after opening the Develop project. This measures the workspace transition, including the full-resolution PNG snapshot. It excludes the initial RAF import. After adding text, browser storage estimates stayed at 71 MiB and 66 MiB respectively through archive import, undo and reload.
+In the earlier 8-bit workflow, the [Fujifilm X-T4 reference file](fuji-pressure.md) produced a 6,246 × 4,170 canvas. One local run from a restored RAW project to a visible canvas took 2.91 s in Chrome 159 and 3.35 s in WebKit 26. Timing begins at the Compose button, after opening the Develop project. This measures the workspace transition, including the full-resolution PNG snapshot. It excludes the initial RAF import. After adding text, browser storage estimates stayed at 71 MiB and 66 MiB respectively through archive import, undo and reload.
+
+## High-precision RAW checks
+
+The Nikon D810 and Fujifilm X-H1 [concert photographs](portrait-raw.md) passed the layer archive, undo and reload sequence in Chrome 159 and WebKit 26 on an Apple M4 Pro. This run used the local production build for the extra linear export check. These are individual timings. Opening Compose starts after the RAW project has opened in Develop. It includes rendering and encoding the first full-size P3 layer, so it measures a different operation from [RAF decoding](fuji.md).
+
+| Operation | Chrome | WebKit |
+| --- | ---: | ---: |
+| D810, 7,380 × 4,928, first entry into Compose | 7.97 s | 11.05 s |
+| D810, stored photo and edited composition | 257 MiB | 262 MiB |
+| X-H1, 4,028 × 6,032, first entry into Compose | 6.71 s | 9.67 s |
+| X-H1, separate full-size PNG16 export with text after reloading | 6.26 s | 8.61 s |
+
+Use the optional `--linear` flag on a photograph with a broad red-channel range. It saves the full PNG, independently inflates it, verifies the embedded P3 profile and inspects the first, middle and final rows. The X-H1 produced 4,447 distinct red codes in Chrome and 4,444 in WebKit. The [controlled ramp](compose-deep.md) tests all 65,536 levels independently.

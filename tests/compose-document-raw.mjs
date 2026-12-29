@@ -3,8 +3,10 @@
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {mkdtemp,rm,stat} from 'node:fs/promises'
+import {openAsBlob} from 'node:fs'
 import {basename,join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
+import {readRows} from './read-png.js'
 
 if(!process.argv[2])throw Error('Run node tests/compose-document-raw.mjs path/to/photo.NEF')
 const {chromium,webkit}=createRequire(import.meta.url)(process.env.PLAYWRIGHT||'playwright')
@@ -98,6 +100,21 @@ try{
   assert.equal(await compose(),size)
   assert.equal(await page.inputValue('#cp-text'),'Updated')
   await measure('Reloaded')
+  if(process.argv.includes('--linear')){
+    const [width,height]=size.split(' × ').map(Number)
+    const path=join(dir,'render.png')
+    await command('export')
+    await page.selectOption('#cp-out [name=format]','png16')
+    await page.selectOption('#cp-out [name=colorSpace]','display-p3')
+    const start=Date.now()
+    const bytes=await download('#cp-out-save',path)
+    const ms=Date.now()-start
+    const rows=await readRows(await openAsBlob(path),width,[0,Math.floor(height/2),height-1],true)
+    const codes=new Set()
+    for(const row of rows.values())for(let i=0;i<row.length;i+=4)codes.add(row[i])
+    assert.ok(codes.size>256,'The RAW fixture needs a wide range of red samples.')
+    console.log('P3 PNG16 with type',{bytes,ms,distinctRedCodes:codes.size})
+  }
   assert.deepEqual(errors,[])
   console.log('PASS',browser.version())
 }catch(error){
