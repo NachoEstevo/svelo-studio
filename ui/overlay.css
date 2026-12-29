@@ -38,3 +38,8 @@ dialog.export-dialog[open]:not(.cp-proof-open){display:grid;grid-template-rows:a
   dialog.export-dialog>.row:first-child{margin-bottom:10px}
   dialog.export-dialog form:is(#export-form,#cp-out){gap:10px}
 }
+#export-form #density summary{cursor:pointer;color:#c9cbd2;line-height:32px}
+#print-value{float:right;color:var(--muted);font-size:12px}
+#density[open] #print-value{display:none}
+#export-form #ppi{margin-top:5px}
+#export-form #print-size{margin-top:7px}

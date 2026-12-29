@@ -41,7 +41,8 @@
 #panel>#optics-panel .retouch>.tabs button{min-height:33px}
 #remove-in-compose{width:100%;margin-top:8px;color:var(--accent);min-height:34px;font-size:12px}
 #panel>#optics-panel .hint{margin:8px 0 12px}
-.wire-options{justify-content:space-between}
-.wire-options button{padding:0 10px;font-size:12px;min-height:28px;border-radius:15px}
+.wire-options{justify-content:space-between;margin-bottom:10px;flex-wrap:wrap}
+.wire-options button{padding:0 9px;font-size:12px;min-height:30px;border-radius:15px}
+@media(pointer:coarse){.wire-options button{min-height:36px;border-radius:18px}}
 #panel>#optics-panel #patch-snap{margin-block:6px}
 @media(pointer:coarse){.repair-keys{display:none}}

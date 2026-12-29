@@ -1,6 +1,6 @@
 import {frameToSensor,radiusScale,sensorToFrame} from '../lib/optics.js'
 import {patchModes,patchPins,simplifyPath} from '../lib/patch.js'
-import {clamp} from './shell.js'
+import {$,clamp} from './shell.js'
 import {slider,tabs} from './controls.js'
 import {button} from './icons.js'
 
@@ -24,7 +24,33 @@ export function patchPanel(area,ctx,current,update) {
     tabs(choose.querySelector('#patch-shape'),['Freehand','Line'],+!!ctx.patchLine,i=>{
       ctx.patchLine=!!i
       ctx.refresh()
+      $('patch-shape')?.querySelector('.active')?.focus({preventScroll:true})
     })
+    choose.querySelectorAll('#patch-shape button').forEach(b=>b.setAttribute('aria-pressed',b.classList.contains('active')))
+  }
+  const px=2*scale(ctx)
+  if(active&&target.mode==='auto'&&100*px>=2){
+    const wireWidth=Math.min(8,Math.floor(100*px))
+    const label='Wire preset · '+wireWidth+' px'
+    choose.insertAdjacentHTML('beforeend',`<div class="row wire-options">
+      <label><input id="patch-snap" type="checkbox"> Snap to wires</label>
+      ${button('wire-preset',label+' · Start a new line with snapping','',label,'outline')}
+    </div>`)
+    choose.querySelector('#wire-preset').onclick=()=>{
+      ctx.healIndex=-1
+      ctx.patchSource=null
+      ctx.patchLine=ctx.snapWire=true
+      Object.assign(preset(ctx),defaults,{radius:wireWidth/px})
+      ctx.refresh()
+      $('wire-preset')?.focus({preventScroll:true})
+    }
+    const snap=choose.querySelector('#patch-snap')
+    snap.checked=!!ctx.snapWire
+    snap.onchange=()=>{
+      ctx.snapWire=snap.checked
+      ctx.refresh()
+      $('patch-snap')?.focus({preventScroll:true})
+    }
   }
   const modes=document.createElement('div')
   modes.id='patch-modes'
@@ -47,7 +73,6 @@ export function patchPanel(area,ctx,current,update) {
     source.setAttribute('aria-pressed',pick)
     source.onclick=()=>{ctx.patchSource=pick?null:current;ctx.refresh()}
   }
-  const px=2*scale(ctx)
   const pixels=r=>Math.max(1,Math.round(px*r))
   const width={width:pixels(target.radius)}
   const controls=current?ctx:{draw(){},commit(){}}
@@ -68,22 +93,6 @@ export function patchPanel(area,ctx,current,update) {
       else delete target.wireSignal
       update()
     }})
-  if(active&&target.mode==='auto'){
-    choose.insertAdjacentHTML('beforeend',`<div class="row wire-options">
-      <label><input id="patch-snap" type="checkbox"> Snap to wires</label>
-      ${button('wire-preset','Start a new 8 px line with wire snapping','','Wire preset','outline')}
-    </div>`)
-    choose.querySelector('#wire-preset').onclick=()=>{
-      ctx.healIndex=-1
-      ctx.patchSource=null
-      ctx.patchLine=ctx.snapWire=true
-      Object.assign(preset(ctx),defaults,{radius:Math.min(100,8/px)})
-      ctx.refresh()
-    }
-    const snap=choose.querySelector('#patch-snap')
-    snap.checked=!!ctx.snapWire
-    snap.onchange=()=>{ctx.snapWire=snap.checked;ctx.refresh()}
-  }
   for(const [key,name] of [['feather','Feather'],['match','Match color'],['opacity','Opacity']]) {
     if(key==='match' && target.mode!=='heal')continue
     slider(choose,controls,target,key,{name,label:'Patch · '+name,reset:defaults[key],range:[0,100],
@@ -97,7 +106,8 @@ export function patchHint(ctx,current) {
   if(current && mode!=='auto')return 'Drag the colored pin or Alt-click to set the source. '+(mode==='heal'?'Heal matches local color.':'Clone copies exact texture.')
   if(mode==='heal')return 'Paint over the mark, then move the colored pin to clean texture. Heal matches local color.'
   if(mode==='clone')return 'Paint where you want an exact copy, then move the colored pin to the source.'
-  if(ctx.snapWire)return 'Use a 2–16 px brush. Release to center the stroke on a distinct wire.'
+  if(ctx.snapWire&&scale(ctx)*100>=1)return (ctx.patchLine?'Drag a 2–16 px line. ':'Trace with a 2–16 px brush. ')+
+    'Release to center the stroke on a distinct wire.'
   return ctx.patchLine?'Drag from end to end along a wire. Set the width just wider than the wire.':
     'Paint over a distraction. For wires, choose Line and drag along each straight section.'
 }

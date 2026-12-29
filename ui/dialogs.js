@@ -61,11 +61,15 @@ function exportDialog(ctx) {
         ${[3840,2560,2048,1920,1350,1080].filter(n=>n<Math.max(width,height)).map(n=>'<option value="'+n+'">Long edge · '+n+' px</option>').join('')}
         <option value="-1">Custom</option></select></label>
       <label hidden id="custom-box">Long edge in pixels<input type="number" min="1" max="${Math.max(width,height)}" value="${Math.min(1600,Math.max(width,height))}" id="custom"></label>
-      <label id="density">Print resolution<select id="ppi">
-        <option value="0">Use browser default</option>
-        <option value="240">240 ppi</option><option value="300">300 ppi</option><option value="360">360 ppi</option>
-        <option value="600">600 ppi</option></select></label>
-      <p id="print-size" class="hint" hidden></p>
+      <details id="density">
+        <summary>Print resolution<span id="print-value"></span></summary>
+        <select aria-label="Print resolution" id="ppi">
+          <option value="0">Use browser default</option>
+          <option value="240">240 ppi</option><option value="300">300 ppi</option><option value="360">360 ppi</option>
+          <option value="600">600 ppi</option>
+        </select>
+        <p id="print-size" class="hint" hidden></p>
+      </details>
       ${destination('destination','Download')}
     </div>
     <p id="export-error" class="error" role="alert"></p>
@@ -109,7 +113,7 @@ function exportDialog(ctx) {
     const scale=exr?1:Math.min(1,(size()||Infinity)/Math.max(width,height))
     const w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale))
     const isWebP=format==='webp'
-    const density=+ $('ppi').value
+    const density=+$('ppi').value||(format==='tiff16'?300:0)
     $('output-size').textContent=w+' × '+h+' px'
     $('space-box').hidden=!(deep||exr)||(!ctx.scene&&!ctx.wide&&!photo.rasterColor)
     const wide=!$('space-box').hidden&&$('output-space').value==='display-p3'
@@ -120,14 +124,20 @@ function exportDialog(ctx) {
       $('download-size').textContent=(wide?'Linear P3':'Linear sRGB')+' · Float32 · '+mib+' MiB'
     }
     $('density').hidden=exr||isWebP
-    $('print-size').hidden=exr||isWebP||!density
+    const value=density?density+' ppi':'Browser default'
+    $('print-value').textContent=value
+    if(density&&!$('density').hidden)$('download-size').textContent+=' · '+value
+    $('print-size').hidden=!density
     if(density) {
       const cm=n=>(2.54*n/density).toFixed(1)
-      $('print-size').textContent=cm(w)+' × '+cm(h)+' cm at '+density+' ppi. Changing ppi alone keeps the same pixels.'
+      $('print-size').textContent=cm(w)+' × '+cm(h)+' cm. Changing ppi keeps the same pixels.'
     }
   }
   update()
   form.oninput=update
+  const print=$('density')
+  print.ontoggle=()=>{if(print.open)print.scrollIntoView({block:'nearest'})}
+  $('ppi').onchange=()=>print.scrollIntoView({block:'nearest'})
   form.onsubmit=async e=>{
     e.preventDefault()
     const format=$('format').value.replace('16',''), quality=$('quality').value/100
