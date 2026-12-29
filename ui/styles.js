@@ -1,3 +1,5 @@
+import {currentFilm,filmLooks,filmGrade} from '../lib/film-looks.js'
+import {slider} from './controls.js'
 import {historyLabel} from '../lib/history.js'
 import {defaults,styleFrom,applyStyle} from '../lib/settings.js'
 import {$,escape,modal} from './shell.js'
@@ -49,19 +51,59 @@ export function stylesPanel(panel,ctx) {
     <div id="styles"></div></div>`
   $('save-style').onclick=()=>saveStyle(ctx)
   const list=$('styles')
-  const presets=[...saved,...builtins]
+  const base=styleFrom(ctx.s)
+  const films=filmLooks.map(look=>[look.name,{...base,...filmGrade(look)}])
+  const presets=[...saved,...films,...builtins]
+  const active=currentFilm(ctx.s)
+  const strength=document.createElement('div')
+  strength.className='film-strength'
+  function intensity(look,amount){
+    strength.replaceChildren()
+    slider(strength,ctx,{amount},'amount',{
+      name:'Look intensity',label:'Film · '+look.name,reset:100,
+      onInput:value=>Object.assign(ctx.s,filmGrade(look,value)),
+    })
+  }
+  if(active)intensity(active.look,active.amount)
+  else strength.innerHTML='<p class="hint">Replaces curves, color mixer, grading and LUT. Keeps light and white balance.</p>'
+  function heading(name){
+    const title=document.createElement('h3')
+    title.textContent=name
+    list.append(title)
+  }
+  if(saved.length)heading('My presets')
   const canvases=[]
   presets.forEach(([name,settings],i)=>{
+    const film=filmLooks[i-saved.length]
+    if(i===saved.length){
+      heading('Film & street')
+      list.append(strength)
+    }
+    if(i===saved.length+films.length)heading('Essentials')
     const row=document.createElement('div')
     row.innerHTML=`<button class="style"><canvas width="240" height="144"></canvas><span>${escape(name)}</span></button>`
     const current=ctx.photo.data.history[ctx.photo.data.cursor]
-    row.firstChild.classList.toggle('chosen',historyLabel(current.label,saved)==='Preset · '+name)
+    if(film)row.firstChild.title=film.description
+    const chosen=film?active?.look===film:!active&&historyLabel(current.label,saved)==='Preset · '+name
+    row.firstChild.classList.toggle('chosen',chosen)
+    row.firstChild.setAttribute('aria-pressed',String(chosen))
     canvases.push(row.querySelector('canvas'))
     row.firstChild.onclick=()=>{
+      if(film){
+        Object.assign(ctx.s,filmGrade(film))
+        ctx.commit('Film · '+name)
+        intensity(film,100)
+        list.querySelectorAll('button.style').forEach(b=>{
+          b.classList.toggle('chosen',b===row.firstChild)
+          b.setAttribute('aria-pressed',String(b===row.firstChild))
+        })
+        return
+      }
       try {applyStyle(ctx.s,styleFrom({...defaults(),...settings}))}
       catch(error){return ctx.notify(error.message,5500)}
       ctx.commit('Preset · '+name)
-      list.querySelectorAll('button.style').forEach(b=>b.classList.toggle('chosen',b===row.firstChild))
+      ctx.refresh()
+      panel.querySelectorAll('button.style')[i]?.focus({preventScroll:true})
     }
     if(i<saved.length) {
       const remove=document.createElement('button')

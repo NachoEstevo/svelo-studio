@@ -52,6 +52,12 @@ Press **Shift C** to move between the RAW editor and Compose. The first visit re
 
 Press **Cmd/Ctrl K** to find a tool. In Compose, **Cmd/Ctrl G** groups a range of layers. Move, rotate or scale the group, mask it with a rectangle or ellipse, mask a local adjustment and refine smart selections with **High detail**. Use [Retouch → Remove](docs/compose.md#remove-an-object) to mark a distraction over the full photo and preview two local fills. For thin lines or spots, open [Retouch](docs/compose.md#retouch-a-photo) directly from the Compose toolbar.
 
+## Film & street
+
+Press **P** in Develop to preview six looks on your photo. Try **Rice Paper** on a portrait, **Marigold** in afternoon light, **Sea Glass** on the coast, **Brick Lane** on a city street, **Last Train** under neon or **Newsprint** for monochrome. Set **Look intensity** from 0 to 100. Each recipe replaces curves, mixer, grading and the applied LUT while preserving exposure, white balance, masks and crop. Undo restores the previous grade.
+
+[Download the six sRGB LUTs](https://svelo.nachoestevo.com/assets/looks/Film-and-Street.zip) for use with developed photos in other editors. The 33³ cubes capture the full-strength looks. Intermediate strengths can differ because Svelo interpolates the editable settings.
+
 ## Develop a RAW
 
 ![Svelo with dual-illuminant weights, HueSatMap, channel reconstruction and a 4900 K P3 edit from a Nikon D750](docs/images/scene-linear.jpg)

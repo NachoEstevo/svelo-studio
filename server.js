@@ -26,6 +26,7 @@ createServer(async (req,res) => {
     const ext = extname(file)
     let type = ext==='.md'&&file.startsWith(docs)?'text/plain; charset=utf-8':types[ext]
     if(file.startsWith(resolve(root,'assets')+sep)){
+      if(ext==='.zip')type='application/zip'
       if(/\.(md|txt|c|cpp|patch|sh)$|\/(LICENSE|SKY-LICENSE|NOTICE|WASI-NOTICES)$/.test(file))type='text/plain; charset=utf-8'
       if(file.endsWith('.tar.gz'))type='application/gzip'
     }

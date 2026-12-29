@@ -1,3 +1,4 @@
+import {filmLooks} from '../lib/film-looks.js'
 import {$,modes,tools,modKey} from './shell.js'
 import {findTools} from './palette.js'
 import {sections} from './panel.js'
@@ -22,7 +23,8 @@ function reveal(name,control){
 export function developSearch(ctx){
   const items=Object.entries(tools).map(([key,id])=>({
     label:modes[id],key:key.toUpperCase(),run:()=>showPanel(id),
-    tags:({cube:'cube looks',crop:'straighten rotate flip',masks:'local adjustments'})[id]
+    tags:({presets:'film street looks filters '+filmLooks.map(l=>l.name).join(' '),
+      cube:'cube looks',crop:'straighten rotate flip',masks:'local adjustments'})[id]
   }))
   // Navigate to the mask control without creating or processing a mask.
   for(const [id,label,tags] of [

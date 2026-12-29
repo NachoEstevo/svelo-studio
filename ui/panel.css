@@ -71,6 +71,11 @@ aside{grid-area:panel;background:var(--panel);border-left:1px solid var(--edge);
 }
 .wheel div{position:absolute;width:15px;height:15px;border-radius:50%;transform:translate(-50%,-50%);border:2px solid #fff;box-shadow:0 0 0 1px #000a,inset 0 0 0 1px #000a;pointer-events:none}
 #styles{display:grid;grid-template-columns:1fr 1fr;gap:15px 10px}
+#styles h3,#styles .film-strength{grid-column:1/-1}
+#styles h3:not(:first-child){border-top:1px solid var(--edge);padding-top:18px;margin-top:6px}
+#styles .film-strength{min-height:43px;margin:-6px 0 -4px}
+#styles .film-strength :is(.hint,.slider){margin:0}
+#styles .film-strength:has(.slider){position:sticky;top:0;z-index:1;background:var(--panel)}
 #styles>div{position:relative}
 #styles .style{flex-direction:column;width:100%;padding:0;align-items:flex-start;overflow:hidden}
 #styles canvas{width:100%;display:block;border-radius:6px;background:#111}
