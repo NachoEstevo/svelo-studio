@@ -2,7 +2,7 @@
 
 Choose **Compose → Export → Format → PNG 16-bit**. Pick **sRGB** for standard displays or **Display P3** to retain a wider color gamut. Download the PNG or choose **Send to Develop** to add a flattened 16-bit copy to the library. Both options keep transparency and leave the layer project editable.
 
-The stage and thumbnail use the standard 8-bit preview. The 16-bit export blends in linear light, so transitions, blend modes and colors can look different. For example, a half-opacity white fill over black produces about 74% gray in the encoded PNG. Reopen the result in Develop to inspect it.
+Choose **Compare linear preview** to toggle between Stage and Linear. The Linear tab renders a tagged PNG in the output color space with the same compositor as the final file, capped at a 1,440 px long edge. Actual gamut depends on the browser and display. The stage and export thumbnail use the standard 8-bit preview. The 16-bit export blends in linear light, so transitions, blend modes and colors can look different. For example, a half-opacity white fill over black produces about 74% gray in the encoded PNG. Reopen the result in Develop to inspect it.
 
 ## Preserve source precision
 
@@ -12,11 +12,11 @@ The stage and thumbnail use the standard 8-bit preview. The 16-bit export blends
 
 ## Supported stacks and limits
 
-The exporter supports images, fills, alpha masks, transformations, clipping pairs, isolated groups and brightness, contrast and saturation controls, including masked adjustment layers. Normal, Multiply, Screen, Overlay, Darken, Lighten, Color Dodge, Color Burn, Hard Light, Soft Light, Difference and Exclusion work in the chosen linear RGB space.
+The exporter supports images, text, fills, alpha masks, transformations, clipping pairs, isolated groups and brightness, contrast and saturation controls, including masked adjustment layers. All 16 blend modes work in the chosen linear RGB space.
 
-Visible text, blur, AVIF, Hue, Saturation, Color and Luminosity blend modes require standard export. Hide those layers or choose a supported layer under **Include**. The dialog explains which feature blocks the current selection.
+Visible layer blur and AVIF sources require standard export. Hide those layers or choose a supported layer under **Include**. The dialog explains which feature blocks the current selection.
 
-The output limit is 64 megapixels. The worker reads each distinct visible source at full resolution and limits decoded source pixels to 512 MiB in total. A smaller output reduces encoding work. Hide unnecessary layers to reduce source memory. Standard project limits still apply to rendered layers and portable projects.
+The output limit is 64 megapixels. Text, outlines and shadows use browser typography at output size. The renderer transfers the 8-bit sRGB type overlay to the worker separately, preserving the precision of photographs inside the letters. Visible text overlays share a 128 MiB limit, included in the source budget. The worker reads each distinct visible source at full resolution and limits decoded source pixels to 512 MiB in total. A smaller output reduces encoding work. Hide unnecessary layers to reduce source memory. Standard project limits still apply to rendered layers and portable projects.
 
 ## Implementation checks
 

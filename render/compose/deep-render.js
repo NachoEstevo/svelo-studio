@@ -4,7 +4,7 @@ import {outputSize} from './output.js'
 import {deepLimit} from './deep.js'
 import {loadSources} from './deep-source.js'
 import {encodeBand,grade,over} from './deep-color.js'
-import {sampler} from './deep-sample.js'
+import {sampler,typeSampler} from './deep-sample.js'
 
 function paintBand(entries,buffers,depth,width,y,h){
   const length=width*h*4
@@ -39,7 +39,7 @@ function paintBand(entries,buffers,depth,width,y,h){
   return band.subarray(0,length)
 }
 
-export async function renderDeep(doc,{maxEdge=0,colorSpace='srgb',onProgress}={}){
+export async function renderDeep(doc,{maxEdge=0,colorSpace='srgb',frames=new Map(),onProgress}={}){
   const message=deepLimit(doc,maxEdge)
   if(message)throw Error(message)
   const {width,height}=outputSize(doc,maxEdge)
@@ -48,13 +48,16 @@ export async function renderDeep(doc,{maxEdge=0,colorSpace='srgb',onProgress}={}
   const leaves=[]
   const entries=layerTree(doc,layer=>{
     if(layer.asset)assets.add(layer.asset)
-    if(layer.mask)assets.add(layer.mask)
+    if(layer.mask&&layer.type!=='text')assets.add(layer.mask)
     const item={layer}
     if(layer.type!=='adjustment'||layer.mask)leaves.push(item)
     return item
   })
-  const sources=await loadSources(assets,p=>onProgress?.(.3*p))
-  for(const entry of leaves)entry.read=sampler(entry.layer,sources,view)
+  let bytes=0
+  for(const frame of frames.values())bytes+=frame.pixels.byteLength
+  const sources=await loadSources(assets,p=>onProgress?.(.3*p),bytes)
+  for(const entry of leaves)entry.read=entry.layer.type==='text'?
+    typeSampler(entry.layer,frames.get(entry.layer.id),colorSpace):sampler(entry.layer,sources,view)
 
   // One reusable 2 MiB band per isolation depth. The PNG writer receives
   // straight, encoded samples only after the whole stack has been composited.

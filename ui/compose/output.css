@@ -21,3 +21,17 @@
   #cp-out .export-preview{gap:10px}
   #cp-out canvas{max-width:68px}
 }
+#cp-out[hidden],#cp-proof [hidden]{display:none}
+#cp-out-deep p{margin:6px 0 8px}
+#cp-linear{width:100%;min-height:36px}
+dialog.cp-proof-open{width:min(94vw,1080px)}
+.cp-proof-frame{display:grid;place-items:center;min-height:28vh;background:#111214;border-radius:8px;overflow:hidden}
+.cp-proof-frame p{margin:20px;text-align:center}
+.cp-proof-frame :is(canvas,img){max-width:100%;max-height:65dvh;min-width:1px;margin:0;object-fit:contain;width:auto;height:auto}
+.cp-proof-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:16px}
+.cp-proof-footer .cp-tabs{min-width:160px;display:flex;gap:3px}
+.cp-proof-footer button{min-height:34px;padding-inline:14px}
+@media(max-width:530px){
+  .cp-proof-frame :is(canvas,img){max-height:51dvh}
+  .cp-proof-footer .hint{order:-1;width:100%}
+}

@@ -1,3 +1,4 @@
+import {linearPreview} from './linear-preview.js'
 import {saveToFolder} from '../../lib/folder-output.js'
 import {exportBase} from '../../lib/project-batch.js'
 import {isolateLayer} from '../../lib/compose/document.js'
@@ -37,7 +38,8 @@ function fields(name,edge,isolated){
       <label>Color space<select name="colorSpace">
         <option value="srgb">sRGB</option><option value="display-p3">Display P3</option>
       </select></label>
-      <p class="hint">Layers blend in linear light. Colors and blends can differ from the 8-bit preview. Existing 8-bit layers keep their original precision.</p>
+      <p class="hint">Linear blending can look different from the stage. 8-bit layers keep their original precision.</p>
+      <button id="cp-linear" class="outline" type="button">Compare linear preview</button>
     </div>
     <label hidden>Long edge in pixels
       <input type="number" name="pixels" min="1" max="${edge}" value="${Math.min(1600,edge)}" required>
@@ -133,7 +135,10 @@ export function exportDialog(s){
     thumbnail.style.background=jpeg?matte.value:''
     save.textContent=folder()?'Choose folder…':'Download'
     error.textContent=deep?deepLimit(output,longEdge()):outputLimit('image/'+format.value,width,height)
-    save.disabled=send.disabled=!!error.textContent
+    save.disabled=send.disabled=form.querySelector('#cp-linear').disabled=!!error.textContent
+  }
+  form.querySelector('#cp-linear').onclick=()=>{
+    if(form.reportValidity())linearPreview(form,output,s.sources,{maxEdge:longEdge(),colorSpace:colorSpace.value})
   }
   form.oninput=update
   update()

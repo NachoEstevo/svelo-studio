@@ -24,11 +24,10 @@ async function decode8(asset,size){
   }
 }
 
-export async function loadSources(assets,progress){
+export async function loadSources(assets,progress,bytes=0){
   // Budget the original frames before allocating any full-size raster. The
   // same encoded image can be referenced by several layers or masks.
   const plan=[],sources=new Map()
-  let bytes=0
   for(const asset of assets){
     const size=await assetSize(asset)
     const deep=await isRaster16(asset)

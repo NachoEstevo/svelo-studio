@@ -31,12 +31,38 @@ function fill(color){
   return [linear[(value>>16)*257],linear[((value>>8)&255)*257],linear[(value&255)*257],1]
 }
 
+// Exact sample centers need no filtering. Read original channel codes
+// directly, including partially transparent pixels and off-canvas offsets.
+function direct(layer,frame,left,top,colorSpace){
+  const {pixels,width,height,max}=frame
+  const adjusted=layer.brightness||layer.contrast||layer.saturation
+  const factor=max===255?257:1
+  return (out,x,y)=>{
+    x-=left
+    y-=top
+    if(x<0||x>=width||y<0||y>=height)return false
+    const i=4*(y*width+x)
+    if(!pixels[i+3])return false
+    out[3]=pixels[i+3]/max
+    out[0]=linear[pixels[i]*factor]
+    out[1]=linear[pixels[i+1]*factor]
+    out[2]=linear[pixels[i+2]*factor]
+    if(colorSpace!==frame.colorSpace)convert(out,colorSpace)
+    if(adjusted)grade(out,layer)
+    return true
+  }
+}
+
 export function sampler(layer,sources,{sx,sy,colorSpace}){
   const image=sources.get(layer.asset),mask=sources.get(layer.mask)
   const solid=image?null:fill(layer.color)
   const sourceSpace=image?.colorSpace||'srgb'
   const angle=layer.rotation*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle)
   const w=layer.width*layer.scale,h=layer.height*layer.scale
+  if(image&&!mask&&!layer.rotation&&!layer.flipX&&!layer.flipY&&w*sx===image.width&&h*sy===image.height){
+    const left=layer.x*sx-image.width/2,top=layer.y*sy-image.height/2
+    if(Number.isInteger(left)&&Number.isInteger(top))return direct(layer,image,left,top,colorSpace)
+  }
   const ax=(layer.flipX?-1:1)/w,ay=(layer.flipY?-1:1)/h
   const adjusted=layer.brightness||layer.contrast||layer.saturation
   const sample=new Float64Array(4),coverage=new Float64Array(4)
@@ -72,4 +98,9 @@ export function sampler(layer,sources,{sx,sy,colorSpace}){
     if(adjusted)grade(out,layer)
     return true
   }
+}
+
+export function typeSampler(layer,frame,colorSpace){
+  if(!frame)throw Error('Missing text overlay. Reopen the composition.')
+  return direct(layer,{...frame,colorSpace:'srgb',max:255},frame.left,frame.top,colorSpace)
 }

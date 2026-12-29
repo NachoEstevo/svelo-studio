@@ -105,9 +105,9 @@ test('masked adjustments use only mask alpha, preserve coverage and respect offs
 test('unsupported visible effects and invalid PNG16 fail explicitly, hidden content stays hidden',async()=>{
   const hidden={id:'hidden',name:'Hidden',opacity:1,visible:false,blend:'hue'}
   assert.equal(deepLimit(stack(createLayer('text',{folders:[hidden]}))),'')
-  assert.match(deepLimit(stack(createLayer('text'))),/text/)
+  assert.equal(deepLimit(stack(createLayer('text'))),'')
   assert.match(deepLimit(stack(fill('#ffffff',{blur:1}))),/blur/)
-  assert.match(deepLimit(stack(fill('#ffffff',{folders:[{...hidden,visible:true}]}))),/hue/)
+  assert.equal(deepLimit(stack(fill('#ffffff',{folders:[{...hidden,visible:true}]}))),'')
   assert.match(deepLimit(stack(fill('#ffffff',{width:10000,height:10000}))),/64 MP/)
   const bytes=new Uint8Array(await (await png(1,1,[20,30,40,50])).arrayBuffer())
   bytes[31]^=1

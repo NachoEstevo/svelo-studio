@@ -1,13 +1,10 @@
-import {layerTree,validateSize} from '../../lib/compose/document-layer.js'
+import {layerTree,validateSize,blendModes} from '../../lib/compose/document-layer.js'
+import {typeFrames} from './deep-type.js'
 import {outputSize} from './output.js'
-
-const blends=new Set(['source-over','multiply','screen','overlay','darken','lighten','color-dodge',
-  'color-burn','hard-light','soft-light','difference','exclusion'])
 
 function unsupported(entries){
   for(const {layer,children,clip} of entries){
-    if(!children&&!['image','fill','adjustment'].includes(layer.type))return 'text layers'
-    if(!blends.has(layer.blend??'source-over'))return layer.blend+' blending'
+    if(!blendModes.includes(layer.blend??'source-over'))return layer.blend+' blending'
     if(layer.blur)return 'blur'
     if(layer.asset?.type==='image/avif')return 'AVIF layers'
     const reason=children?unsupported(children):clip?unsupported([clip]):''
@@ -34,6 +31,8 @@ export async function exportDeep(doc,{maxEdge=0,colorSpace='srgb',signal,onProgr
   signal?.throwIfAborted()
   const message=deepLimit(doc,maxEdge)
   if(message)throw Error(message)
+  const frames=await typeFrames(doc,maxEdge,signal)
+  signal?.throwIfAborted()
   const worker=new Worker(new URL('./deep-worker.js',import.meta.url),{type:'module'})
   let abort
   try{
@@ -46,7 +45,7 @@ export async function exportDeep(doc,{maxEdge=0,colorSpace='srgb',signal,onProgr
         else if(data.blob)resolve(data.blob)
         else onProgress?.(data.progress)
       }
-      worker.postMessage({doc,maxEdge,colorSpace})
+      worker.postMessage({doc,maxEdge,colorSpace,frames},Array.from(frames.values(),f=>f.pixels.buffer))
     })
   }finally{
     signal?.removeEventListener('abort',abort)

@@ -28,9 +28,9 @@ export function visible(doc,sources){
 
 // Bound the expensive passes to the transformed layer. Round outwards in
 // blocks so a small translation usually reuses the same GPU allocations.
-function affected({layer,box},view,ctx){
+export function affected({layer,box},view,target){
   if(layer.type==='adjustment'){
-    return {left:view.x,top:view.y,right:view.x+ctx.canvas.width,bottom:view.y+ctx.canvas.height}
+    return {left:view.x,top:view.y,right:view.x+target.width,bottom:view.y+target.height}
   }
   const angle=(layer.rotation||0)*Math.PI/180
   const c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle))
@@ -54,8 +54,8 @@ function affected({layer,box},view,ctx){
   return {
     left:Math.max(view.x,64*Math.floor(left/64)),
     top:Math.max(view.y,64*Math.floor(top/64)),
-    right:Math.min(view.x+ctx.canvas.width,64*Math.ceil(right/64)),
-    bottom:Math.min(view.y+ctx.canvas.height,64*Math.ceil(bottom/64))
+    right:Math.min(view.x+target.width,64*Math.ceil(right/64)),
+    bottom:Math.min(view.y+target.height,64*Math.ceil(bottom/64))
   }
 }
 
@@ -195,7 +195,7 @@ export function layerPainter(){
         continue
       }
       ctx.resetTransform()
-      const {left,top,right,bottom}=affected(entry,view,ctx)
+      const {left,top,right,bottom}=affected(entry,view,ctx.canvas)
       const render=entry.clip?clippedTile:tile
       for(let y=top;y<bottom;y+=2048)for(let x=left;x<right;x+=2048){
         render(ctx,entry,view,x,y,Math.min(2048,right-x),Math.min(2048,bottom-y))

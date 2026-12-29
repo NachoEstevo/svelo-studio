@@ -54,6 +54,29 @@ function blend(mode,b,s){
   }
 }
 
+// W3C non-separable modes in linear RGB. SetSat rescales channel differences,
+// SetLum recenters them, and ClipColor limits the scale around the new luma.
+const rgb=new Float64Array(3)
+function blendRGB(mode,dest,i,src,j){
+  const br=clamp(dest[i]),bg=clamp(dest[i+1]),bb=clamp(dest[i+2])
+  const sr=clamp(src[j]),sg=clamp(src[j+1]),sb=clamp(src[j+2])
+  const baseLum=.3*br+.59*bg+.11*bb,srcLum=.3*sr+.59*sg+.11*sb
+  const fromSrc=mode==='hue'||mode==='color'
+  const r=fromSrc?sr:br,g=fromSrc?sg:bg,b=fromSrc?sb:bb
+  const lum=fromSrc?srcLum:baseLum,target=mode==='luminosity'?srcLum:baseLum
+  const lo=Math.min(r,g,b),hi=Math.max(r,g,b)
+  let scale=1
+  if(hi===lo)scale=0
+  else if(mode==='hue')scale=(Math.max(br,bg,bb)-Math.min(br,bg,bb))/(hi-lo)
+  else if(mode==='saturation')scale=(Math.max(sr,sg,sb)-Math.min(sr,sg,sb))/(hi-lo)
+  if((lum-lo)*scale>target)scale=target/(lum-lo)
+  if((hi-lum)*scale>1-target)scale=(1-target)/(hi-lum)
+  rgb[0]=target+(r-lum)*scale
+  rgb[1]=target+(g-lum)*scale
+  rgb[2]=target+(b-lum)*scale
+  return rgb
+}
+
 // Straight RGB in the band preserves very small alpha values. Only the
 // intersection uses the blend function. The rest is ordinary source-over.
 export function over(dest,i,src,j,layer,atop=false){
@@ -62,11 +85,13 @@ export function over(dest,i,src,j,layer,atop=false){
   const alpha=atop?b:a+b*(1-a)
   const weight=atop?a:a/alpha
   const mode=layer.blend
+  const joint=b&&(mode==='hue'||mode==='saturation'||mode==='color'||mode==='luminosity')
+    ?blendRGB(mode,dest,i,src,j):null
   for(let k=0;k<3;k++){
     const base=dest[i+k],color=src[j+k]
     let mixed=color
     if(b&&mode&&mode!=='source-over'){
-      const intersection=blend(mode,base,color)
+      const intersection=joint?joint[k]:blend(mode,base,color)
       mixed=atop?intersection:color+b*(intersection-color)
     }
     dest[i+k]=base+weight*(mixed-base)
