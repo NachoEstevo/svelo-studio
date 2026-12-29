@@ -22,13 +22,13 @@ function actions(s){
   const text=layer.type==='text'?
     item('edit-text','Edit text','type',blocked)+
     (smartId?item('detach-text','Make independent','layers',blocked):
-      item('smart-text','Convert to Smart Text','layers',blocked)):''
+      item('smart-text','Convert to Smart Text','link',blocked)):''
   const visibility=visible?item('hide','Hide layer','hide'):item('show','Show layer','eye')
   const copy=smartId?'Duplicate linked text':'Duplicate layer'
   return `<div class="cp-context-title" aria-hidden="true">${escape(layer.name)}</div>
     ${text}
-    ${item('eraser',layer.paint?'Erase paint':'Erase with mask','brush',brush,'E')}
-    ${mask?item('reveal-brush','Reveal with brush','paint',brush):''}
+    ${item('eraser',layer.paint?'Erase paint':'Erase with mask','eraser',brush,'E')}
+    ${mask?item('reveal-brush','Restore with brush','brush',brush):''}
     ${item('brush','Mask brush','mask',brush,'B')}
     ${canRepair(doc)?item('heal-selection','Heal selection','repair'):''}
     <hr role="separator">

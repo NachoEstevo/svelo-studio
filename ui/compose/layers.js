@@ -1,7 +1,7 @@
 import {groupRow} from './groups.js'
 import {$,escape} from '../shell.js'
 import {icon} from '../icons.js'
-import {moveLayer,selectLayer,updateLayer,clipping} from '../../lib/compose/document.js'
+import {moveLayer,selectLayer,updateLayer,clipping,isShown} from '../../lib/compose/document.js'
 import {isSelection,supportsMask} from './shell.js'
 
 function thumbnail(src,mask=false){
@@ -24,7 +24,7 @@ function row(layer,s){
   item.dataset.layer=layer.id
   item.className='cp-layer'
   item.classList.toggle('cp-current',layer===s.layer)
-  item.classList.toggle('cp-muted',!layer.visible||layer.folders?.some(f=>!f.visible))
+  item.classList.toggle('cp-muted',!isShown(layer))
   item.draggable=!layer.locked
   item.setAttribute('role','listitem')
   item.innerHTML=`<button data-op="visible" aria-label="${layer.visible?'Hide':'Show'} ${name}">${icon(layer.visible?'eye':'hide',16)}</button>
@@ -106,7 +106,10 @@ export function pick(s,id,mask=false){
   const doc=selectLayer(s.doc,id)
   if(doc===s.doc&&!mask)return
   s.history.replace(doc)
-  if(mask||isSelection(s.tool))s.tool=mask&&!s.layer.locked?'brush':'move'
+  if(mask||isSelection(s.tool)){
+    s.tool=mask&&!s.layer.locked?'brush':'move'
+    s.maskEraser=false
+  }
   s.overlay=false
   s.refresh()
 }

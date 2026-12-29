@@ -1,5 +1,5 @@
 import {canRepair} from '../../lib/compose/repair.js'
-import {$,escape} from '../shell.js'
+import {$,escape,modKey} from '../shell.js'
 import {action,isSelection,options,toolNames} from './shell.js'
 import {textStyleDefaults,clipping,clippedPhoto} from '../../lib/compose/document.js'
 
@@ -10,7 +10,7 @@ const labels={
   paintSize:'Size',paintOpacity:'Opacity',strokeWidth:'Width',strokeOpacity:'Opacity',strokeColor:'Outline',
   shadowBlur:'Blur',shadowX:'Offset X',shadowY:'Offset Y',shadowOpacity:'Opacity',shadowColor:'Shadow'
 }
-const names={image:'Photo',text:'Type',fill:'Color fill',adjustment:'Adjustment'}
+const names={image:'Photo',text:'Text',fill:'Color fill',adjustment:'Adjustment'}
 const modes=[['replace','Replace'],['add','Add'],['subtract','Subtract'],['intersect','Intersect']]
 const kinds=[['subject','Object'],['people','People'],['face','Face'],['skin','Skin'],['hair','Hair'],
   ['body','Body'],['clothes','Clothing'],['accessories','Accessories'],['sky','Sky'],['water','Water'],['vegetation','Vegetation']]
@@ -50,15 +50,20 @@ function effects(l,s){
 }
 function typeActions(s,l){
   const count=l.smartId?s.doc.layers.filter(layer=>layer.smartId===l.smartId).length:0
-  const message=count===1?'Duplicate to share text and style.':count+' linked layers share text and style. Masks and placement stay separate.'
-  return `<div class="cp-row cp-quick">
-    ${action('eraser','Hide parts of the text with an editable mask (E)','brush',l.mask?'Edit mask':'Erase','outline')}
-    ${l.smartId?action('detach-text','Make independent and stop sharing text and style','layers','Unlink','outline'):
-      action('smart-text','Convert to Smart Text to share type edits across duplicates','layers','Smart Text','outline')}
-    </div>${count?'<p>'+message+'</p>':''}`
+  const message=count>1?count+' linked layers share words and style.':'Copies share words and style.'
+  return `<div class="cp-type-actions">
+    <div class="cp-row cp-quick">
+      ${action('eraser','Erase with a mask (E). The text stays editable.','eraser','Erase','outline')}
+      ${count?action('copy','Duplicate linked text ('+modKey+' J)','copy','Duplicate linked','outline'):
+        action('smart-text','Convert to Smart Text to share edits across copies','link','Smart Text','outline')}
+    </div>
+    ${count?`<div class="cp-row"><p>${message}</p>${action('detach-text','Make this text independent','','Unlink')}</div>`:
+      '<p>Use Smart Text to edit linked copies together.</p>'}
+  </div>`
 }
-function typography(l){
+function typography(s,l){
   return `<textarea data-field="text" id="cp-text" rows="2" maxlength="4096" spellcheck="false" aria-label="Layer text">${escape(l.text)}</textarea>
+    ${typeActions(s,l)}
     <div class="cp-font">
       <select aria-label="Typeface" data-field="font">${options([...new Set([...fonts,l.font])],l.font)}</select>
       ${color(l)}
@@ -80,11 +85,18 @@ function transform(l){
     ${action('rotate','Rotate 90°','rotate')}
   </div>`
 }
+function brushHints(reverse){
+  const alt=modKey==='⌘'?'Option':'Alt'
+  return `<div class="cp-brush-hints">
+    <span><kbd>${alt}</kbd> + scroll <b>Resize</b></span>
+    <span><kbd>${alt}</kbd> + drag <b>${reverse}</b></span>
+  </div>`
+}
 function paintSettings(p){
-  return `<div class="cp-tabs">${action('paint-on','Paint pixels','','Paint',p.paintErase?'':'active')+action('paint-off','Erase paint','','Erase',p.paintErase?'active':'')}</div>
-    ${color(p,'paintColor')}
+  return `<div class="cp-tabs cp-brush-tabs">${action('paint-on','Paint pixels','paint','Paint',p.paintErase?'':'active')+action('paint-off','Erase paint','eraser','Erase',p.paintErase?'active':'')}</div>
     ${range(p,'paintSize',1,320,' px',1,true)+range(p,'paintOpacity',1,100,'%',1,true)}
-    <p>Paint on a transparent layer. Hold Alt to switch between paint and eraser.</p>
+    ${brushHints(p.paintErase?'Paint':'Erase')}
+    ${color(p,'paintColor')}
     ${action('new-paint','Add another paint layer','plus','New paint layer','outline')}`
 }
 function properties(s){
@@ -97,7 +109,7 @@ function properties(s){
   const titleTools=pair.linked?'':action('behind','Place a title behind the foreground','layers','Text behind foreground','cp-behind')+
     action('photo-type','Fill editable text with the photo','type','Photo in text','cp-behind')
   return `${clippedPhoto(s.doc)?action('replace-photo','Change the photo inside this clipping mask','image','Replace photo…','cp-behind'):''}
-    ${l.type==='text'?typography(l)+typeActions(s,l)+effects(l,s):l.type==='fill'?color(l)+action('gradient','Create gradient mask','mask','Gradient mask','outline'):''}
+    ${l.type==='text'?typography(s,l)+effects(l,s):l.type==='fill'?color(l)+action('gradient','Create gradient mask','mask','Gradient mask','outline'):''}
     <details data-section="transform" ${l.type!=='text'||s.sections.transform?'open':''}>
       <summary>Transform</summary>${transform(l)}
     </details>
@@ -115,9 +127,9 @@ function properties(s){
 function selectionOptions(s){
   const p=s.prefs
   if(s.tool==='brush'){
-    return `<div class="cp-tabs">${action('reveal','Reveal masked pixels','','Reveal',p.erase?'':'active')+action('erase','Hide pixels','','Hide',p.erase?'active':'')}</div>
+    return `<div class="cp-tabs cp-brush-tabs">${action('erase','Hide with a mask','eraser','Erase',p.erase?'active':'')+action('reveal','Restore hidden areas','brush','Restore',p.erase?'':'active')}</div>
       ${range(p,'radius',1,320,' px',1,true)+range(p,'hardness',0,100,'%',1,true)+range(p,'flow',1,100,'%',1,true)}
-      <p>Paint on the mask. Hold Alt to switch sides.</p>`
+      ${brushHints(p.erase?'Restore':'Erase')}`
   }
   if(s.tool==='wand')return `${range(p,'tolerance',0,100,'',1,true)}
     <label class="cp-check"><input type="checkbox" data-pref="contiguous" ${p.contiguous?'checked':''}>Contiguous pixels</label>
@@ -133,6 +145,8 @@ function selectionOptions(s){
 function selection(s){
   const {layer:l,prefs:p}=s
   const cutout=l.type==='image'&&!clipping(s.doc).linked
+  const refine=s.tool==='brush'?'':action('brush','Refine mask','brush','Refine','outline')
+  const lift=cutout?action('cutout','Copy visible area onto a new layer','layers','Lift selection','outline'):''
   return `${selectionOptions(s)}
     ${s.tool!=='brush'?`<div class="cp-tabs">${modes.map(([k,n])=>action('combine-'+k,n+' selection','',n,p.combine===k?'active':'')).join('')}</div>`:''}
     ${l.mask?`<div class="cp-mask-head"><h3>Layer mask</h3>
@@ -141,25 +155,29 @@ function selection(s){
       <div class="cp-row cp-fit">
         ${action('grow','Expand mask','','Grow')+action('shrink','Contract mask','','Shrink')+action('feather','Soften mask edges','','Feather')+action('invert','Invert mask','swap','Invert')}
       </div>
-      <div class="cp-row cp-quick">${action('brush','Refine mask','brush','Refine','outline')}${cutout?action('cutout','Copy visible area onto a new layer','layers','Lift selection','outline'):''}</div>
+      ${refine||lift?`<div class="cp-row cp-quick">${refine+lift}</div>`:''}
       ${canRepair(s.doc)?action('heal-selection','Restore the full photo and cover a small object on a separate layer','repair','Heal selection','outline'):''}
       ${cutout?action('backdrop','Place an editable color behind the cutout','fill','Add color backdrop','outline'):''}`:
+      s.tool==='brush'?'<p>Erase hides areas with a mask. Choose Restore to brush them back in.</p>':
       '<p>Selections become editable masks. Hidden pixels stay in the original.</p>'}`
 }
 
 export function inspector(s){
   const el=$('cp-inspector'),l=s.layer
   const selecting=isSelection(s.tool)||s.tool==='paint'
-  const title=selecting?toolNames[s.tool]:l.smartId?'Smart Text':l.paint?'Paint layer':names[l.type]
-  const id=l.id+'/'+s.tool,scroll=el.dataset.id===id?el.scrollTop:0
+  const toolTitle=s.activeTool==='eraser'?'Eraser':toolNames[s.tool]
+  const title=selecting?toolTitle:l.smartId?'Smart Text':l.paint?'Paint layer':names[l.type]
+  const target=s.tool==='brush'||s.tool==='paint'?`<small title="${escape(l.name)}">${escape(l.name)}</small>`:''
+  const id=l.id+'/'+s.activeTool,scroll=el.dataset.id===id?el.scrollTop:0
   const body=l.locked?`<p>Unlock this layer to edit it.</p>${action('lock','Unlock layer','unlock','Unlock layer','outline')}`:
     !l.visible?`<p>This layer is hidden.</p>${action('show','Show layer','eye','Show layer','outline')}`:
       l.folders?.some(f=>!f.visible||!f.opacity)?'<p>This group is hidden. Check its visibility and opacity in Layers.</p>':
       s.tool==='paint'?paintSettings(s.prefs):selecting?selection(s):properties(s)
-  el.innerHTML=`<div class="cp-hd"><h2>${title}</h2>${selecting?action('move','Finish masking','check','Done','cp-done'):
+  el.innerHTML=`<div class="cp-hd"><h2>${title}${target}</h2>${selecting?action('move','Finish editing this layer','check','Done','cp-done'):
     action('size','Canvas size','crop','Canvas')}</div><div class="cp-fields">${body}</div>`
   el.dataset.id=id
   el.scrollTop=scroll
+  for(const button of el.querySelectorAll('.cp-brush-tabs button'))button.setAttribute('aria-pressed',button.classList.contains('active'))
   el.querySelectorAll('details').forEach(item=>item.ontoggle=()=>{
     if(item.isConnected)s.sections[item.dataset.section]=item.open
   })

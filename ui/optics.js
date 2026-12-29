@@ -36,6 +36,10 @@ export function opticsPanel(body,ctx) {
   }
   if(index>=0)ctx.healIndex=index
   const current=heals[index]
+  let hint=patch?patchHint(ctx,current):spot?
+    'Click a blemish, or drag from it to choose the source. Move either pin to refine.':
+    'Use Spot for dust or Patch to paint over wires and small distractions.'
+  if((patch&&(!current||ctx.patchSource!==current))||(spot&&current))hint+=' Alt/Option + scroll to resize.'
   const area=document.createElement('div')
   area.id='optics-panel'
   body.append(area)
@@ -46,7 +50,7 @@ export function opticsPanel(body,ctx) {
       ${button('repair-tool','Toggle spot repair',spot?'check':'target',spot?'Done':'Spot',spot?'primary':'outline',15)}
       ${button('patch-tool','Toggle patch tool (Q)',patch?'check':'brush',patch?'Done':'Patch',patch?'primary':'outline',15)}
     </div>
-    <p class="hint">${patch?patchHint(ctx,current):spot?'Click a blemish, or drag from it to choose the source. Move either pin to refine.':'Use Spot for dust or Patch to paint over wires and small distractions.'}</p>
+    <p class="hint">${hint}</p>
     <div class="repair-controls"></div>
     </div>
     <div class="optic-tools">
@@ -96,7 +100,7 @@ export function opticsPanel(body,ctx) {
   }
   if(current.path)return patch&&patchPanel(controls,ctx,current,()=>showOptics(ctx))
   for(const [key,name,reset] of [['radius','Size',18],['feather','Feather',40],['match','Match light',75],['opacity','Opacity',100]]) {
-    slider(controls,ctx,current,key,{name,label:'Repair · '+name,reset,range:[key==='radius'?1:0,100],onInput:()=>showOptics(ctx)})
+    slider(controls,ctx,current,key,{name,label:'Repair · '+name,wheelWidth:spot&&key==='radius',reset,range:[key==='radius'?1:0,100],onInput:()=>showOptics(ctx)})
   }
 }
 

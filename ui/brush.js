@@ -50,7 +50,7 @@ export function brushPanel(parent,ctx){
     }})
   slider(parent,controls,brush,'feather',{range:[0,100],reset:60})
   slider(parent,controls,brush,'flow',{name:'Flow',range:[1,100],reset:100})
-  parent.insertAdjacentHTML('beforeend','<p class="hint">Use [ and ] to resize. Hold Alt to erase. Pen pressure changes width and flow.</p>')
+  parent.insertAdjacentHTML('beforeend','<p class="hint">Alt/Option + scroll or [ and ] to resize. Alt-drag to erase. Pen pressure changes width and flow.</p>')
 }
 
 export function rangePanel(parent,ctx,m) {

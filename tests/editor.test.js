@@ -28,6 +28,22 @@ test('history skips unchanged snapshots and only discards redo on a new edit', (
   assert.deepEqual(data.history.map(entry => entry.label), ['Original', 'light', 'cool'])
 })
 
+test('one resize gesture preserves the original and never replaces a different edit or undo branch', () => {
+  const data = newEdits(), group = {}
+  const resize = amount => record(data, {...defaults(), heals:[{radius:amount}]}, 'Size', group)
+  resize(20)
+  resize(25)
+  assert.equal(data.cursor,1)
+  assert.equal(data.history[1].settings.heals[0].radius,25)
+  record(data, {...defaults(), contrast:5}, 'Light')
+  resize(30)
+  assert.equal(data.cursor,3)
+  data.cursor=2
+  resize(40)
+  assert.deepEqual(data.history.map(entry=>entry.label),['Original','Size','Light','Size'])
+  assert.equal(data.history[3].settings.heals[0].radius,40)
+})
+
 test('history protects the original and retains the newest 80 edits', () => {
   const data = newEdits()
   const original = data.history[0]

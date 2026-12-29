@@ -59,8 +59,8 @@ function save(persist=true,options) {
   if(persist) library.save(ctx.photo,options)
 }
 
-function commit(label) {
-  if(record(ctx.photo.data,ctx.s,label)){
+function commit(label,group) {
+  if(record(ctx.photo.data,ctx.s,label,group)){
     save()
     ctx.thumb()
   }

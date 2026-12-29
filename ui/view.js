@@ -1,10 +1,11 @@
 import {opticalDrag,showOptics} from './optics.js'
 import {addSample} from './points.js'
-import {$,clamp,drag,cancelDrag} from './shell.js'
+import {$,clamp,drag,cancelDrag,dragActive} from './shell.js'
 import {setupGeometryOverlay} from './geometry.js'
 import {sampleRGB} from './histogram.js'
 import {sampleColor} from './display.js'
 import {pinSample} from './inspector.js'
+import {wheelPixels} from './wheel.js'
 import {icon} from './icons.js'
 import {dimensions} from '../render/geometry.js'
 
@@ -200,9 +201,19 @@ export function viewport(ctx,renderer) {
   stage.onwheel=e=>{
     if(locked()||!ctx.photo) return
     e.preventDefault()
+    if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&surface.contains(e.target)){
+      const width=document.querySelector('[data-wheel-width]')
+      const selecting=ctx.subjectPick||ctx.picking||ctx.inspecting||
+        ctx.opticTool==='patch'&&ctx.patchSource&&ctx.patchSource===ctx.s.heals[ctx.healIndex]
+      if(width&&!selecting&&!ctx.compare&&!surface.hasAttribute('data-pan')){
+        if(e.buttons||dragActive())return
+        width.dispatchEvent(new CustomEvent('wheel-brush',{detail:wheelPixels(e)}))
+        return
+      }
+    }
     const rect=stage.getBoundingClientRect()
     const current=zoom||fit*100
-    const target=current*Math.exp(-clamp(e.deltaY*(e.ctrlKey ? .018 : .003),-.35,.35))
+    const target=current*Math.exp(-clamp(wheelPixels(e)*(e.ctrlKey ? .018 : .003),-.35,.35))
     setZoom(target<=fit*100?0:target,e.clientX-rect.x-rect.width/2,e.clientY-rect.y-rect.height/2)
   }
   $('zoom').onchange=e=>{

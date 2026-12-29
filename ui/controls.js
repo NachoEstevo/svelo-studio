@@ -1,4 +1,5 @@
 import {clamp,trackDrag,cancelDrag,dragActive} from './shell.js'
+import {wheelSize} from './wheel.js'
 
 const limits = {
   exposure:[-5,5,.01], straighten:[-45,45,.1], grain:[0,100], sharpen:[0,100],radius:[.5,3,.1],masking:[0,100],
@@ -43,13 +44,26 @@ export function slider(parent,ctx,target,key,opts={}) {
     row.style.setProperty('--hi',Math.max(start,pos)+'%')
     row.classList.toggle('touched',value!==reset)
   }
-  function update(value,done) {
+  let remainder=0
+  function update(value,done,group) {
+    remainder=0
     const next=Number(clamp(value,min,max).toFixed(digits))
     target[key]=next
     sync()
     opts.onInput?.(next,done)
     ctx.draw()
-    if(done) ctx.commit(opts.label||name)
+    if(done) ctx.commit(opts.label||name,group)
+  }
+  if(opts.brushWidth||opts.wheelWidth){
+    let gesture,previous=-Infinity
+    range.dataset.wheelWidth=''
+    range.addEventListener('wheel-brush',e=>{
+      if(e.timeStamp-previous>300)gesture={}
+      previous=e.timeStamp
+      const next=wheelSize(target[key]+remainder,e.detail,range)
+      if(Math.abs(next-target[key])>=step/2)update(next,true,gesture)
+      remainder=next-target[key]
+    })
   }
   if(opts.brushWidth){
     range.setAttribute('aria-keyshortcuts','[ ]')

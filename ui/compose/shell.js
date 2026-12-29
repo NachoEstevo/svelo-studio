@@ -7,6 +7,7 @@ export const toolNames={
   move:'Move',hand:'Pan',subject:'Object selection',wand:'Color selection',shape:'Shapes & gradients',brush:'Mask brush',paint:'Paint'
 }
 export const keys={v:'move',h:'hand',w:'subject',a:'wand',l:'shape',b:'brush',p:'paint',t:'text'}
+const captions={move:'Move',hand:'Pan',subject:'Object',wand:'Color',shape:'Shape',brush:'Mask',paint:'Paint'}
 export const isSelection=tool=>['subject','wand','shape','brush'].includes(tool)
 export const supportsMask=(layer,tool)=>layer.type==='image'||['fill','adjustment','text'].includes(layer.type)&&['brush','shape'].includes(tool)
 
@@ -29,7 +30,9 @@ const grip=name=>`<i data-grip="${name}"></i>`
 export function shell(name){
   const tools=Object.entries(toolNames).map(([tool,title])=>{
     const key=Object.keys(keys).find(key=>keys[key]===tool)
-    return (['subject','paint'].includes(tool)?line:'')+action(tool,title+' ('+key.toUpperCase()+')',({move:'pointer',shape:'marquee'})[tool]||tool)
+    const button=action(tool,title+' ('+key.toUpperCase()+')',({move:'pointer',shape:'marquee'})[tool]||tool,captions[tool])
+    return (['subject','brush'].includes(tool)?line:'')+button+
+      (tool==='brush'?action('eraser','Erase on the selected layer (E)','eraser','Erase'):'')
   }).join('')
   return `<div class="cp-top">
     <div class="cp-group">
@@ -48,7 +51,7 @@ export function shell(name){
     </div>
   </div>
   <div class="cp-rail" role="toolbar" aria-label="Compose tools">
-    ${tools+action('text',text,'type')+action('image','Place photo','image')+action('fill','Add color fill','fill')}
+    ${tools+action('text',text,'type','Text')+action('image','Place photo','image','Photo')+action('fill','Add color fill','fill','Fill')}
     <div class="flex"></div>${action('help','Keyboard shortcuts (?)','keyboard')}
   </div>
   <div class="cp-viewport">
@@ -63,6 +66,7 @@ export function shell(name){
       </div>
       <svg id="cp-boundary" hidden aria-hidden="true"><path/><path/></svg>
       <i id="cp-cursor" hidden></i>
+      <output id="cp-diameter" aria-hidden="true" hidden></output>
     </div>
     <div class="cp-bottom">
       <div class="cp-geometry"><button type="button" data-cmd="size" id="cp-size" title="Canvas size"></button>

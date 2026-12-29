@@ -41,6 +41,7 @@ async function check(page,mobile) {
   await page.waitForFunction(()=>document.querySelectorAll('.cp-layer').length===3)
   await busy()
   assert.deepEqual(await layers(),['Foreground','PATAGONIA','Fitz Roy · Layers'])
+  assert.equal(await el('.cp-muted').count(),0,'Visible layers appear hidden')
   assert.equal(await selected(),'PATAGONIA')
   if(mobile&&page.context().browser().browserType().name()==='chromium'){
     const touch=await page.context().newCDPSession(page)
@@ -122,6 +123,7 @@ async function check(page,mobile) {
   await el('.cp-current [data-op=visible]').click()
   assert.ok(await el('.cp-current.cp-muted').count())
   await run('undo')
+  assert.equal(await el('.cp-current.cp-muted').count(),0)
   await run('down')
   assert.equal((await layers())[1],'HELLO')
   await run('copy')

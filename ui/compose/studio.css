@@ -19,10 +19,17 @@
 #cp-status.cp-error{color:#ffb48f}
 .cp-project,.cp-export{border-radius:30px;height:36px;padding:0 16px}
 .cp-rail{grid-area:rail;flex-direction:column;padding:16px 0 12px;gap:6px;border-right:1px solid var(--edge);background:var(--panel);overflow:auto;scrollbar-width:none}
-.cp-rail button{flex:none;width:38px;height:38px;border-radius:11px}
+.cp-rail button{flex:none;width:38px;height:38px;border-radius:9px;padding:0}
+.cp-rail button span{display:none}
 .cp-rail button .i{height:20px;width:20px}
 .cp-rail .divider{width:26px;height:1px;margin:5px 0;flex:none}
 .cp-rail button.active{background:color-mix(in srgb,var(--accent) 18%,transparent)}
+@media(min-width:761px) and (min-height:660px){
+  #compose .cp-rail{gap:clamp(1px,calc(2vh - 13px),5px);padding:10px 0}
+  #compose .cp-rail button{flex-direction:column;gap:3px;width:calc(var(--cp-rail) - 8px);height:clamp(42px,calc(7vh - 4px),54px)}
+  #compose .cp-rail button span{display:block;font-size:10.5px;font-weight:580;line-height:1.1}
+  .cp-rail .divider{margin:2px 0}
+}
 .cp-viewport{grid-area:canvas;min-height:0;min-width:0;display:flex;flex-direction:column}
 #cp-board{position:relative;flex:1;overflow:hidden;min-height:0;outline:none;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
 #cp-board:focus-visible:after{
@@ -62,6 +69,11 @@
 #cp-boundary{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;stroke:#000;fill:none;stroke-width:1.5}
 #cp-boundary path+path{stroke:white;stroke-dasharray:5 5}
 #cp-cursor{position:absolute;border:1.5px solid white;box-shadow:0 0 0 1px #1119,inset 0 0 0 1px #1119;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+#cp-diameter{
+  position:absolute;transform:translateX(-50%);pointer-events:none;line-height:24px;padding:0 10px;
+  background:#15181aec;color:var(--text);border-radius:7px;border:1px solid #ffffff38;
+  box-shadow:0 2px 8px #0004;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums
+}
 .cp-bottom{height:50px;flex:none;position:relative;justify-content:space-between;padding:0 16px}
 .cp-zoom{position:absolute;left:50%;transform:translateX(-50%);background:#222327;border-radius:20px;padding:0 4px}
 .cp-zoom button{border-radius:24px}
@@ -104,12 +116,15 @@
   .cp-top{padding:0 9px}
   .cp-mode{padding:3px;gap:1px}
   .cp-mode button,.cp-mode>span{font-size:12px;padding:0 9px}
-  .cp-rail{flex-direction:row;border:0;border-block:1px solid var(--edge);padding:3px 7px;gap:2px;justify-content:safe center}
-  .cp-rail button{width:clamp(26px,calc(10vw - 5.2px),38px);height:36px}
-  .cp-rail .divider{width:1px;height:20px;margin:0 4px}
-  .cp-rail .flex,.cp-rail [data-cmd=help]{display:none}
+  .cp-rail{flex-direction:row;border:0;border-block:1px solid var(--edge);padding:2px 4px;gap:1px;justify-content:center}
+  .cp-rail button{flex:1 1 0;max-width:54px;height:38px;flex-direction:column;gap:2px}
+  .cp-rail .divider,.cp-rail .flex,.cp-rail [data-cmd=help]{display:none}
   .cp-bottom{height:35px;padding:0 6px}
   .cp-bottom .cp-zoom{background:none}
+}
+@media(min-width:380px) and (max-width:760px) and (min-height:551px),(min-width:380px) and (max-width:559px){
+  .cp-rail button span{display:block;font-size:10px;line-height:1.1}
+  .cp-rail button .i{width:18px;height:18px}
 }
 @media(max-width:540px){
   .cp-heading{display:none}
@@ -119,8 +134,6 @@
 @media(max-width:370px){
   .cp-group .actions button{padding:0 4px}
   .cp-mode button,.cp-mode>span{padding:0 7px}
-  .cp-rail button{width:calc(10vw - 4px);padding:0}
-  .cp-rail .divider{margin:0 1px}
 }
 @media(max-height:550px) and (min-width:560px){
   #compose{--cp-head:46px;--cp-rail:43px;--cp-tools:264px}

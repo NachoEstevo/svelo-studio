@@ -62,6 +62,10 @@ function workspace(ctx,root,signal){
       shape:'rectangle',paintSize:22,paintColor:'#89dfd4',paintOpacity:100,paintErase:false},
     get doc(){return s.transformPreview||s.history.current},
     get layer(){return activeLayer(s.doc)},
+    get activeTool(){
+      if(s.tool==='brush'&&s.maskEraser||s.tool==='paint'&&s.prefs.paintErase)return 'eraser'
+      return s.tool
+    },
     stack:()=>stack(s),
     pane(layers=false){
       root.classList.toggle('cp-show-stack',layers)
@@ -77,6 +81,8 @@ function workspace(ctx,root,signal){
     },
     setTool(tool){
       s.pane()
+      s.maskEraser=tool==='eraser'
+      if(s.maskEraser)tool='brush'
       if(tool!==s.tool&&!isSelection(tool))s.overlay=false
       s.tool=tool
       s.board.hand(false)
@@ -84,19 +90,20 @@ function workspace(ctx,root,signal){
     },
     refresh(){
       if(s.picker.active)s.picker.stop()
-      $('cp-cursor').hidden=true
+      s.board.cursor.dismiss()
       if(isSelection(s.tool)&&!supportsMask(s.layer,s.tool))s.tool='move'
       if(s.tool==='paint'&&!s.layer.paint)s.tool='move'
       if(!s.layer.mask)s.overlay=false
       for(const btn of root.querySelectorAll('.cp-rail button,[data-cmd="snap"],[data-cmd="focus"]')){
         const key=btn.dataset.cmd
-        const active=key==='snap'?s.snap:key==='focus'?s.focus:key===s.tool
+        const active=key==='snap'?s.snap:key==='focus'?s.focus:key===s.activeTool
         btn.classList.toggle('active',!!active)
         if(!['help','fill','text','image'].includes(key))btn.setAttribute('aria-pressed',!!active)
       }
       root.querySelector('[data-cmd="undo"]').disabled=!s.history.canUndo
       root.querySelector('[data-cmd="redo"]').disabled=!s.history.canRedo
       inspector(s)
+      s.board.cursor.sync()
       stack(s)
       s.board.paint()
     },

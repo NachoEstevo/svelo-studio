@@ -95,9 +95,10 @@ function help(){
     ['Find tools',modKey+' K'],['Group layers',modKey+' G'],
     ['Develop / Compose','Shift C'],['Move / Pan','V / H'],['Pan temporarily','Hold Space'],
     ['Zoom / Fit','+ − / 0'],['Focus mode','F'],['Add text','T'],['Sample a color','I'],
-    ['Object / Color selection','W / A'],['Shapes, lasso & gradients','L'],['Mask brush / Paint','B / P'],['Brush size','[ ]'],
-    ['Erase / Restore','E / Hold Alt'],['Layer actions','Right click · Shift F10'],
-    ['Switch brush side','Hold Alt'],['Show selection','O'],['Move layer','Arrows · Shift for 10 px'],
+    ['Object / Color selection','W / A'],['Shapes, lasso & gradients','L'],['Mask brush / Paint','B / P'],
+    ['Eraser','E'],['Resize brush or eraser','Alt/Option + scroll · [ ]'],['Reverse brush','Alt/Option + drag'],
+    ['Zoom with any tool',modKey+' + scroll'],['Layer actions','Right click · Shift F10'],
+    ['Show selection','O'],['Move layer','Arrows · Shift for 10 px'],
     ['Disable snapping','Hold Alt'],['Rotate in 15° steps','Hold Shift'],
     ['Duplicate layer',modKey+' J'],['Undo / Redo',modKey+' Z / Shift '+modKey+' Z'],
     ['Open / Save composition',modKey+' O / S'],['Export image',modKey+' E']
@@ -115,11 +116,14 @@ export function command(s,cmd){
     }
     if(!isSelection(s.tool))s.setTool('brush')
   }
-  if(s.focus&&(['text','edit-text','smart-text','paint','brush','shape','subject','wand','fill','adjustment','new-paint'].includes(cmd)))s.command('focus')
+  if(s.focus&&(['text','edit-text','smart-text','paint','brush','eraser','reveal-brush','shape','subject','wand','fill','adjustment','new-paint'].includes(cmd)))s.command('focus')
   if(Object.hasOwn(toolNames,cmd)){
     if(isSelection(cmd)&&!supportsMask(l,cmd))return notify('Select a photo layer first.')
     if(cmd==='subject')s.prefs.kind='subject'
-    if(cmd==='paint'&&!l.paint)return s.command('new-paint')
+    if(cmd==='paint'){
+      s.prefs.paintErase=false
+      if(!l.paint)return s.command('new-paint')
+    }
     return s.setTool(cmd)
   }
   if(cmd.startsWith('align-'))return s.patch({align:cmd.slice(6)},'Text alignment')
@@ -144,10 +148,10 @@ export function command(s,cmd){
       s.overlay=false
       if(l.paint&&cmd==='eraser'){
         s.prefs.paintErase=true
-        return s.command('paint')
+        return s.setTool('paint')
       }
       s.prefs.erase=cmd==='eraser'
-      return s.command('brush')
+      return s.setTool(cmd==='eraser'?'eraser':'brush')
     case 'group':return groupDialog(s)
     case 'properties':return s.pane()
     case 'layers':s.pane(true);return s.stack()

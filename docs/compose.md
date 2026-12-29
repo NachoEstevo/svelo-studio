@@ -14,7 +14,11 @@ Choose **Open a copy in Compose**. Svelo renders the sample photo and estimates 
 
 ## Erase or edit a title
 
-Right-click a row in **Layers** or press its **…** button. Right-clicking the canvas opens actions for the active layer. Use Shift F10 from the keyboard, arrow keys to move and Escape to dismiss.
+Select a text layer in **Layers**. **Erase** and **Smart Text** sit just under the text box in **Properties**. The **Erase** tool between **Mask** and **Paint** also works on photos and drawings.
+
+Over the canvas, hold **Alt** (**Option** on a Mac) and scroll up to enlarge the brush or down to shrink it. The circle and pixel label show the diameter. This works with **Erase**, **Mask** and **Paint**. The same gesture zooms around the pointer with other tools. Use **Cmd/Ctrl + scroll** to zoom while brushing. On a touchscreen, adjust **Size** and pinch to zoom.
+
+Right-click a row in **Layers** or press its **…** button for more actions. Right-clicking the canvas opens actions for the active layer. Use Shift F10 from the keyboard, arrow keys to move and Escape to dismiss.
 
 - **Editable type.** Press **E** or choose **Erase with mask**. Brush over the letters to hide part of the title. Hold Alt or Option to reveal it again. **L** also works for shapes and gradients. A mask follows the text box as you scale, rotate or change the words. The outline and shadow follow the visible letters. Choose **Remove mask** to restore the full title.
 - **Linked type.** Choose **Convert to Smart Text**, then **Duplicate linked text** or Cmd/Ctrl J. Edit the words, font, size, spacing, color, outline or shadow once. Each copy keeps its own placement, transform, mask, blend and layer adjustments. A lock prevents direct edits, but a locked copy still displays shared changes. **Make independent** or **Unlink** separates one copy. Save a `.svelo-compose` project to keep the links. [PSD delivery](compose-psd.md) rasterizes type.
@@ -67,7 +71,10 @@ Compose uses a rendered snapshot. Choose [Update from Develop](compose-document.
 | Switch workspace | Shift C |
 | Move, pan, temporary pan | V, H, hold Space |
 | Object, color, shape or gradient selection | W, A, L |
-| Mask brush, paint, adjust brush size | B, P, [ and ] |
+| Mask brush, eraser, paint | B, E, P |
+| Adjust brush size | Alt/Option + scroll, [ and ] |
+| Reverse a brush stroke | Alt/Option + drag |
+| Zoom with any tool | Cmd/Ctrl + scroll |
 | Sample a color, show the mask overlay | I, O |
 | Add text, duplicate layer | T, Cmd/Ctrl J |
 | Nudge 1 or 10 pixels | Arrows, Shift + arrows |
@@ -82,6 +89,8 @@ Run `npm test` and `npm run build:site`. For interactive checks run `npm start` 
 
 ```sh
 node tests/compose-ui.mjs
+node tests/compose-wheel.mjs
+node tests/develop-wheel.mjs
 node tests/compose-type.mjs
 node tests/compose-cutout.mjs
 node tests/controls.mjs

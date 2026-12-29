@@ -95,7 +95,7 @@ function move(s,origin,start,handle,k){
 
 export function gestures(s,api,board,localPoint){
   const {view,position,point,layout}=api
-  const cursor=$('cp-cursor')
+  const {cursor}=api
   const sample=document.createElement('canvas')
   sample.width=sample.height=1
   const alpha=sample.getContext('2d',{willReadFrequently:true})
@@ -200,6 +200,7 @@ export function gestures(s,api,board,localPoint){
   }
   board.onpointerdown=e=>{
     if(s.busy&&!s.paintQueue||e.button>1)return
+    cursor.dismiss()
     const p=position(e)
     if(s.paintQueue&&(s.afterPaint||e.button!==0||e.target.closest('#cp-stop')||
       p.x<0||p.y<0||p.x>board.clientWidth||p.y>board.clientHeight))return
@@ -222,9 +223,7 @@ export function gestures(s,api,board,localPoint){
   }
   board.onpointermove=e=>{
     const p=position(e)
-    const size=s.tool==='paint'?s.prefs.paintSize:s.prefs.radius
-    cursor.hidden=!['brush','paint'].includes(s.tool)||hand||e.pointerType==='touch'||s.busy&&!s.paintQueue
-    if(!cursor.hidden)Object.assign(cursor.style,{left:p.x+'px',top:p.y+'px',width:size+'px',height:size+'px'})
+    cursor.move(e.pointerType==='touch'||s.busy&&!s.paintQueue?null:p)
     if(!fingers.has(e.pointerId))return
     fingers.set(e.pointerId,p)
     if(pinch&&fingers.size===2){
@@ -242,7 +241,7 @@ export function gestures(s,api,board,localPoint){
     if(fingers.size<2)pinch=null
     if(!fingers.size)end(e.type!=='pointerup')
   }
-  board.onpointerleave=()=>{cursor.hidden=true}
+  board.onpointerleave=()=>cursor.move(null)
   // During a paint write the controls are inert like any other operation.
   // Route canvas gestures through the guard until every stroke is committed.
   for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture','pointerleave']){
@@ -262,7 +261,7 @@ export function gestures(s,api,board,localPoint){
     hand(value){
       hand=value
       board.classList.toggle('cp-hand',value)
-      cursor.hidden=true
+      cursor.sync()
     },
     cancel(){end(true);fingers.clear();pinch=null}
   }

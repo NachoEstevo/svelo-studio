@@ -1,6 +1,8 @@
 import {isShown} from '../../lib/compose/document-layer.js'
 import {$,notify} from '../shell.js'
 import {previewMenu} from '../display.js'
+import {wheelPixels} from '../wheel.js'
+import {brushCursor} from './brush-cursor.js'
 import {createCompositor,layerBounds} from '../../render/compose/index.js'
 import {tintMask} from '../../lib/compose/selection.js'
 import {gestures} from './gestures.js'
@@ -22,6 +24,7 @@ export function localPoint(layer,point){
 export function createBoard(s){
   const board=$('cp-board'),page=$('cp-page'),frame=$('cp-frame')
   const tint=$('cp-tint')
+  const cursor=brushCursor(s,board)
   const view={x:0,y:0,k:1,fit:true}
   let raf=0,tinted,lastError
   const paint=()=>{if(!raf)raf=requestAnimationFrame(draw)}
@@ -170,12 +173,18 @@ export function createBoard(s){
   board.onwheel=e=>{
     e.preventDefault()
     if(s.dragging||s.busy)return
-    if(e.ctrlKey||e.metaKey||Math.abs(e.deltaY)>=40)zoom(Math.exp(-clamp(e.deltaY*(e.ctrlKey?.018:.002),-.4,.4)),position(e))
-    else if(!view.fit){
+    const delta=wheelPixels(e)
+    if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&(s.tool==='brush'||s.tool==='paint')){
+      if(!delta||cursor.resize(0,delta,position(e)))return
+    }
+    if(e.altKey||e.ctrlKey||e.metaKey||Math.abs(delta)>=40){
+      const rate=e.ctrlKey ? .018 : e.altKey ? .003 : .002
+      if(delta)zoom(Math.exp(-clamp(delta*rate,-.4,.4)),position(e))
+    }else if(!view.fit){
       view.x-=e.deltaX
       view.y-=e.deltaY
       layout()
-    }else zoom(Math.exp(-e.deltaY*.005),position(e))
+    }else if(delta)zoom(Math.exp(-delta*.005),position(e))
   }
   const observer=new ResizeObserver(layout)
   observer.observe(board)
@@ -183,7 +192,7 @@ export function createBoard(s){
     observer.disconnect()
     cancelAnimationFrame(raf)
   })
-  const api={paint,layout,fit,zoom,point,position,view}
+  const api={paint,layout,fit,zoom,point,position,view,cursor}
   const controls=gestures(s,api,board,localPoint)
   return {...api,...controls}
 }

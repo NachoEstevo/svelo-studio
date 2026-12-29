@@ -1,12 +1,11 @@
 import {isShown} from '../../lib/compose/document-layer.js'
-import {$,notify} from '../shell.js'
+import {$} from '../shell.js'
 import {findShortcut} from '../palette.js'
 import {composeSearch} from './search.js'
 import {keys} from './shell.js'
 import {openProject} from './project.js'
 import {placeImages} from './media.js'
 import {bindContext} from './context.js'
-import {inspector} from './inspector.js'
 
 export function bindInputs(s){
   const {root,signal}=s
@@ -114,10 +113,8 @@ export function bindInputs(s){
       return s.command('sample-'+($('cp-inspector').querySelector('[data-field=color]')?'color':'paintColor'))
     }
     if(!mod&&['brush','paint'].includes(s.tool)&&['[',']'].includes(key)){
-      const size=s.tool==='brush'?'radius':'paintSize'
-      s.prefs[size]=Math.min(320,Math.max(1,s.prefs[size]+(key==='['?-4:4)))
-      inspector(s)
-      notify('Brush · '+s.prefs[size]+' px',900)
+      e.preventDefault()
+      s.board.cursor.resize(key==='['?-4:4)
       return
     }
     const shortcuts=mod?{...actions,j:'copy',o:'open',g:'group'}:

@@ -23,6 +23,7 @@ export function addPaint(s) {
   return s.run('Creating paint layer',async signal=>{
     const layer=await blankPaint(s.doc.width,s.doc.height,signal)
     await s.load(addLayer(s.doc,layer),'Add paint layer',signal,false)
+    s.prefs.paintErase=false
     s.setTool('paint')
   })
 }

@@ -18,6 +18,14 @@ function alignment(){
       [...button.childNodes].find(n=>n.nodeType===3&&n.textContent.trim())
     const id=button.id||button.dataset.cmd||button.title||button.textContent.trim()
     const center=r=>r.top+r.height/2
+    const stacked=getComputedStyle(button).flexDirection==='column'&&label?.getBoundingClientRect?.().width
+    if(stacked){
+      const mid=r=>r.left+r.width/2
+      const text=label.getBoundingClientRect()
+      if(Math.abs(mid(rect)-mid(icon))>1.2||Math.abs(mid(icon)-mid(text))>1.5||
+         icon.bottom>text.top||text.bottom>rect.bottom+1||text.width>rect.width+1)errors.push(id+' stacked alignment')
+      continue
+    }
     if(Math.abs(center(rect)-center(icon))>1.2)errors.push(id+' icon off center')
     if(!label)continue
     const range=new Range()

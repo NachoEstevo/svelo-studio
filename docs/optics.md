@@ -2,6 +2,8 @@
 
 Open **Edit → Optics & repair**. All changes are reversible. A photo keeps these settings when another photo's color grade is pasted or synchronized.
 
+Hold **Alt** or **Option** and scroll over the image to resize a mask brush, a patch or a selected spot repair. Scroll up to enlarge it and down to shrink it. One continuous wheel gesture on a repair takes one undo. With a selected patch, this changes the existing repair. Choose **New patch** to set the width for the next stroke instead.
+
 ## Remove a wire or a small distraction
 
 Try the [Tokyo wire repair example](http://127.0.0.1:4173/?example=patch) with the local development server running. Select a patch and toggle its eye icon to compare the cable with the repaired background.
