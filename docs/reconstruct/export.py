@@ -7,6 +7,10 @@ import flatbuffers
 import numpy as np
 import tflite as tf
 from train import layers
+from context import branch,taps
+
+if len(sys.argv)!=4:
+    sys.exit('Usage: export.py generator.npz output.tflite context.npz')
 
 weights=np.load(sys.argv[1])
 target=Path(sys.argv[2])
@@ -59,6 +63,19 @@ def op(kind,inputs,shape,options=None,version=1,**params):
     return output
 
 
+def convolution(x,weights,name,kernel,stride,c):
+    matrix=weights[name+'.weight'].astype('<f2')
+    assert matrix.shape==(c,kernel,kernel,shapes[x][3])
+    half=tensor(name+'.weight',matrix.shape,tf.TensorType.FLOAT16,matrix)
+    coeff=op('DEQUANTIZE',[half],matrix.shape,version=2)
+    bias=tensor(name+'.bias',[c],values=weights[name+'.bias'].astype('<f4'))
+    edge=shapes[x][1]//stride
+    shape=[1,edge,edge,c]
+    x=op('CONV_2D',[x,coeff,bias],shape,'Conv2DOptions',Padding=tf.Padding.SAME,
+         StrideW=stride,StrideH=stride,DilationWFactor=1,DilationHFactor=1)
+    return x
+
+
 features=[]
 x=tensor('context',[1,edge,edge,4])
 for i,(kernel,stride,c,skip) in enumerate(layers):
@@ -72,21 +89,25 @@ for i,(kernel,stride,c,skip) in enumerate(layers):
              'ResizeNearestNeighborOptions',AlignCorners=False,HalfPixelCenters=False)
         n+=shapes[features[skip]][3]
         x=op('CONCATENATION',[x,features[skip]],[1,edge,edge,n],'ConcatenationOptions',Axis=3)
-    matrix=weights[name+'.weight'].astype('<f2')
-    assert matrix.shape==(c,kernel,kernel,shapes[x][3])
-    half=tensor(name+'.weight',matrix.shape,tf.TensorType.FLOAT16,matrix)
-    coeff=op('DEQUANTIZE',[half],matrix.shape,version=2)
-    bias=tensor(name+'.bias',[c],values=weights[name+'.bias'].astype('<f4'))
+    x=convolution(x,weights,name,kernel,stride,c)
     edge//=stride
-    shape=[1,edge,edge,c]
-    x=op('CONV_2D',[x,coeff,bias],shape,'Conv2DOptions',Padding=tf.Padding.SAME,
-         StrideW=stride,StrideH=stride,DilationWFactor=1,DilationHFactor=1)
     if i<len(layers)-1:
-        x=op('LEAKY_RELU',[x],shape,'LeakyReluOptions',Alpha=.15)
+        x=op('LEAKY_RELU',[x],shapes[x],'LeakyReluOptions',Alpha=.15)
     features.append(x)
 
+outputs=[x]
+branch_weights=np.load(sys.argv[3])
+inputs=[features[i] for i in taps]
+channels=sum(shapes[t][3] for t in inputs)
+x=op('CONCATENATION',inputs,[1,16,16,channels],'ConcatenationOptions',Axis=3)
+for i,(kernel,c) in enumerate(branch):
+    x=convolution(x,branch_weights,'convs.'+str(i),kernel,1,c)
+    if i<len(branch)-1:
+        x=op('LEAKY_RELU',[x],shapes[x],'LeakyReluOptions',Alpha=.15)
+outputs.append(x)
+
 graph=table('SubGraph',Name=b.CreateString('Svelo'),Tensors=refs(tensors),
-            Inputs=ints([0]),Outputs=ints([x]),Operators=refs(operators))
+            Inputs=ints([0]),Outputs=ints(outputs),Operators=refs(operators))
 model=table('Model',Version=3,OperatorCodes=refs(codes.values()),Subgraphs=refs([graph]),
             Description=b.CreateString('Svelo | Structure generator'),Buffers=refs(buffers))
 b.Finish(model,file_identifier=b'TFL3')

@@ -80,3 +80,44 @@ test('Empty searches, malformed buffers and stale workspaces cannot reuse an ear
   assert.deepEqual(empty(0,[1]),{})
   assert.throws(()=>first(0,[]),/Expired/)
 })
+
+test('Scene cost uses the target cell and donor center, including hinted offsets',()=>{
+  const w=240,h=192,r=12,center=96*w+120
+  const mask=new Uint8Array(w*h),filled=mask.slice()
+  for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++)mask[center+y*w+x]=1
+  const candidates=donors(w,h,mask,r)
+  const row=Int32Array.from({length:h},(_,y)=>16*Math.floor(16*y/h))
+  const col=Int32Array.from({length:w},(_,x)=>Math.floor(16*x/w))
+  const labels=new Uint8Array(256),affinity=new Float32Array(1024).fill(1)
+  const scene={row,col,labels,affinity}
+  const neighbors=new Set([70,-70])
+  const cell=p=>row[Math.floor(p/w)]+col[p%w]
+  labels[cell(center+70)]=3
+  for(const Type of [Uint8ClampedArray,Uint16Array]){
+    const rgba=new Type(4*w*h)
+    const choose=map=>matcher(rgba,mask,w,r,filled,candidates,map)(center,neighbors)
+    const original=choose()
+    assert.equal(original.shift,70)
+    assert.deepEqual(choose(scene),original)
+    affinity[4*cell(center)+3]=2
+    assert.equal(choose(scene).shift,-70)
+    labels[cell(center+70)]=4
+    assert.equal(choose(scene).shift,70)
+    labels[cell(center+70)]=3
+    assert.deepEqual(choose(),original)
+    affinity.fill(1)
+  }
+})
+
+test('Invalid class labels, lookup offsets and nonfinite affinities are rejected',()=>{
+  const w=64,mask=new Uint8Array(w*w),pixels=new Uint8Array(4*w*w)
+  const candidates=donors(w,w,mask,6)
+  const scene={row:new Int32Array(w),col:new Int32Array(w),
+    labels:new Uint8Array(256),affinity:new Float32Array(1024).fill(1)}
+  const check=bad=>matcher(pixels,mask,w,6,mask,candidates,{...scene,...bad})
+  for(const bad of [{row:scene.row.subarray(1)},{row:scene.row.slice().fill(1)},
+    {col:scene.col.slice().fill(-1)},{labels:scene.labels.slice().fill(5)},
+    {affinity:scene.affinity.slice().fill(NaN)},{affinity:scene.affinity.slice().fill(0)}]){
+    assert.throws(()=>check(bad),/Invalid scene map/)
+  }
+})

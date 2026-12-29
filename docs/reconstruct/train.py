@@ -32,9 +32,9 @@ class Generator(nn.Module):
             self.convs.append(nn.Conv2d(n,c,k,s,1))
             n=c
 
-    def __call__(self,x):
+    def features(self,x,end=len(layers)):
         features=[]
-        for i,conv in enumerate(self.convs):
+        for i,conv in enumerate(self.convs[:end]):
             skip=layers[i][3]
             if skip is not None:
                 x=mx.concatenate([self.up(x),features[skip]],axis=-1)
@@ -42,7 +42,10 @@ class Generator(nn.Module):
             if i<len(layers)-1:
                 x=nn.leaky_relu(x,.15)
             features.append(x)
-        return x
+        return features
+
+    def __call__(self,x):
+        return self.features(x)[-1]
 
 
 def loss(net,img,mask):

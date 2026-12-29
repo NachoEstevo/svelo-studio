@@ -1,21 +1,34 @@
 namespace color
 
-// A candidate identifies the upper left of an intact donor square. Offsets
-// are in RGBA elements from that corner. Keep double precision for the score
+// Candidates are donor centers. Tap offsets are RGBA elements from the
+// upper left of each donor square. Keep double precision for the score
 // so overlapping patches retain their order even across near ties.
 @export("match_patch")
 pub fn match_patch(bytes: [u8], words: [u16], offsets: [u32], taps: [f64],
-    total: f64, candidates: [f64], mut result: [f64]) -> i32 {
+    total: f64, candidates: [f64], mut result: [f64],
+    width: u32, corner: u32, grid: [u8], penalties: [f32]) -> i32 {
     if offsets.len() == 0 || taps.len() != 4*offsets.len() || total <= 0.0 ||
         result.len() != 5 || candidates.len()%2 != 0 { return 0 }
+    if width == 0 || (grid.len() > 0 &&
+        (grid.len() <= 256+width.to_u64() || penalties.len() != 4)) { return 0 }
     let deep = words.len() > 0
     let unit: f64 = if deep { 257.0 } else { 1.0 }
     let floor = total*unit*unit*24.0
     let bound = 28.0*unit
     let best = result[0]
     for i in 0..(candidates.len()/2) {
-        let start = candidates[2*i].to_u64()
+        let q = candidates[2*i].to_u32()
+        let start = (q-corner).to_u64()*4
         let priority = candidates[2*i+1]
+        // The lookup combines native column and row indices into a cell.
+        // Weight every proposal, including hints and refinement, identically.
+        if grid.len() > 0 {
+            let x = grid[256+(q%width).to_u64()].to_u64()
+            let y = grid[256+width.to_u64()+(q/width).to_u64()].to_u64()
+            // A donor with no reliable class keeps its visual score.
+            let label = grid[x+y].to_u64()
+            if label < penalties.len() { priority *= penalties[label].to_f64() }
+        }
         // Leave a small tolerance for roundoff near a tied score.
         let cutoff = (best/priority-floor)*1.0000001
         if cutoff < 0.0 { continue }
@@ -61,7 +74,7 @@ pub fn match_patch(bytes: [u8], words: [u16], offsets: [u32], taps: [f64],
         if cost < best {
             best = cost
             result[0] = cost
-            result[1] = start.to_f64()
+            result[1] = q.to_f64()
             result[2] = (red*0.67/total).clamp(-bound,bound)
             result[3] = (green*0.67/total).clamp(-bound,bound)
             result[4] = (blue*0.67/total).clamp(-bound,bound)

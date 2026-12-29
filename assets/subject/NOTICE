@@ -44,7 +44,7 @@ landscape.tflite
 SHA-256 b962a76e2484a80d01b718d9b4ab8e73333ffd34cb6ec183a2212b19f9d225bc
 
 Svelo local reconstruction model
-Original Svelo generator trained from scratch on synthetic scenes.
+Original Svelo RGB generator and four-class context branch trained on synthetic scenes.
 See docs/reconstruct/README.md for the training and evaluation protocol.
 reconstruct.tflite
-SHA-256 01b6a96b88645fe461bc11f6ecb1eef9cbf5d62d5589ca616c3b797bcf9489be
+SHA-256 84b507a672f7fdda75997ddea7323016452bbdc4de6abb92202352a2f9ccb508

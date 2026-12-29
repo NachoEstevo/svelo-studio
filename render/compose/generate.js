@@ -1,3 +1,4 @@
+import {sceneMap,anchorSurfaces} from '../../lib/compose/scene.js'
 import {guideTexture} from '../../lib/compose/guided-fill.js'
 import {reconstructionEngine} from '../../engine/reconstruct.js'
 import {modelRunner} from '../../lib/selection-model.js'
@@ -45,11 +46,13 @@ export async function generate(pixels,holes,box,count){
   const view={edge:64,size,x:Math.round((width-size)/2),y:Math.round((height-size)/2)}
   const input=engine.pack(pixels,holes,width,view)
   const rgb=engine.unpack(infer(runner,input),{x,y,w,h},view)
+  const scene=sceneMap(runner.output(1),view,width,height)
   const max=pixels.BYTES_PER_ELEMENT===1?255:65535
   for(let j=0,q=0;j<h;j++)for(let i=0;i<w;i++,q+=3){
     const p=(y+j)*width+x+i
     if(!holes[p])continue
     for(let c=0;c<3;c++)pixels[p*4+c]=Math.round(rgb[q+c]*max)
   }
-  guideTexture(pixels,holes,box,count,engine)
+  guideTexture(pixels,holes,box,count,engine,scene)
+  anchorSurfaces(pixels,holes,box,max/255,scene)
 }
