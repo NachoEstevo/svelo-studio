@@ -19,17 +19,28 @@ Select an unlocked photo and choose **Retouch** in the left toolbar, right-click
 - **Patch** samples nearby pixels. Tap a spot, brush over a scratch or choose **Wire preset** for an 8 px line with **Snap to wires** enabled. Drag along the cable. For a curve, switch to **Brush**. Keep the width just wider than the mark. Snapping works from 2 to 16 px.
 - **Heal** copies texture and matches local color. Brush directly for a nearby sample, or choose **Set source** and tap clean texture first. Adjust **Match color** in **Brush settings** before painting.
 - **Clone** copies texture with its original color. Click a source first and then paint. In Heal or Clone, Alt/Option-click sets a new source. The crosshair marks the starting sample for each new stroke.
-- For a small object, choose **Select object** or **Lasso**, mark it with a narrow margin and choose [**Heal selection**](compose-selection.md#remove-a-small-object).
+- **[Remove](#remove-an-object)** lets you mark a small distraction on the full photo, refine the outline and compare two fills before applying.
 
 Each stroke samples the selected photo and adds an independent PNG16 layer above it. The photo stays selected for the next stroke. Use a layer’s eye to compare, or undo to redraw it. Group repairs with their photo before moving or resizing them together. Check alignment after updating a linked photo. There is a 64-layer limit for the composition.
 
-Use a visible JPEG, WebP or PNG photo at 100% opacity with Normal blend, no blur, no layer mask and no clipping pair. Retouch works on opaque pixels. It needs WebGL 2 in a worker with floating-point color support. A Develop photo uses its full-resolution render, even when Compose opens on a RAW preview. The worker processes small tiles, keeps one decoded photo for up to 20 seconds between strokes and releases it when switching tools or layers.
+Use a visible JPEG, WebP or PNG photo at 100% opacity with Normal blend, no blur, no layer mask and no clipping pair. Retouch works on opaque pixels. Patch, Heal and Clone need WebGL 2 in a worker with floating-point color support. A Develop photo uses its full-resolution render, even when Compose opens on a RAW preview. The worker processes small tiles, keeps one decoded photo for up to 20 seconds between strokes and releases it when switching tools or layers.
+
+## Remove an object
+
+Try the person on the road in **Misty Forest**. Choose **Compose → Retouch → Remove**, or right-click the photo layer and choose **Remove object**.
+
+1. Drag a snug box around the person and umbrella. The red area will be replaced. A new box replaces your selection. If the outline misses part of the object, try **Try another selection** when offered. **Use first selection** restores the previous outline.
+2. Choose **Lasso** to add a loop or brush over any missing areas with **Add**. Include shadows. **Erase** protects an area. Hold Alt or Option to reverse the brush, and use the same key with the wheel to resize. **Undo** and **Redo** affect this draft while you edit it.
+3. **Margin** covers extra pixels outside the red outline. Start at 3 px. Choose **Preview** and compare **Before** and **After**. Try **Smooth** on a sky or soft gradient and **Texture** on foliage or ocean spray. Use **Refine selection** to change the outline or margin.
+4. Choose **Apply** to add a transparent PNG16 repair called **Remove** above the photo. The original stays selected. **Cancel** discards the draft. In the canvas, Enter previews or applies and Escape steps back. Only applied repairs are saved in the composition.
+
+Work on one small area at a time, away from photo edges. Each pass samples the selected photo, so overlapping repairs may bring back an earlier detail. If the photo already has a layer mask around the distraction, use [**Heal selection**](compose-selection.md#remove-a-small-object).
 
 ## Erase or edit a title
 
 Select a text layer in **Layers**. **Erase** and **Smart Text** sit just under the text box in **Properties**. The **Erase** tool between **Mask** and **Paint** also works on photos and drawings.
 
-Over the canvas, hold **Alt** (**Option** on a Mac) and scroll up to enlarge the brush or down to shrink it. The circle and pixel label show the diameter. This works with **Erase**, **Mask**, **Paint** and **Retouch**. Retouch measures width in the original layer’s pixels. The same gesture zooms around the pointer with other tools. Use **Cmd/Ctrl + scroll** to zoom while brushing. On a touchscreen, adjust **Size** and pinch to zoom.
+Over the canvas, hold **Alt** (**Option** on a Mac) and scroll up to enlarge the brush or down to shrink it. The circle and pixel label show the diameter. This works with **Erase**, **Mask**, **Paint** and **Retouch**. Patch, Heal and Clone measure width in the original layer’s pixels. Remove uses screen pixels for its brush and source pixels for its margin. The same gesture zooms around the pointer with other tools. Use **Cmd/Ctrl + scroll** to zoom while brushing. On a touchscreen, adjust **Size** and pinch to zoom.
 
 Right-click a row in **Layers** or press its **…** button for more actions. Right-clicking the canvas opens actions for the active layer. Use Shift F10 from the keyboard, arrow keys to move and Escape to dismiss.
 

@@ -4,14 +4,44 @@ import {createRequire} from 'node:module'
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
-const {COCO_INSTANCES,COCO_PHOTOS,PLAYWRIGHT,TUNE,VERBOSE}=process.env
+const {COCO_INSTANCES,COCO_PHOTOS,PLAYWRIGHT,TUNE,VERBOSE,TINY_CONTEXT}=process.env
 if(!COCO_INSTANCES||!COCO_PHOTOS)throw Error('Set COCO_INSTANCES and COCO_PHOTOS. See docs/compose-selection.md.')
 const {chromium,webkit}=createRequire(import.meta.url)(PLAYWRIGHT||'playwright')
 const origin='http://127.0.0.1:'+Number(process.env.PORT||4173)
 
+// Extra photos for comparing context windows. The final group contains
+// larger subjects. None of these images appear in the main 400 photos.
+const tinyTargets={
+  transport:[
+    2036286,2037986,2037629,156837,357474,1764588,1364619,1368191,
+    140485,2053276,361434,1767500,1787044,347506,2047997,344836,
+    1791817,347279,1340517,344745,182722,240779,350039,360820,
+    139810,1335451,175417,1773181,1339512,127618,2049091,179493
+  ],
+  people:[
+    1758278,1720886,2027491,225909,1684407,1310841,1698876,509164,
+    1676469,544499,1300369,1702043,2002965,537826,2165029,1275036,
+    1273567,197372,470432,555399,540500,191888,1244602,2001321,
+    1304335,1252197,2160218,447851,529500,1738632,1711017,1715981,
+    1248665,196824,1754170,187613,255363,264369,563194,190916
+  ],
+  objects:[
+    340958,341042,1655023,1671147,55603,339087,1985748,686775,
+    2108388,1533845,1894780,1656800,1871034,1117631,1871711,1933553,
+    1149234,1112308,647932,2187682,1664790,1108915,302994,1439814,
+    303400,1600747,634435,1832893,1437313,608167,659602,302986,
+    294466,1038088,696769,642054,1078025,704809,602375,1895786
+  ],
+  control:[
+    407642,417096,419401,596097,417564,270627,1059227,713732,
+    1078906,717719,1163127,271021,1529722,169899,1038337,697862,
+    661669,32471,1808729,342306,633486,46582,338004,1983477
+  ],
+}
+
 // Frozen annotation IDs. Alternate tuning and evaluation in each category.
 // This keeps the same prompts even if more JPEGs are added later.
-const targets={
+const regularTargets={
   animals:[
     42986,56706,2068643,64311,12032,587181,581806,68797,14231,40228,
     2190842,56237,42791,54999,36309,54280,274137,38175,39194,2067859,
@@ -62,11 +92,15 @@ const targets={
   ],
 }
 
+const targets=TINY_CONTEXT?tinyTargets:regularTargets
+
 async function collect(){
   const {images,annotations}=JSON.parse(await readFile(COCO_INSTANCES,'utf8'))
   const photos=new Map(images.map(i=>[i.id,i]))
   const objects=new Map(annotations.map(a=>[a.id,a]))
   const seen=new Set(),entries=[]
+  if(TINY_CONTEXT)for(const id of Object.values(regularTargets).flat())
+    seen.add(photos.get(objects.get(id).image_id).file_name)
   for(const [group,ids] of Object.entries(targets))for(const [i,id] of ids.entries()){
     const target=objects.get(id)
     const {width,height,file_name}=photos.get(target.image_id)
@@ -76,11 +110,11 @@ async function collect(){
     const box=target.bbox.map((n,k)=>n/(k%2?height:width))
     entries.push({group,id:file_name.slice(0,-4),box,polygons:target.segmentation})
   }
-  assert.equal(entries.length,200)
+  assert.equal(entries.length,TINY_CONTEXT?68:200)
   return entries
 }
 
-async function install(){
+async function install(square){
   const {boxPrompt,scoreSelection}=await import('/tests/mask-quality.js')
   const {autoMaskCanvas}=await import('/lib/subject.js')
   window.measure=async entry=>{
@@ -99,7 +133,7 @@ async function install(){
       let mask
       const start=performance.now()
       try{
-        mask=await autoMaskCanvas(photo,'subject',{box},null,null,false)
+        mask=await autoMaskCanvas(photo,'subject',{box,square},null,null,false)
       }catch(error){
         if(!/No clear selection|Click closer/.test(error.message))throw error
       }
@@ -118,6 +152,8 @@ function report(rows){
     p95Ms:Math.round(times[Math.ceil(.95*rows.length)-1])}
 }
 
+if(TINY_CONTEXT)assert.ok(['default','square'].includes(TINY_CONTEXT),'Unknown TINY_CONTEXT')
+
 const entries=await collect()
 for(const engine of process.argv.length>2?process.argv.slice(2):['chrome','webkit']){
   const browser=engine==='chrome'?await chromium.launch({channel:'chrome'}):await webkit.launch()
@@ -128,13 +164,14 @@ for(const engine of process.argv.length>2?process.argv.slice(2):['chrome','webki
       return /^\d{12}\.jpg$/.test(file)?route.fulfill({path:join(COCO_PHOTOS,file)}):route.abort()
     })
     await page.goto(origin+'/tests/mask-corpus.html')
-    await page.evaluate(install)
+    await page.evaluate(install,TINY_CONTEXT==='square')
     for(const entry of entries){
       const {group,id}=entry
       const row={group,id,...await page.evaluate(e=>window.measure(e),entry)}
       if(VERBOSE)console.log(JSON.stringify(row))
       rows.push(row)
     }
+    if(TINY_CONTEXT)console.log('Tiny',TINY_CONTEXT,report(rows.filter(r=>r.group!=='control')))
     console.log(engine,browser.version(),TUNE?'tuning':'evaluation',report(rows))
     for(const group of Object.keys(targets))console.log(group,report(rows.filter(r=>r.group===group)))
   }finally{await browser.close()}

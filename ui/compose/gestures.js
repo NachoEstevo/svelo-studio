@@ -1,6 +1,7 @@
 import {isShown} from '../../lib/compose/document-layer.js'
 import {$,notify} from '../shell.js'
 import {canMask,selectAt,stroke} from './masks.js'
+import {removeGesture,removing} from './remove.js'
 import {retouchStroke} from './retouch.js'
 import {paintStroke} from './paint.js'
 import {isSelection} from './shell.js'
@@ -128,7 +129,7 @@ export function gestures(s,api,board,localPoint){
   }
   function start(e,screen){
     const origin=point(screen)
-    if(hand||s.tool==='hand'||e.button===1){
+    if(hand||s.tool==='hand'||e.button===1||s.removal?.preview){
       const {x,y}=view
       board.classList.add('cp-panning')
       return {update(_,p){
@@ -137,6 +138,12 @@ export function gestures(s,api,board,localPoint){
         view.fit=false
         layout()
       }}
+    }
+    if(removing(s)){
+      const layer=s.layer,toLocal=p=>localPoint(layer,p)
+      const first=toLocal(origin)
+      if(!inside(first))return
+      return removeGesture(s,first,screen,e,toLocal,trace)
     }
     if(s.tool==='retouch')return retouchStroke(s,origin,e,localPoint)
     if(s.tool==='paint'){

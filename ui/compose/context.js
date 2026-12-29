@@ -1,7 +1,7 @@
 import {$,escape,modKey} from '../shell.js'
 import {icon} from '../icons.js'
 import {clipping,isShown,maxLayers} from '../../lib/compose/document.js'
-import {canRepair} from '../../lib/compose/repair.js'
+import {canRetouch,canRepair} from '../../lib/compose/repair.js'
 import {supportsMask} from './shell.js'
 import {pick} from './layers.js'
 
@@ -27,6 +27,7 @@ function actions(s){
   const copy=smartId?'Duplicate linked text':'Duplicate layer'
   return `<div class="cp-context-title" aria-hidden="true">${escape(layer.name)}</div>
     ${text}
+    ${canRetouch(doc)?item('remove-open','Remove object','subject'):''}
     ${item('eraser',layer.paint?'Erase paint':'Erase with mask','eraser',brush,'E')}
     ${mask?item('reveal-brush','Restore with brush','brush',brush):''}
     ${item('brush','Mask brush','mask',brush,'B')}
@@ -58,7 +59,7 @@ export function bindContext(s){
     const row=anchor.closest('.cp-layer')
     const toggle=trigger&&e.type==='click'&&trigger===anchor
     close()
-    if(toggle||s.busy||s.dragging||s.leaving||$('dialog').open)return
+    if(toggle||s.removal||s.busy||s.dragging||s.leaving||$('dialog').open)return
     if(s.picker.active)s.picker.stop()
     if(row)pick(s,row.dataset.layer)
     trigger=row?root.querySelector('.cp-current [data-op=more]'):null

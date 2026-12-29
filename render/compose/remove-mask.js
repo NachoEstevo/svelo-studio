@@ -1,0 +1,63 @@
+// Work only inside the native patch. Project each selected mask cell onto
+// all pixels it covers, including thin strokes on a higher-resolution mask.
+function seeds(mask,{left,top,w,h,sx,sy,threshold},limit){
+  const distance=new Uint8Array(w*h).fill(limit)
+  const x0=Math.max(0,Math.floor(left/sx)),x1=Math.min(mask.width,Math.ceil((left+w)/sx))
+  const y0=Math.max(0,Math.floor(top/sy)),y1=Math.min(mask.height,Math.ceil((top+h)/sy))
+  for(let y=y0;y<y1;y++){
+    const start=Math.floor(y*sy+1e-7)-top,end=Math.ceil((y+1)*sy-1e-7)-top
+    const base=4*y*mask.width+3
+    for(let x=x0;x<x1;){
+      if(mask.pixels[base+4*x]<threshold){x++;continue}
+      const a=Math.floor(x*sx+1e-7)-left
+      do{x++}while(x<x1&&mask.pixels[base+4*x]>=threshold)
+      const b=Math.ceil(x*sx-1e-7)-left
+      for(let j=start;j<end;j++)distance.fill(0,j*w+a,j*w+b)
+    }
+  }
+  return distance
+}
+
+// Exact circular dilation in two linear passes. First measure horizontal
+// distance to the nearest seed, saturating outside the feather's support.
+export function removeAlpha(mask,box,margin){
+  const {w,h}=box,limit=margin+2
+  const distance=seeds(mask,box,limit)
+  for(let row=0;row<distance.length;row+=w){
+    for(let i=row+1;i<row+w;i++)distance[i]=Math.min(distance[i],distance[i-1]+1)
+    for(let i=row+w-2;i>=row;i--)distance[i]=Math.min(distance[i],distance[i+1]+1)
+  }
+
+  // Each candidate row contributes dx² + (y-row)² to its column. Keep
+  // only rows that win somewhere, with the first coordinate of each win.
+  const rows=new Int32Array(h),starts=new Float64Array(h)
+  const alpha=new Uint8Array(w*h)
+  for(let x=0;x<w;x++){
+    let last=-1
+    for(let y=0;y<h;y++){
+      const dx=distance[y*w+x]
+      if(dx===limit)continue
+      let start
+      while(last>=0){
+        const r=rows[last],other=distance[r*w+x]
+        start=(dx*dx+y*y-other*other-r*r)/(2*(y-r))
+        if(start>starts[last])break
+        last--
+      }
+      rows[++last]=y
+      starts[last]=last?start:-Infinity
+    }
+    if(last<0)continue
+    let k=0
+    for(let y=0;y<h;y++){
+      while(k<last&&starts[k+1]<=y)k++
+      const r=rows[k],dx=distance[r*w+x],d2=dx*dx+(y-r)**2
+      if(d2>=limit*limit)continue
+      // Only feather outward. Every selected pixel and the entire margin
+      // are replaced fully, even at a one-pixel tip or an inside corner.
+      const t=Math.min(1,(limit-Math.sqrt(d2))/2)
+      alpha[y*w+x]=Math.round(255*t*t*(3-2*t))
+    }
+  }
+  return alpha
+}

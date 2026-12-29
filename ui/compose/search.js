@@ -1,10 +1,11 @@
-import {canRepair} from '../../lib/compose/repair.js'
+import {canRetouch,canRepair} from '../../lib/compose/repair.js'
 import {modKey} from '../shell.js'
 import {findTools} from '../palette.js'
 import {keys,toolNames,isSelection,supportsMask} from './shell.js'
 
 export function composeSearch(s){
   const items=[]
+  if(canRetouch(s.doc))items.push({label:'Remove object',tags:'retouch heal delete distraction quitar objeto',run:()=>s.command('remove-open')})
   const repair=canRepair(s.doc)&&isSelection(s.tool)
   for(const [key,id] of Object.entries(keys)){
     if(id==='subject'&&!s.layer.locked&&supportsMask(s.layer,'brush')){

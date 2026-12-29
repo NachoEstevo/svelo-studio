@@ -85,11 +85,13 @@ export function createBoard(s){
     Object.assign(frame.style,pos)
     syncRetouch(s,pos,scale)
     if(s.tool==='retouch')cursor.sync()
-    tint.hidden=!showOverlay()||!(s.stroke||l.mask)||!isShown(l)
+    const removal=s.removeBrush||(!s.removal?.preview&&s.removal?.mask)
+    tint.hidden=!removal&&(!showOverlay()||!(s.stroke||l.mask)||!isShown(l))
     if(!tint.hidden){
-      if(tinted!==l.mask||s.stroke){
-        tinted=s.stroke?null:l.mask
-        const display=tintMask(s.stroke||s.sources.get(l.mask),undefined,tint.firstElementChild)
+      const key=removal||l.mask
+      if(tinted!==key||s.stroke||s.removeBrush){
+        tinted=s.stroke||s.removeBrush?null:key
+        const display=tintMask(removal||s.stroke||s.sources.get(l.mask),removal?'#ff5062':undefined,tint.firstElementChild)
         if(display!==tint.firstElementChild)tint.replaceChildren(display)
       }
       Object.assign(tint.style,{...pos,transform:pos.transform+' scale('+(l.flipX?-1:1)+','+(l.flipY?-1:1)+')'})
@@ -99,7 +101,7 @@ export function createBoard(s){
     }
     $('cp-size').textContent=doc.width+' × '+doc.height
     $('cp-zoom').textContent=view.fit?'Fit':Math.round(view.k*100)+'%'
-    board.dataset.tool=s.tool
+    board.dataset.tool=s.removal?.preview?'hand':s.tool
     if(s.dragging){
       for(const key of ['x','y','scale','rotation']){
         const field=$('cp-inspector').querySelector('[data-field="'+key+'"]')
@@ -110,7 +112,7 @@ export function createBoard(s){
 
   function draw(){
     raf=0
-    let doc=s.doc
+    let doc=s.removal?.preview&&!s.removal.before?s.removal.preview:s.doc
     const {layer:l}=s
     const scale=Math.min(1,view.k*ratio(),3072/Math.max(doc.width,doc.height))
     const width=Math.max(1,Math.round(doc.width*scale)),height=Math.max(1,Math.round(doc.height*scale))
@@ -123,6 +125,7 @@ export function createBoard(s){
       doc={...doc,layers:doc.layers.map(v=>v===l?{...v,mask}:v)}
     }
     try{
+      if(s.removeBrush)return sync()
       stage()
       s.renderer.draw(doc,s.sources,{width,height})
       sync()

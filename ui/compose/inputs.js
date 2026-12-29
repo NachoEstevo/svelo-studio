@@ -1,5 +1,5 @@
 import {isShown} from '../../lib/compose/document-layer.js'
-import {$} from '../shell.js'
+import {$,notify} from '../shell.js'
 import {findShortcut} from '../palette.js'
 import {composeSearch} from './search.js'
 import {keys} from './shell.js'
@@ -14,6 +14,7 @@ export function bindInputs(s){
   function files(list){
     const files=Array.from(list)
     if(!files.length||s.busy||s.leaving)return
+    if(s.removal)return notify('Apply or cancel the removal first.')
     // A pending transform owns a preview document. Import only after returning
     // to the committed stack so pointerup cannot overwrite the new layers.
     if(s.dragging)s.board.cancel()
@@ -50,7 +51,8 @@ export function bindInputs(s){
   },{signal})
   // The first stroke can still be encoding before autosave has a revision.
   window.addEventListener('beforeunload',e=>{
-    if(s.paintQueue){e.preventDefault();e.returnValue=true}
+    const pending=s.tool==='retouch'&&s.prefs.patchMode==='remove'&&(s.busy||s.dragging)
+    if(s.paintQueue||s.removal||pending){e.preventDefault();e.returnValue=true}
   },{signal})
   window.addEventListener('keydown',e=>{
     // A customizable select focuses each option while its picker is open.
@@ -78,6 +80,18 @@ export function bindInputs(s){
       if(e.key==='Escape')s.board.cancel()
       return
     }
+    if(s.removal&&!mod&&!e.altKey){
+      if(key==='escape'||key==='enter'&&!e.target.matches('button,summary')){
+        e.preventDefault()
+        if(!e.repeat)s.command(key==='escape'?(s.removal.preview?'remove-refine':'remove-cancel'):
+          s.removal.preview?'remove-apply':'remove-preview')
+        return
+      }
+      if(key.startsWith('arrow')&&!e.target.matches('input,select')){
+        e.preventDefault()
+        return
+      }
+    }
     const typing=e.target.matches('input,textarea,select')
     if(typing){
       if(key==='escape'||mod&&key==='enter'){
@@ -88,6 +102,7 @@ export function bindInputs(s){
       if(!mod||(!history&&!['s','e','o'].includes(key)))return
     }
     if(findShortcut(e)){
+      if(s.removal)return e.preventDefault()
       s.picker.stop()
       return composeSearch(s)
     }

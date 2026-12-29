@@ -50,7 +50,7 @@ Press **Shift C** to move between the RAW editor and Compose. The first visit re
 
 **Right-click a layer** or use **…** for the [layer menu](docs/compose.md#erase-or-edit-a-title). Press **E** to erase with a mask on editable type or photos. Use **Smart Text** for linked copies with independent masks and placement.
 
-Press **Cmd/Ctrl K** to find a tool. In Compose, **Cmd/Ctrl G** groups a range of layers. Move, rotate or scale the group, mask it with a rectangle or ellipse, mask a local adjustment and refine smart selections with **High detail**. Choose [Heal selection](docs/compose-selection.md#remove-a-small-object) to cover a distraction with nearby texture on a separate layer. For thin lines or spots, open [Retouch](docs/compose.md#retouch-a-photo) directly from the Compose toolbar.
+Press **Cmd/Ctrl K** to find a tool. In Compose, **Cmd/Ctrl G** groups a range of layers. Move, rotate or scale the group, mask it with a rectangle or ellipse, mask a local adjustment and refine smart selections with **High detail**. Use [Retouch → Remove](docs/compose.md#remove-an-object) to mark a distraction over the full photo and preview two local fills. For thin lines or spots, open [Retouch](docs/compose.md#retouch-a-photo) directly from the Compose toolbar.
 
 ## Develop a RAW
 
@@ -101,6 +101,8 @@ Choose **Masks → Sky → Replace sky**. Drag one of four skies into place or a
 ## Patch
 
 **Retouch (Q)** opens Patch, Heal and Clone in both workspaces. In Develop you can move a pin and refine the path later. In Compose, each stroke creates a separate layer above the selected photo. Toggle its eye to compare, lower its opacity or mask the edges.
+
+**Remove an object in Compose.** Press **Q** and choose **Remove**. Drag a box around a small distraction, brush in its shadow with **Add**, then choose **Preview**. Compare **Smooth** and **Texture** against the original. **Apply** puts just the repair on a separate layer. [See the limits and tests](docs/compose-selection.md#remove-a-small-object).
 
 [Try the three wires over Shinjuku](https://svelo.nachoestevo.com/?example=patch). Open a copy and press **Q**. Each wire has its own path. Toggle a repair to check the lettering behind it at 100%.
 

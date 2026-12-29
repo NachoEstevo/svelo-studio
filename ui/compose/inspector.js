@@ -1,3 +1,4 @@
+import {removeHeader} from './remove.js'
 import {retouchPanel} from './retouch.js'
 import {pick} from './layers.js'
 import {canRepair} from '../../lib/compose/repair.js'
@@ -6,7 +7,7 @@ import {action,isSelection,options,toolNames} from './shell.js'
 import {textStyleDefaults,clipping,clippedPhoto} from '../../lib/compose/document.js'
 
 const labels={
-  patchSize:'Width',patchFeather:'Feather',patchOpacity:'Opacity',patchMatch:'Match color',
+  removeMargin:'Margin',removeSize:'Size',patchSize:'Width',patchFeather:'Feather',patchOpacity:'Opacity',patchMatch:'Match color',
   brightness:'Brightness',contrast:'Contrast',saturation:'Saturation',blur:'Blur',
   x:'X',y:'Y',scale:'Scale %',rotation:'Angle °',size:'Size px',weight:'Weight',lineHeight:'Leading',
   tracking:'Tracking',tolerance:'Tolerance',radius:'Size',hardness:'Hardness',flow:'Opacity',edge:'Radius',
@@ -169,14 +170,14 @@ export function inspector(s){
   const el=$('cp-inspector'),l=s.layer
   const retouch=s.tool==='retouch',selecting=retouch||isSelection(s.tool)||s.tool==='paint'
   const toolTitle=s.activeTool==='eraser'?'Eraser':toolNames[s.tool]
-  const title=selecting?toolTitle:l.smartId?'Smart Text':l.paint?'Paint layer':names[l.type]
+  const title=s.removal?'Remove':selecting?toolTitle:l.smartId?'Smart Text':l.paint?'Paint layer':names[l.type]
   const target=retouch||s.tool==='brush'||s.tool==='paint'?`<small title="${escape(l.name)}">${escape(l.name)}</small>`:''
-  const id=l.id+'/'+s.activeTool,scroll=el.dataset.id===id?el.scrollTop:0
+  const id=l.id+'/'+s.activeTool+(s.removal?.preview?'/preview':s.removal?'/remove':''),scroll=el.dataset.id===id?el.scrollTop:0
   const body=retouch?retouchPanel(s,range):l.locked?`<p>Unlock this layer to edit it.</p>${action('lock','Unlock layer','unlock','Unlock layer','outline')}`:
     !l.visible?`<p>This layer is hidden.</p>${action('show','Show layer','eye','Show layer','outline')}`:
       l.folders?.some(f=>!f.visible||!f.opacity)?'<p>This group is hidden. Check its visibility and opacity in Layers.</p>':
       s.tool==='paint'?paintSettings(s.prefs):selecting?selection(s):properties(s)
-  el.innerHTML=`<div class="cp-hd"><h2>${title}${target}</h2>${selecting?action('move','Finish editing this layer','check','Done','cp-done'):
+  el.innerHTML=`<div class="cp-hd"><h2>${title}${s.removal?'':target}</h2>${s.removal?removeHeader(s):selecting?action('move','Finish editing this layer','check','Done','cp-done'):
     action('size','Canvas size','crop','Canvas')}</div><div class="cp-fields">${body}</div>`
   el.dataset.id=id
   el.scrollTop=scroll
@@ -201,7 +202,7 @@ export function bindInspector(s){
     if(out?.tagName==='OUTPUT')out.textContent=value+(out.dataset.unit||'')
     if(pref){
       s.prefs[pref]=value
-      if(pref==='patchSize')s.board.cursor.sync()
+      if(pref==='patchSize'||pref==='removeSize')s.board.cursor.sync()
       if((pref==='patchSize'||pref==='patchSnap')&&$('cp-snap-width')){
         $('cp-snap-width').hidden=!s.prefs.patchSnap||s.prefs.patchSize<=16
       }

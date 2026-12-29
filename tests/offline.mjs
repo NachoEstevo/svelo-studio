@@ -130,6 +130,19 @@ async function exercise(browser) {
     await help.locator('#cp-canvas').click()
     await help.waitForFunction(()=>document.querySelectorAll('.cp-layer').length===4)
     assert.equal(await help.locator('.cp-layer .cp-pick span').filter({hasText:/^Patch$/}).count(),1)
+    // The separate removal worker and its dependencies must also run with
+    // the server shut down. Cancel should keep the previous Patch intact.
+    await help.locator('[data-cmd=patch-remove]').click()
+    await help.locator('[data-cmd=remove-add]').click()
+    await help.locator('[data-pref=removeSize]').fill('24')
+    await help.locator('#cp-canvas').click({position:{x:130,y:100}})
+    await help.locator('[data-cmd=remove-preview]').click()
+    await help.locator('[data-cmd=remove-apply]').waitFor()
+    assert.equal(await help.locator('.cp-layer').count(),4)
+    await help.locator('[data-cmd=remove-cancel]').click()
+    await help.locator('[data-cmd=patch-remove]').waitFor()
+    assert.equal(await help.locator('.cp-layer').count(),4)
+    assert.equal(await help.locator('.cp-layer .cp-pick span').filter({hasText:/^Patch$/}).count(),1)
     await help.locator('[data-cmd="develop"]').click()
     await help.locator('#compose').waitFor({state:'detached'})
     await help.goto(base+'/docs/examples/index.html')
@@ -186,7 +199,7 @@ try{
     const browser=await (name==='chrome'?chromium.launch({channel:name}):webkit.launch())
     try{
       await exercise(browser)
-      console.log('PASS',name,browser.version(),paths.length,'files, integrity, repair, offline RAW, sky mask, Compose, examples, fallback and staged update')
+      console.log('PASS',name,browser.version(),paths.length,'files, integrity, repair, offline RAW, sky mask, Compose Patch and Remove, examples, fallback and staged update')
     }finally{await browser.close()}
   }
 }finally{await rm(temporary,{recursive:true,force:true})}

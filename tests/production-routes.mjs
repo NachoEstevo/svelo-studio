@@ -27,6 +27,8 @@ const paths=[...html,'/robots.txt','/sitemap.xml','/llms.txt','/llms-full.txt','
   '/ui/compose/retouch.js','/ui/compose/search.js','/lib/compose/retouch.js','/lib/compose/repair.js',
   '/lib/compose/groups.js','/lib/compose/document-layer.js','/lib/compose/linked.js','/lib/wire-signal.js',
   '/render/compose/retouch.js','/render/compose/retouch-worker.js','/render/patch.js','/render/pipeline.js',
+  '/ui/compose/remove.js','/lib/compose/removal.js','/lib/compose/texture-fill.js',
+  '/render/compose/heal-patch.js','/render/compose/remove-mask.js','/lib/subject.js',
   '/lib/subject-box.js','/lib/selection-model.js','/lib/subject-worker.js','/lib/subject-refine.js','/lib/compose/document.js']
 
 function request(url,method='HEAD') {

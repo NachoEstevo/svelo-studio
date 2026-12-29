@@ -1,6 +1,6 @@
 # Selections in Compose
 
-Choose a visible, unlocked photo. Every selection becomes an editable mask on that layer. The photo stays intact. Remove the mask to restore the entire image.
+Choose a visible, unlocked photo. The tools below create editable masks on that layer. [Remove](compose.md#remove-an-object) uses a temporary selection instead. The photo stays intact. Remove the mask to restore the entire image.
 
 | Tool | How to use it |
 | --- | --- |
@@ -76,6 +76,24 @@ Each retry adds one inference on the existing runner. Across all 200 photos, med
 
 With the source server running, set `COCO_PHOTOS` to the validation JPEG folder and `COCO_INSTANCES` to `instances_val2017.json`. Run `node tests/subject-quality.mjs` to reproduce the evaluation or add `TUNE=1` for the other 200 photos. The benchmark uses fixed annotation IDs and reads both the [COCO data](https://cocodataset.org/#download) and the photos locally.
 
+### Another selection for tiny objects
+
+When a box in Remove picks up the wrong detail, choose **Try another selection** if available. The second attempt keeps the box and its center, changing the surrounding context shown to the model. The default window extends to 3.5 times each box dimension. The alternative uses a square of roughly the same area, which can preserve a tall or wide subject’s proportions on the square model grid. It keeps the 24 px minimum, expands for very long subjects and clips to the image boundary. A direct click is unchanged.
+
+We tested 136 additional COCO photos. Half of each group was reserved for evaluation. Each half contains 16 vehicles, 20 people and 20 other subjects covering 0.03–0.4% of the photo, plus 12 controls covering 5–40%.
+
+On the 56 tiny tuning subjects in Chrome, the default scored 62.29% mean overlap. Multipliers of 2, 5 and 7 scored 60.24%, 60.95% and 58.31%. A square based on the longer side scored 59.73%. Replacing the shorter side with the geometric mean of the sides scored 61.93%. An equal-area square scored 62.72%. We compared only this last alternative with the default on the reserved photos.
+
+| Reserved photos | Chrome 159, default → square | WebKit 26, default → square |
+| --- | ---: | ---: |
+| 56 tiny subjects | 56.74% → 58.63% | 55.93% → 57.66% |
+| 12 larger controls | 83.34% → 83.36% | 82.95% → 82.96% |
+| Median time for tiny subjects | 152 → 148 ms | 153 → 150 ms |
+
+The alternative is optional. In each browser it gained more than five percentage points on 17 tiny subjects but lost more than five on five others, with a worst loss of 36 points. Times are for one selection. Requesting both runs the model twice.
+
+With the same local data and server, run `TINY_CONTEXT=default node tests/subject-quality.mjs` for the standard crop and `TINY_CONTEXT=square node tests/subject-quality.mjs` for the alternative. Add `TUNE=1` for the development photos.
+
 ## Face selection across photographs
 
 For 70 additional JPEGs, follow the [COCO photo setup](face-check/README.md) and run `COCO_PHOTOS=/path/to/photos node tests/compose-selection-portraits.mjs`. Each JPEG is checked against its stored digest and drawn to one canvas before comparing the Compose and Develop paths. The test uses all 70 cheek clicks, including the monochrome photo. It does not require a skin color sample.
@@ -92,7 +110,7 @@ These probes measure 7 × 7 patches. Edges elsewhere may still need a brush corr
 
 ## Remove a small object
 
-Choose a photo in Compose and press **L** to trace the unwanted detail with a lasso, rectangle or ellipse. You can also press **W** and select the object. Keep a small margin around it. Choose **Heal selection**. Svelo restores the full photo and puts the repair on its own layer. Hide **Repair** to compare, or undo once to return to the selection. Recheck the repair after changing the underlying photo or moving it.
+For a full-photo preview, use [Retouch → Remove](compose.md#remove-an-object). If you want to start with a layer mask, choose a photo in Compose and press **L** to trace the unwanted detail with a lasso, rectangle or ellipse. You can also press **W** and select the object. Keep a small margin around it. Choose **Heal selection**. Svelo restores the full photo and puts the repair on its own layer. Hide **Repair** to compare, or undo once to return to the selection. Recheck the repair after changing the underlying photo or moving it.
 
 This tool works locally. It searches nearby pixels for a texture that matches the selection boundary and corrects color differences at several scales. Where a line continues across the selection, it can interpolate along that direction instead. When neither a patch nor a single direction matches well, it compares the pixels on opposite sides of the hole along 16 directions. Short crossings with similar endpoint colors contribute more. It adds fine texture from nearby pixels while limiting the contrast of copied edges. It does not synthesize a new subject. Repeating details, corners, large missing regions or multiple unrelated objects may need separate passes. For thin cables, choose [Retouch → Patch](compose.md#retouch-a-photo) in Compose or [Develop](optics.md).
 
@@ -113,3 +131,22 @@ The script covers three positions per photo with a magenta shape. It measures th
 | 100 other COCO photos, slanted stem with a wider head | 295/300, 64.7–64.8% | 296/300, 69.4% | 296/300, 69.4% |
 
 Set `REPAIR_COCO` to a directory of numbered COCO JPEGs. The browser test uses the first 200 filenames in sorted order for disks and the next 100, when available, for irregular shapes. The [pattern tests](../tests/compose-heal.test.js) also check curved stripes, a curved edge, crossing waves, a sharp diagonal and exact 16-bit ramps.
+
+### Compare Smooth and Texture
+
+**Smooth** starts with the same reconstruction as Heal selection. Both Remove fills use a circular margin of 0–32 source pixels and a two-pixel outward feather. The margin is measured after projecting the selection onto the original image. Even thin tips stay fully covered.
+
+**Texture** also looks for overlapping squares of intact photo nearby. It matches local color and contrast, blends overlaps, then restores some fine grain from the first repair. A summed-area mask excludes all covered and feathered pixels from the candidate pool. When a line or pattern matches exactly, the region is under 256 pixels or no suitable square fits, the two results can be identical. The worker retains native channel precision. The editor keeps the other fill compressed until you refine, apply or cancel.
+
+We covered four areas per photo on 40 reserved COCO images with slanted ellipses and compared the reconstructed pixels to the original. Each area carries equal weight. The table shows interior mean absolute RGB error and the absolute gap in mean luma contrast between pairs of pixels at two distances. Lower is better in all three columns.
+
+| Browser and fill | RGB error | Contrast gap at 1 px | Contrast gap at 4 px |
+| --- | ---: | ---: | ---: |
+| Chrome · Smooth | 30.37 | 4.19 | 9.69 |
+| Chrome · Texture | 31.49 | 2.95 | 7.03 |
+| WebKit · Smooth | 30.37 | 4.19 | 9.69 |
+| WebKit · Texture | 31.55 | 2.96 | 7.00 |
+
+Texture better matched the local contrast on average. Smooth remains the default because its RGB error was lower on 108 of 160 areas in Chrome and 107 in WebKit. These measurements use known masks and synthetic occlusions. They do not score visual plausibility or object detection.
+
+Run `node tests/compose-remove.mjs` for the real object workflow on Manatí. Run `node tests/compose-remove-texture.mjs` for the nine bundled photos. Add `REPAIR_COCO=/path/to/val2017` for the 40 reserved images listed in the test.

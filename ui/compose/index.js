@@ -1,5 +1,6 @@
 import {$,escape,modal,notify} from '../shell.js'
 import {activeLayer,createHistory,createDocument,updateLayer,openComposition} from '../../lib/compose/document.js'
+import {removalCommand} from './remove.js'
 import {retouchSession} from '../../lib/compose/retouch.js'
 import {quickRaw} from './progressive.js'
 import {autoSave} from './save.js'
@@ -60,7 +61,8 @@ function workspace(ctx,root,signal){
   const s={
     root,ctx,sources,signal,sections:{},tool:'move',snap:true,
     retouch:retouchSession(signal),
-    prefs:{patchMode:'auto',patchLine:false,patchSize:12,patchFeather:24,patchOpacity:100,patchMatch:85,patchSnap:false,
+    prefs:{removeMargin:3,removeSize:32,removeTool:'object',
+      patchMode:'auto',patchLine:false,patchSize:12,patchFeather:24,patchOpacity:100,patchMatch:85,patchSnap:false,
       erase:true,radius:46,hardness:80,flow:100,tolerance:16,contiguous:true,kind:'subject',combine:'replace',edge:3,
       shape:'rectangle',paintSize:22,paintColor:'#89dfd4',paintOpacity:100,paintErase:false},
     get doc(){return s.transformPreview||s.history.current},
@@ -78,6 +80,12 @@ function workspace(ctx,root,signal){
     run:(label,task)=>run(s,label,task),
     command(id){
       if(s.busy||s.dragging)return
+      if(id.startsWith('remove-')&&id!=='remove-mask'||s.removal&&['undo','redo'].includes(id)){
+        return removalCommand(s,id)
+      }
+      if(s.removal&&!['fit','actual','plus','minus','properties','help'].includes(id)){
+        return notify('Apply or cancel the removal first.')
+      }
       if(id.startsWith('sample-'))return s.picker.start(id.slice(7))
       if(s.picker.active)s.picker.stop()
       try{return command(s,id)}catch(error){notify(error.message)}
@@ -110,8 +118,17 @@ function workspace(ctx,root,signal){
         btn.classList.toggle('active',!!active)
         if(!['help','fill','text','image'].includes(key))btn.setAttribute('aria-pressed',!!active)
       }
-      root.querySelector('[data-cmd="undo"]').disabled=!s.history.canUndo
-      root.querySelector('[data-cmd="redo"]').disabled=!s.history.canRedo
+      const history=s.removal||s.history
+      root.querySelector('[data-cmd="undo"]').disabled=!(s.removal?.preview||history.canUndo)
+      root.querySelector('[data-cmd="redo"]').disabled=!!s.removal?.preview||!history.canRedo
+      $('cp-stack').inert=!!s.removal
+      $('cp-stack-tab').disabled=!!s.removal
+      root.classList.toggle('cp-removing',!!s.removal)
+      if(s.removal){
+        s.focus=false
+        root.classList.remove('cp-focus')
+        s.pane()
+      }
       inspector(s)
       s.board.cursor.sync()
       stack(s)

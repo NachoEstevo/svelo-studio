@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {subjectWindow,limitSubject,boxedSubject} from '../lib/subject-box.js'
+import {subjectWindow,limitSubject,boxedSubject,hasAlternateWindow} from '../lib/subject-box.js'
 import {boxPrompt} from './mask-quality.js'
 
 test('A boxed subject uses context on each axis and keeps its center near photo edges',()=>{
@@ -16,6 +16,40 @@ test('A boxed subject uses context on each axis and keeps its center near photo 
   assert.deepEqual([full.w,full.h],[97,121])
   const tiny=subjectWindow([.49,.49,.001,.001],300,160)
   assert.deepEqual([tiny.w,tiny.h],[24,24])
+})
+
+test('The optional square keeps the crop area and prompt center on the image grid',()=>{
+  const box=[.45,.475,.1,.05]
+  const usual=subjectWindow(box,1000,500)
+  const alternate=subjectWindow(box,1000,500,true)
+  assert.deepEqual([usual.w,usual.h],[350,88])
+  assert.deepEqual([alternate.w,alternate.h],[175,175])
+  assert.deepEqual(usual,subjectWindow(box,1000,500,false))
+  assert.ok(hasAlternateWindow(box,1000,500))
+  for(const {left,top,w,h,point,bounds} of [usual,alternate]){
+    assert.equal(left+w*point.x,500)
+    assert.equal(top+h*point.y,250)
+    assert.deepEqual([left+bounds[0],top+bounds[1],bounds[2],bounds[3]],[450,237.5,100,25])
+  }
+})
+
+test('Skip an identical crop after minimum size, pixel rounding or frame clipping',()=>{
+  for(const box of [[0,0,1,1],[.45,.4,.1,.2],[.2,.3,.001,.003],[.4,.4,.1,.2001]]){
+    assert.equal(hasAlternateWindow(box,1000,500),false)
+    assert.deepEqual(subjectWindow(box,1000,500),subjectWindow(box,1000,500,true))
+  }
+  assert.equal(hasAlternateWindow([.4,.4,.1,.1],1000,500),true)
+})
+
+test('Square context contains edge boxes and long, thin subjects after clipping',()=>{
+  for(const box of [[0,0,.04,.02],[.96,.98,.04,.02],[.08,.49,.83,.001],[.51,.02,.001,.96]]){
+    const [x,y,bw,bh]=box
+    const {left,top,w,h,bounds,point}=subjectWindow(box,639,411,true)
+    assert.ok(left>=0&&top>=0&&left+w<=639&&top+h<=411)
+    assert.ok(bounds[0]>=0&&bounds[1]>=0&&bounds[0]+bounds[2]<=w+1e-8&&bounds[1]+bounds[3]<=h+1e-8)
+    assert.ok(Math.abs((left+point.x*w)/639-x-bw/2)<1e-8)
+    assert.ok(Math.abs((top+point.y*h)/411-y-bh/2)<1e-8)
+  }
 })
 
 test('Reject malformed subject rectangles before starting a worker',()=>{

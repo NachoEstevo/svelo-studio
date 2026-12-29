@@ -1,15 +1,17 @@
+import {paintingRemoval} from './remove.js'
 import {canRetouch} from '../../lib/compose/repair.js'
 import {$} from '../shell.js'
 import {wheelSize} from '../wheel.js'
 
-// Retouch uses layer pixels. Paint and mask brushes use screen pixels.
+// Patch, Heal and Clone use layer pixels. Paint and mask brushes use screen pixels.
 // Resizing only updates the cursor and slider, leaving layer history intact.
 export function brushCursor(s,board){
   const ring=$('cp-cursor'),badge=$('cp-diameter')
   let point,timer,slider,precise
   const field=()=>s.tool==='brush'?'radius':s.tool==='paint'?'paintSize':
+    s.tool==='retouch'&&s.prefs.patchMode==='remove'?(paintingRemoval(s)?'removeSize':null):
     s.tool==='retouch'&&canRetouch(s.doc)?'patchSize':null
-  const diameter=size=>s.tool==='retouch'?Math.max(3,size*s.board.view.k*s.layer.scale):size
+  const diameter=size=>s.tool==='retouch'&&s.prefs.patchMode!=='remove'?Math.max(3,size*s.board.view.k*s.layer.scale):size
   function dismiss(){
     clearTimeout(timer)
     badge.hidden=true

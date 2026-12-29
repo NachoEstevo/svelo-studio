@@ -1,10 +1,11 @@
+import {enterRemove,removePanel} from './remove.js'
 import {$,modKey,notify} from '../shell.js'
 import {simplifyPath} from '../../lib/patch.js'
 import {action,options} from './shell.js'
 import {canRepair,canRetouch} from '../../lib/compose/repair.js'
 import {maxLayers,selectLayer} from '../../lib/compose/document.js'
 
-const modes={auto:'Patch',heal:'Heal',clone:'Clone'}
+const modes={auto:'Patch',heal:'Heal',clone:'Clone',remove:'Remove'}
 const alt=modKey==='⌘'?'Option':'Alt'
 const clamp=x=>Math.max(0,Math.min(1,x))
 const tab=(id,name,active)=>action('patch-'+id,name,'',name,active?'active':'')
@@ -29,6 +30,8 @@ export function retouchPanel(s,range){
   if(s.doc.layers.length>=maxLayers)return '<p>Each repair adds a layer. Remove a layer to make room for another.</p>'
   if(!canRetouch(s.doc))return choosePhoto(s)
   const p=s.prefs,auto=p.patchMode==='auto',heal=p.patchMode==='heal'
+  const tabs=`<div class="cp-tabs cp-brush-tabs">${Object.entries(modes).map(([id,name])=>tab(id,name,p.patchMode===id)).join('')}</div>`
+  if(p.patchMode==='remove')return (s.removal?'':tabs)+removePanel(s,range)
   const message=auto?(p.patchLine?'Drag along a wire from end to end. Keep the brush slightly wider than the wire.':
     'Tap a spot or paint over a mark. Choose Line for wires.'):
     s.pickingSource?'Tap clean texture on the photo to set the source.':
@@ -36,7 +39,7 @@ export function retouchPanel(s,range){
     s.samplePin?'Paint to copy the marked texture.':'Pick clean texture first, then paint where you want a copy.'
   const pin=action('patch-source','Set source ('+alt+' + click)','target',s.pickingSource?'Cancel':s.samplePin?'Change source':'Set source',s.pickingSource?'active':'outline')
   const manual=`<div class="cp-row cp-quick">${pin}${s.samplePin?action('patch-clear','Clear source','reset','Clear'):''}</div>`
-  return `<div class="cp-tabs cp-brush-tabs">${Object.entries(modes).map(([id,name])=>tab(id,name,p.patchMode===id)).join('')}</div>
+  return `${tabs}
     <div class="cp-tabs cp-brush-tabs">${tab('brush','Brush',!p.patchLine)+tab('line','Line',p.patchLine)}</div>
     ${range(p,'patchSize',2,320,' px',1,true)}
     ${auto?`<div class="cp-row wire-options"><label class="cp-check"><input type="checkbox" data-pref="patchSnap" ${p.patchSnap?'checked':''}>Snap to wires</label>
@@ -47,17 +50,11 @@ export function retouchPanel(s,range){
       ${range(p,'patchFeather',0,100,'%',1,true)+range(p,'patchOpacity',1,100,'%',1,true)}
       ${heal?range(p,'patchMatch',0,100,'%',1,true):''}
       <p>${alt} + scroll or [ ] to resize. ${auto?'':alt+' + click to set the source.'}</p>
-    </details>
-    <div class="cp-row cp-quick">${action('subject','Select an object to heal','subject','Select object','outline')+
-      action('patch-lasso','Outline a small object to heal','marquee','Lasso','outline')}</div>`
+    </details>`
 }
 
 export function patchCommand(s,key){
-  if(key==='lasso'){
-    s.prefs.shape='lasso'
-    s.prefs.combine='replace'
-    return s.command('shape')
-  }
+  if(key==='remove')enterRemove(s)
   if(key==='wire')Object.assign(s.prefs,{patchSize:8,patchLine:true,patchSnap:true,patchMode:'auto'})
   if(key==='line'||key==='brush')s.prefs.patchLine=key==='line'
   if(key==='clear')s.samplePin=null
@@ -68,7 +65,7 @@ export function patchCommand(s,key){
 
 export function syncRetouch(s,pos,scale){
   const el=$('cp-retouch-mark'),l=s.layer
-  const active=s.tool==='retouch'&&canRetouch(s.doc)
+  const active=s.tool==='retouch'&&s.prefs.patchMode!=='remove'&&canRetouch(s.doc)
   if(!active&&el.hasAttribute('hidden'))return
   el.toggleAttribute('hidden',!active)
   if(!active)return

@@ -194,3 +194,16 @@ dialog.cp-group-edit{width:min(95vw,680px)}
 #cp-group-target:not([hidden]){display:flex;gap:3px;background:var(--bg);padding:3px;border-radius:9px}
 #cp-group-target button{font-size:12px;min-height:27px;border-radius:6px;flex:1}
 #cp-group-target button[aria-pressed=true]{background:#323338;color:var(--text)}
+.cp-removing #cp-stack{opacity:.5}
+#cp-inspector .cp-remove-actions{gap:5px;flex:none}
+.cp-remove-actions button{font-size:12px;padding:0 9px;height:30px}
+.cp-remove-actions .primary{gap:5px;border-radius:15px;padding:0 12px}
+.cp-remove-key{font-size:12px;justify-content:space-between}
+.cp-remove-key>span{display:flex;gap:8px;align-items:center}
+.cp-remove-key>span:before{content:"";background:#ff5062;width:10px;height:10px;border-radius:50%}
+.cp-remove-key button{font-size:12px;gap:5px}
+.cp-remove-key button .i{width:14px}
+@media(max-height:550px) and (min-width:560px){
+  .cp-remove-actions button{padding-inline:5px}
+  .cp-remove-actions .primary .i{display:none}
+}
