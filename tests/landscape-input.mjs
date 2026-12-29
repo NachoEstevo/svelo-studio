@@ -1,5 +1,6 @@
 // Run with the dev server and Playwright available separately.
 import assert from 'node:assert/strict'
+import {fileURLToPath} from 'node:url'
 import {createRequire} from 'node:module'
 
 const require=createRequire(import.meta.url)
@@ -80,11 +81,53 @@ async function exercise(page) {
   assert.deepEqual(errors,[])
 }
 
+async function compose(page) {
+  const loc=s=>page.locator(s)
+  const settle=()=>loc('#cp-busy').waitFor({state:'hidden'})
+  await page.goto(origin+'?sample=1')
+  await page.waitForFunction(()=>document.getElementById('filename')?.textContent.includes('Fitz Roy')&&document.getElementById('busy').hidden)
+  await loc('#compose-open').click()
+  await loc('#cp-board').waitFor()
+  await settle()
+  async function detect(kind,inside,outside){
+    await loc('.cp-rail [data-cmd=subject]').click()
+    const select=loc('#cp-kind')
+    assert.equal(await select.locator('optgroup[label="Landscape"] option[value="'+kind+'"]').count(),1)
+    await select.selectOption(kind)
+    const visible=await select.evaluate(el=>{
+      const row=el.parentElement,rect=row.getBoundingClientRect()
+      return row.scrollWidth<=row.clientWidth&&rect.left>=0&&rect.right<=innerWidth
+    })
+    assert.ok(visible,'Selection controls must fit the inspector')
+    await loc('[data-cmd=detect]').click()
+    await settle()
+    if(await loc('#cp-tint').isHidden())await loc('[data-cmd=overlay]').click()
+    const values=await loc('#cp-tint canvas').evaluate((c,points)=>points.map(([x,y])=>
+      c.getContext('2d').getImageData(x*c.width,y*c.height,1,1).data[3]),[inside,outside])
+    assert.ok(values[0]>170&&values[1]<40,kind+' '+values)
+  }
+  await detect('mountains',[.22,.8],[.2,.06])
+  await loc('#cp-images').setInputFiles(fileURLToPath(new URL('../assets/photos/5.jpg',import.meta.url)))
+  await settle()
+  await detect('buildings',[.15,.4],[.92,.05])
+}
+
 for(const name of process.argv.length>2?process.argv.slice(2):['chrome','webkit']){
   const browser=name==='chrome'?await chromium.launch({channel:name}):await webkit.launch()
   const page=await browser.newPage({viewport:{width:1366,height:900}})
   try{
     await exercise(page)
+    for(const width of [1366,390,320]){
+      const isMobile=width<760
+      const ui=await browser.newPage({viewport:{width,height:width===320?568:900},isMobile,hasTouch:isMobile})
+      const errors=[]
+      ui.on('pageerror',e=>errors.push(e.message))
+      ui.setDefaultTimeout(10000)
+      await compose(ui)
+      assert.deepEqual(errors,[])
+      await ui.close()
+      console.log(name,width,'Compose landscape controls and masks passed')
+    }
   }catch(e){
     if(process.env.SHOT)await page.screenshot({path:process.env.SHOT})
     throw e

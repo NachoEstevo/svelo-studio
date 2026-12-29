@@ -1,3 +1,4 @@
+import {sceneLabels} from '../../lib/landscape.js'
 import {loadTypeface,typefaces} from '../../lib/compose/fonts.js'
 import {removeHeader} from './remove.js'
 import {retouchPanel} from './retouch.js'
@@ -17,8 +18,9 @@ const labels={
 }
 const names={image:'Photo',text:'Text',fill:'Color fill',adjustment:'Adjustment'}
 const modes=[['replace','Replace'],['add','Add'],['subtract','Subtract'],['intersect','Intersect']]
-const kinds=[['subject','Object'],['people','People'],['face','Face'],['skin','Skin'],['hair','Hair'],
-  ['body','Body'],['clothes','Clothing'],['accessories','Accessories'],['sky','Sky'],['water','Water'],['vegetation','Vegetation']]
+const landscape=Object.keys(sceneLabels).map(id=>[id,id[0].toUpperCase()+id.slice(1)])
+const portraits=[['people','People'],['face','Face'],['skin','Skin'],['hair','Hair'],
+  ['body','Body'],['clothes','Clothing'],['accessories','Accessories']]
 const systemFonts=['Arial','Georgia','Times New Roman','Helvetica Neue','Verdana','Courier New','serif','monospace']
 const format=value=>Number(value.toFixed(2))
 const isStyle=key=>Object.hasOwn(textStyleDefaults,key)
@@ -149,7 +151,11 @@ function selectionOptions(s){
     ${options([['rectangle','Rectangle'],['ellipse','Ellipse'],['lasso','Freehand lasso'],['linear','Linear gradient'],['radial','Radial gradient']],p.shape)}</select>
     <p>${['linear','radial'].includes(p.shape)?'Drag from visible to transparent. Use Invert to reverse the fade.':'Drag inside the layer to define the selection.'}</p>`
   const hint=p.kind==='face'?'Click one face or select all faces.':p.kind==='subject'?'Click an object or draw a box around it.':'Select this region on the active photo.'
-  return `<div class="cp-row"><select aria-label="Selection type" id="cp-kind" data-pref="kind">${options(kinds,p.kind)}</select>
+  return `<div class="cp-row"><select aria-label="Selection type" id="cp-kind" data-pref="kind">
+    ${options([['subject','Object']],p.kind)}
+    <optgroup label="Portrait">${options(portraits,p.kind)}</optgroup>
+    <optgroup label="Landscape">${options(landscape,p.kind)}</optgroup>
+    </select>
     ${p.kind!=='subject'?action('detect','Select '+p.kind,'',p.kind==='face'?'Select all':'Select','primary'):''}</div><p>${hint}</p>
     <label class="cp-check" title="Use original photo detail for the next selection, up to 3,072 px. Takes longer."><input type="checkbox" data-pref="highDetail" ${p.highDetail?'checked':''}>High detail</label>`
 }

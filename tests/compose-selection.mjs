@@ -186,7 +186,9 @@ async function photoTests(){
     [4,'subject',{x:.426,y:.682},[.426,.682],[.1,.1]],
     [5,'subject',{x:.72,y:.77},[.72,.77],[.55,.25]],
     [5,'subject',{x:.137,y:.16},[.137,.16],[.72,.77]],
+    [5,'buildings',null,[.15,.4],[.92,.05]],
     [6,'sky',null,[.2,.06],[.22,.8]],
+    [6,'mountains',null,[.65,.25],[.7,.75]],
     [6,'water',null,[.32,.78],[.15,.07]],
     [7,'sky',null,[.45,.15],[.15,.55]],
     [7,'water',null,[.81,.75],[.5,.1]],
@@ -273,7 +275,7 @@ for(const name of process.argv.length>2?process.argv.slice(2):['chrome','webkit'
     const {metrics,bench,scenes}=await page.evaluate(photoTests)
     const bytes=32*32*32
     assert.deepEqual(scenes,[
-      ['sky',0],['vegetation',0],['sky',0],['water',bytes],
+      ['sky',0],['vegetation',0],['buildings',0],['sky',0],['mountains',bytes],['water',bytes],
       ['sky',0],['water',bytes],['vegetation',0],['water',bytes],['sky',bytes],['sky',0]
     ])
     console.table(metrics)

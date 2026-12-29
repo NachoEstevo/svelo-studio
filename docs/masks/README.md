@@ -62,10 +62,12 @@ The script checks the original and output digests and exposes the last 32-channe
 
 We compared three models on 320 tuning images with cached specialist outputs. On the 260 positive frames, a simple spatial bound on a 256 × 256 grid yielded mean sky overlap of 84.37% for XS, 86.73% for S and 86.85% for M. Their median inference times in an already running Chrome worker were 123, 209 and 306 ms. These measurements exclude startup, the specialist and final edge refinement. We chose S for the studio.
 
-## Select landscape regions in Develop
+## Select landscape regions in Develop and Compose
 
-Press **M**, then open the arrow beside **Sky**. Choose **Buildings**, **Mountains**, **Vegetation** or **Water**. You can also search for “landscape masks” with Command/Ctrl + K. Each selection creates an editable mask. Use the brush to add or subtract small areas.
+In Develop, press **M**, then open the arrow beside **Sky**. Choose **Buildings**, **Mountains**, **Vegetation** or **Water**. You can also search for “landscape masks” with Command/Ctrl + K. Each selection creates an editable mask. Use the brush to add or subtract small areas.
 
-Buildings targets building exteriors and excludes the separate wall class. Mountains can also select dunes or cliffs. The 32 × 32 scene grid can miss isolated roofs and thin ridgelines. Develop reuses the latest scene prediction for up to 30 seconds if every input byte matches. Each selection still fits its own edges to the photo. No additional model is needed.
+In Compose, select a photo layer and press **W** for **Object**. Open **Selection type**, choose a region under **Landscape**, then press **Select**. Use **High detail** to refine edges from the original photo. Press **O** to inspect the mask.
 
-With the development server running and Playwright available separately, run `node tests/landscape-input.mjs`. Set `PLAYWRIGHT` to an absolute module path if needed. This checks search, selection, cache reuse, switching photos and the saved masks after reload in Chrome and WebKit. The probes on Bow Lake and Tokyo check specific pixels. They provide no measure of whole-image accuracy.
+Buildings targets building exteriors and excludes the separate wall class. Mountains can also select dunes or cliffs. The 32 × 32 scene grid can miss isolated roofs and thin ridgelines. Both workspaces reuse the latest scene prediction for up to 30 seconds if every input byte matches. Each selection still fits its own edges to the photo. No additional model is needed.
+
+With the development server running and Playwright available separately, run `node tests/landscape-input.mjs`. Set `PLAYWRIGHT` to an absolute module path if needed. This checks search, selection, cache reuse, switching photos and the saved masks after reload in Chrome and WebKit. It also checks both new Compose selections at desktop and mobile widths. Run `node tests/compose-selection.mjs` to compare Compose alpha and Develop grayscale, including scene reuse between Sky, Mountains and Water. The probes on Fitz Roy, Bow Lake and Tokyo check specific pixels. They provide no measure of whole-image accuracy.
