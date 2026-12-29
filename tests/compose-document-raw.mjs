@@ -40,7 +40,11 @@ async function measure(label){
 }
 const selected=()=>page.waitForFunction(name=>document.querySelector('#filename').textContent===name&&document.querySelector('#busy').hidden,basename(raw))
 const ready=()=>page.waitForSelector('#cp-busy',{state:'hidden'})
-const saved=()=>page.waitForFunction(()=>document.querySelector('#cp-status')?.textContent==='Saved locally')
+async function saved(){
+  const status=page.locator('#cp-status')
+  await page.waitForFunction(()=>['Saved locally','Save a copy'].includes(document.querySelector('#cp-status')?.textContent))
+  assert.equal(await status.textContent(),'Saved locally',await status.getAttribute('title'))
+}
 const command=name=>page.locator('[data-cmd="'+name+'"]').first().click()
 async function compose(){
   await page.click('#compose-open')

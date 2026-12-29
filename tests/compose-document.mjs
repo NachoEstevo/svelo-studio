@@ -148,6 +148,31 @@ async function exercise(big) {
   await removeComposition(id)
   await expectFailure(()=>last.save(initial),/another tab/)
   await last.close()
+  // Larger sources are split in the asset store. A failed replacement
+  // must restore both the previous revision and every previous chunk.
+  const block=16*1024*1024
+  const bytes=new Uint8Array(block+3)
+  bytes.set([27,53,84,206],block-1)
+  const bigImage=new Blob([bytes],{type:'image/png'})
+  const large=updateLayer(initial,'base',{asset:bigImage})
+  const multi=await openComposition('blocks')
+  const prior=writes
+  await multi.save(large)
+  assert(writes===prior+2,'expected two blocks for a large source')
+  await multi.save(duplicateLayer(large,'base'))
+  assert(writes===prior+2,'duplicate wrote the same blocks again')
+  interrupt=true
+  await expectFailure(()=>multi.save(initial),/aborted|saved|abort/i)
+  interrupt=false
+  const reopened=await openComposition('blocks')
+  const loaded=reopened.doc.layers[0].asset
+  assert(loaded===reopened.doc.layers[1].asset&&loaded.size===block+3,'multipart deduplication after interruption')
+  const tail=Array.from(new Uint8Array(await loaded.slice(block-1).arrayBuffer()))
+  assert(tail.join(',')==='27,53,84,206','asset was damaged at the block boundary')
+  await reopened.close()
+  await multi.save(initial)
+  await multi.remove()
+  await multi.close()
   const db=await new Promise(resolve=>{
     const request=indexedDB.open('svelo-compose')
     request.onsuccess=()=>resolve(request.result)
