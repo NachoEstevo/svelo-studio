@@ -42,7 +42,7 @@ header{
 .head-group .divider{margin:0 12px;height:24px}
 .head-group.end{gap:14px}
 #import,#export{height:36px;padding:0 16px 0 14px;border-radius:25px;font-size:13px}
-#import{font-weight:600}
+#import{padding-inline:18px}
 .filename{position:relative;display:flex;min-width:0}
 #file-menu{max-width:100%;gap:8px;font-size:12.5px;color:#d3d5d9}
 #filename{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}

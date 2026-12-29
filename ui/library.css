@@ -7,7 +7,7 @@
 .library-dialog>.row:first-child{margin:0;padding:20px var(--pad) 16px;gap:13px}
 .library-dialog>.row h2{font-size:21px;letter-spacing:-.7px}
 #library-count{margin-right:auto;color:var(--muted);font-size:12px}
-#library-import{padding:0 14px 0 11px;border-radius:20px;min-height:34px}
+#library-import{padding:0 15px;border-radius:20px;min-height:34px}
 .library-tools,.library-bottom{display:flex;align-items:center;gap:10px;padding:0 var(--pad) 18px}
 #library-source{display:flex;gap:2px;padding:3px;background:#101113;border:1px solid var(--edge);border-radius:24px}
 #library-album{max-width:min(300px,32vw);text-overflow:ellipsis}
@@ -107,7 +107,7 @@
   .library-dialog{max-height:100dvh;max-width:100vw;height:100dvh;width:100vw;border:none;border-radius:0}
   .library-dialog>.row:first-child{gap:8px;padding:calc(12px + env(safe-area-inset-top)) var(--pad) 10px}
   .library-dialog>.row h2{font-size:18px}
-  #library-import{min-height:32px;padding:0 11px;font-size:12px}
+  #library-import{min-height:32px;padding:0 14px;font-size:12px}
   .library-tools{grid-template-columns:1fr 1fr;gap:8px;padding-bottom:12px}
   .library-search{grid-column:1/-1}
   .library-tools .library-search input{font-size:16px}

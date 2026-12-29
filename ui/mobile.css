@@ -16,6 +16,7 @@
   .head-group.end{gap:7px}
   .head-group{gap:3px}
   #export,#import{height:34px;padding:0 12px}
+  #import{padding-inline:15px}
 }
 @media(max-width:885px){
   .head-group .divider,.head-group button span{display:none}

@@ -19,7 +19,7 @@ const paths=[...html,'/robots.txt','/sitemap.xml','/llms.txt','/llms-full.txt','
   '/ui/welcome.js','/ui/library.js','/ui/library.css','/ui/library-status.js','/lib/albums.js',
   '/ui/folders.js','/lib/folders.js','/lib/folder-output.js','/lib/project-batch.js',
   '/render/index.js','/ui/points.js','/ui/subject.js',
-  '/ui/controls.css','/ui/compose/index.js','/docs/images/compose.jpg',
+  '/ui/controls.css','/ui/studio.css','/ui/compose/index.js','/docs/images/compose.jpg',
   '/ui/wheel.js','/ui/controls.js','/ui/brush.js','/ui/optics.js','/ui/icons.js','/lib/settings.js',
   '/ui/compose/brush-cursor.js','/ui/compose/shell.js','/ui/compose/inputs.js','/ui/compose/gestures.js','/ui/compose/layers.js',
   '/ui/view.js','/ui/import.js','/ui/workspace.css','/ui/compose/output.js','/ui/compose/paint.js','/ui/compose/panel.css',

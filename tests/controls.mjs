@@ -27,11 +27,19 @@ function alignment(){
       continue
     }
     if(Math.abs(center(rect)-center(icon))>1.2)errors.push(id+' icon off center')
+    if(id==='import'&&!label?.getBoundingClientRect?.().width){
+      if(Math.abs(icon.left+icon.width/2-rect.left-rect.width/2)>.5)errors.push('compact Import off center')
+    }
     if(!label)continue
     const range=new Range()
     range.selectNodeContents(label)
     const text=range.getBoundingClientRect()
     if(!text.width||!text.height)continue
+    if(['import','library-import','load-cube'].includes(id)){
+      const plus=button.querySelector('svg path').getBoundingClientRect()
+      const offset=(plus.left+text.right-rect.left-rect.right)/2
+      if(Math.abs(offset)>.85||text.left-plus.right>8)errors.push(id+' visible mark and label off center')
+    }
     if(Math.abs(center(icon)-center(text))>1.5)errors.push(id+' label off center')
   }
   for(const select of document.querySelectorAll('select')){
@@ -114,6 +122,8 @@ async function check(page,width){
       await el('#preview-space').selectOption('auto')
     }
   }
+  await click('#cube')
+  await audit()
   await click('#masks')
   await audit()
   await click('#crop')

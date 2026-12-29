@@ -12,6 +12,10 @@ button:has(>svg.i),.cp-mode>span,#zoom-label{
 :is(#import,#export,#compose-open,#library-import,.cp-top .cp-export,.cp-top .cp-project)>svg.i{
   width:17px;stroke-width:1.85
 }
+/* The plus occupies only the center of its viewBox. Center the visible
+   mark and label together, with the same inset on both ends. */
+:is(#import,#library-import,#load-cube){gap:6px;line-height:16px}
+:is(#import,#library-import,#load-cube)>svg.i-plus{width:16px;margin-inline:-2px}
 :is(.cp-quick,.cp-hd,.create-mask,.point-limits,.project-actions,.detail-tools) button>svg.i,
 :is(#auto,#done,#load-dcp)>svg.i{width:16px}
 :is(#menu,#cp-add-menu,.cp-project-tools) button{
