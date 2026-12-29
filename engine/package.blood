@@ -6,7 +6,7 @@ Package {
             "raw_noise", "raw_noise_scales", "scene_sample", "blend_maps", "scene_map_meter",
             "scene_plan", "scene_tone", "scene_peak", "scene_meter", "camera_plan", "matte_fit",
             "profile_basis", "profile_tone", "profile_sample", "linear_tile",
-            "reconstruct_pack", "reconstruct_project",
+            "reconstruct_pack", "reconstruct_project", "match_patch",
         ],
     },
 }

@@ -1,5 +1,7 @@
-// A worker owns this instance. Stage short bands so a 16-bit crop and a
-// potentially large RGB result never need a second full-size copy in WASM.
+import {matchWorkspace} from './match.js'
+
+// Stage model input and projection in short bands. Only patch matching
+// needs random access to the full native crop inside the worker.
 const MAX_SIDE = 3000
 const BANDS = 64
 const PROJECT_ROWS = 16
@@ -92,5 +94,5 @@ export async function reconstructionEngine(bytes) {
     }
     return rgb
   }
-  return {pack,unpack}
+  return {pack,unpack,matcher:matchWorkspace(wasm,MAX_SIDE)}
 }

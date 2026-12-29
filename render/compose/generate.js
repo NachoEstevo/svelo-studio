@@ -48,5 +48,5 @@ export async function generate(pixels,holes,box,count){
     if(!holes[p])continue
     for(let c=0;c<3;c++)pixels[p*4+c]=Math.round(rgb[q+c]*max)
   }
-  guideTexture(pixels,holes,box,count)
+  guideTexture(pixels,holes,box,count,engine)
 }

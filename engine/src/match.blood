@@ -1,0 +1,67 @@
+namespace color
+
+// A candidate identifies the upper left of an intact donor square. Offsets
+// are in RGBA elements from that corner. Keep double precision for the score
+// so overlapping patches retain their order even across near ties.
+@export("match_patch")
+pub fn match_patch(bytes: [u8], words: [u16], offsets: [u32], taps: [f64],
+    total: f64, candidates: [f64], mut result: [f64]) -> i32 {
+    if offsets.len() == 0 || taps.len() != 4*offsets.len() || total <= 0.0 ||
+        result.len() != 5 || candidates.len()%2 != 0 { return 0 }
+    let deep = words.len() > 0
+    let unit: f64 = if deep { 257.0 } else { 1.0 }
+    let floor = total*unit*unit*24.0
+    let bound = 28.0*unit
+    let best = result[0]
+    for i in 0..(candidates.len()/2) {
+        let start = candidates[2*i].to_u64()
+        let priority = candidates[2*i+1]
+        // The squared weighted mean is bounded by the weighted mean of
+        // squares. Even perfect bias correction can remove at most 40%
+        // of the final error. Leave a small tolerance for roundoff.
+        let limit = (best/priority-floor)/0.599999
+        if limit < 0.0 { continue }
+        let red: f64 = 0.0
+        let green: f64 = 0.0
+        let blue: f64 = 0.0
+        let cost: f64 = 0.0
+        let skip = false
+        for j in 0..offsets.len() {
+            let k = start+offsets[j].to_u64()
+            let p = 4*j
+            let a = taps[p]
+            let b = taps[p+1]
+            let c = taps[p+2]
+            let weight = taps[p+3]
+            if deep {
+                a -= words[k].to_f64()
+                b -= words[k+1].to_f64()
+                c -= words[k+2].to_f64()
+            } else {
+                a -= bytes[k].to_f64()
+                b -= bytes[k+1].to_f64()
+                c -= bytes[k+2].to_f64()
+            }
+            red += a*weight
+            green += b*weight
+            blue += c*weight
+            cost += weight*(a*a+b*b+c*c)
+            if cost > limit {
+                skip = true
+                break
+            }
+        }
+        if skip { continue }
+        cost -= 0.4*(red*red+green*green+blue*blue)/total
+        cost = (cost+floor)*priority
+        if cost < best {
+            best = cost
+            result[0] = cost
+            result[1] = start.to_f64()
+            result[2] = (red*0.67/total).clamp(-bound,bound)
+            result[3] = (green*0.67/total).clamp(-bound,bound)
+            result[4] = (blue*0.67/total).clamp(-bound,bound)
+        }
+    }
+    1
+}

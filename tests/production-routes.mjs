@@ -14,7 +14,7 @@ const fonts=[...typefaces.keys()].flatMap(name=>{
 const paths=[...html,'/robots.txt','/sitemap.xml','/llms.txt','/llms-full.txt','/manifest.webmanifest','/LICENSE.txt',
   '/sw.js','/assets/social/svelo.jpg','/assets/subject/NOTICE','/engine/color.wasm','/assets/pwa/svelo-512.png',
   ...fonts,'/assets/fonts/compose/sources.md','/lib/compose/fonts.js',
-  '/assets/subject/reconstruct.tflite','/engine/reconstruct.js','/render/compose/generate.js','/lib/compose/guided-fill.js',
+  '/assets/subject/reconstruct.tflite','/engine/reconstruct.js','/engine/match.js','/render/compose/generate.js','/lib/compose/guided-fill.js',
   '/ui/project.js','/ui/styles.js','/lib/film-looks.js','/assets/looks/Film-and-Street.zip',
   '/ui/welcome.js','/ui/library.js','/ui/library.css','/ui/library-status.js','/lib/albums.js',
   '/ui/folders.js','/lib/folders.js','/lib/folder-output.js','/lib/project-batch.js',
