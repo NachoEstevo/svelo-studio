@@ -1,3 +1,4 @@
+import {groupDialog} from './groups.js'
 import {$,modal,escape,notify,modKey} from '../shell.js'
 import {action,isSelection,toolNames,supportsMask} from './shell.js'
 import {addLayer,addBackdrop,createLayer,removeLayer,duplicateLayer,moveLayer,
@@ -90,6 +91,7 @@ function photoType(s,example=false){
 
 function help(){
   const shortcuts=[
+    ['Find tools',modKey+' K'],['Group layers',modKey+' G'],
     ['Develop / Compose','Shift C'],['Move / Pan','V / H'],['Pan temporarily','Hold Space'],
     ['Zoom / Fit','+ − / 0'],['Focus mode','F'],['Add text','T'],['Sample a color','I'],
     ['Object / Color selection','W / A'],['Shapes, lasso & gradients','L'],['Mask brush / Paint','B / P'],['Brush size','[ ]'],
@@ -120,6 +122,7 @@ export function command(s,cmd){
   }
   if(cmd.startsWith('align-'))return s.patch({align:cmd.slice(6)},'Text alignment')
   switch(cmd){
+    case 'group':return groupDialog(s)
     case 'properties':return s.pane()
     case 'layers':s.pane(true);return s.stack()
     case 'develop':return s.leave()
@@ -160,14 +163,14 @@ export function command(s,cmd){
       return s.change(addLayer(doc,createLayer('fill',{width:doc.width,height:doc.height,color:'#294a4c'})),'Add fill')
     case 'adjustment':
       s.tool='move'
-      return s.change(addLayer(doc,createLayer('adjustment')),'Add adjustment')
+      return s.change(addLayer(doc,createLayer('adjustment',{width:doc.width,height:doc.height})),'Add adjustment')
     case 'new-paint':return addPaint(s)
     case 'paint-on':case 'paint-off':
       s.prefs.paintErase=cmd==='paint-off'
       return s.refresh()
     case 'lock':return s.patch({locked:!l.locked},l.locked?'Unlock layer':'Lock layer')
     case 'show':return s.patch({visible:true},'Show layer')
-    case 'mask':return s.setTool(l.mask?'brush':l.type==='fill'?'shape':'subject')
+    case 'mask':return s.setTool(l.mask?'brush':l.type==='image'?'subject':'shape')
     case 'gradient':s.prefs.shape='linear';return s.setTool('shape')
     case 'copy':return s.change(duplicateLayer(doc,l.id),'Duplicate layer')
     case 'delete':

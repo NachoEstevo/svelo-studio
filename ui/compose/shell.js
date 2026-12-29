@@ -8,7 +8,7 @@ export const toolNames={
 }
 export const keys={v:'move',h:'hand',w:'subject',a:'wand',l:'shape',b:'brush',p:'paint',t:'text'}
 export const isSelection=tool=>['subject','wand','shape','brush'].includes(tool)
-export const supportsMask=(layer,tool)=>layer.type==='image'||layer.type==='fill'&&['brush','shape'].includes(tool)
+export const supportsMask=(layer,tool)=>layer.type==='image'||['fill','adjustment'].includes(layer.type)&&['brush','shape'].includes(tool)
 
 export function action(command,title,glyph,label='',style=''){
   return `<button type="button" data-cmd="${command}" class="${style}" title="${escape(title)}" aria-label="${escape(title)}">
@@ -79,7 +79,7 @@ export function shell(name){
     <div id="cp-inspector"></div>
     <div class="cp-stack" id="cp-stack">
       <div class="cp-hd"><h2>Layers <small id="cp-count"></small></h2>
-        <div>${action('adjustment','Add adjustment layer','edit')+action('copy','Duplicate layer ('+modKey+' J)','copy')+action('add','Add layer','plus')}</div>
+        <div>${action('group','Group layers ('+modKey+' G)','folder')+action('adjustment','Add adjustment layer','edit')+action('copy','Duplicate layer ('+modKey+' J)','copy')+action('add','Add layer','plus')}</div>
       </div>
       <div class="cp-blend">
         <select id="cp-blend" aria-label="Blend mode">${blendOptions}</select>

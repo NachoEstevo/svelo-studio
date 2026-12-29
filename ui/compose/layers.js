@@ -1,3 +1,4 @@
+import {groupRow} from './groups.js'
 import {$,escape} from '../shell.js'
 import {icon} from '../icons.js'
 import {moveLayer,selectLayer,updateLayer,clipping} from '../../lib/compose/document.js'
@@ -23,7 +24,7 @@ function row(layer,s){
   item.dataset.layer=layer.id
   item.className='cp-layer'
   item.classList.toggle('cp-current',layer===s.layer)
-  item.classList.toggle('cp-muted',!layer.visible)
+  item.classList.toggle('cp-muted',!layer.visible||layer.folders?.some(f=>!f.visible))
   item.draggable=!layer.locked
   item.setAttribute('role','listitem')
   item.innerHTML=`<button data-op="visible" aria-label="${layer.visible?'Hide':'Show'} ${name}">${icon(layer.visible?'eye':'hide',16)}</button>
@@ -45,9 +46,29 @@ export function stack(s){
   const list=$('cp-layers')
   const was=list.querySelector('.cp-current')?.dataset.layer
   const top=list.scrollTop
-  list.replaceChildren(...doc.layers.slice().reverse().map(l=>row(l,s)))
+  s.collapsed??=new Set()
+  if(was&&was!==layer.id)layer.folders?.forEach(f=>s.collapsed.delete(f.id))
+  const rows=[],seen=new Set()
+  for(const l of doc.layers.slice().reverse()){
+    const path=l.folders||[]
+    let hidden=false
+    path.forEach((f,i)=>{
+      if(!hidden&&!seen.has(f.id)){
+        const heading=groupRow(s,f,i,s.collapsed.has(f.id))
+        if(s.collapsed.has(f.id)&&layer.folders?.some(g=>g.id===f.id))heading.classList.add('cp-selected')
+        rows.push(heading)
+        seen.add(f.id)
+      }
+      hidden||=s.collapsed.has(f.id)
+    })
+    const item=row(l,s)
+    if(path.length)item.style.paddingLeft=(9+9*path.length)+'px'
+    item.hidden=hidden
+    rows.push(item)
+  }
+  list.replaceChildren(...rows)
   list.scrollTop=top
-  if(was!==layer.id){
+  if(was!==layer.id&&!list.querySelector('.cp-current').hidden){
     const current=list.querySelector('.cp-current')
     if(current.offsetTop<top)list.scrollTop=current.offsetTop
     else if(current.offsetTop+current.offsetHeight>top+list.clientHeight)

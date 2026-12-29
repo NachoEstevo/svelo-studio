@@ -4,7 +4,7 @@ const limits = {
   exposure:[-5,5,.01], straighten:[-45,45,.1], grain:[0,100], sharpen:[0,100],radius:[.5,3,.1],masking:[0,100],
   denoise:[0,100], feather:[0,100], hue:[0,360], amount:[0,100]
 }
-const labels = {
+export const labels = {
   exposure:'Exposure',contrast:'Contrast',highlights:'Highlights',shadows:'Shadows',
   whites:'Whites',blacks:'Blacks',temperature:'Temperature',tint:'Tint',vibrance:'Vibrance',
   saturation:'Saturation',sharpen:'Sharpening',denoise:'Noise reduction',texture:'Texture',

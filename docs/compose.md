@@ -92,3 +92,14 @@ node tests/offline.mjs --dist
 ```
 
 These tests use separate browser storage. The UI suite includes Chrome and WebKit desktop and mobile emulation. Test camera files, installed Safari, physical phones, GPU memory and stylus behavior on target devices before extrapolating desktop measurements.
+
+## Organizing a stack
+
+Press **Cmd/Ctrl K** to find tools in either workspace. In Compose, **Cmd/Ctrl G** or the folder button opens **Group layers**. Choose two endpoints in the stack. All layers between them go into the group. If a range crosses a clipping pair or a group boundary, the whole pair or subgroup comes along.
+
+- Click the chevron to collapse a group. The eye changes the visibility of the entire group while preserving each layer's visibility.
+- Click the name to rename, blend, fade, move, duplicate or ungroup. The renderer applies the group's opacity once, after stacking its children. A group isolates all its adjustment layers. Ungrouping removes that isolation and the group blend.
+- Nest up to four groups. New layers join the active layer's group. Moving a layer next to a layer in another group transfers it there. A clipping pair travels together.
+- For a local correction, add an adjustment above the target, set brightness, contrast or saturation and choose **Mask adjustment**. Drag out a selection or a gradient. Switch to the mask brush to fine-tune the edges. The underlying alpha stays intact.
+
+The [group tests](../tests/compose-groups.test.js) check the saved project, ordering and clipping constraints. Run [the interaction tests](../tests/compose-groups.mjs) with the same Playwright setup as the other Compose checks.

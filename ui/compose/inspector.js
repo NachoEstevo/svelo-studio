@@ -81,7 +81,8 @@ function properties(s){
   const l=s.layer
   const grade=range(l,'brightness',-100,100)+range(l,'contrast',-100,100)+range(l,'saturation',-100,100)
   const reset=action('neutral','Reset adjustments','reset','Reset adjustments')
-  if(l.type==='adjustment')return `<p>Adjust the visible layers below this one. Use Opacity to fade the effect.</p>${grade+reset}`
+  if(l.type==='adjustment')return `<p>Adjust layers below this one in the same group. Use a mask to limit the effect.</p>${grade+reset}
+    ${action('mask',l.mask?'Edit adjustment mask':'Mask adjustment','brush',l.mask?'Edit mask':'Mask adjustment','outline')}`
   const pair=clipping(s.doc)
   const titleTools=pair.linked?'':action('behind','Place a title behind the foreground','layers','Text behind foreground','cp-behind')+
     action('photo-type','Fill editable text with the photo','type','Photo in text','cp-behind')
@@ -141,6 +142,7 @@ export function inspector(s){
   const id=l.id+'/'+s.tool,scroll=el.dataset.id===id?el.scrollTop:0
   const body=l.locked?`<p>Unlock this layer to edit it.</p>${action('lock','Unlock layer','unlock','Unlock layer','outline')}`:
     !l.visible?`<p>This layer is hidden.</p>${action('show','Show layer','eye','Show layer','outline')}`:
+      l.folders?.some(f=>!f.visible||!f.opacity)?'<p>This group is hidden. Check its visibility and opacity in Layers.</p>':
       s.tool==='paint'?paintSettings(s.prefs):selecting?selection(s):properties(s)
   el.innerHTML=`<div class="cp-hd"><h2>${title}</h2>${selecting?action('move','Finish masking','check','Done','cp-done'):
     action('size','Canvas size','crop','Canvas')}</div><div class="cp-fields">${body}</div>`

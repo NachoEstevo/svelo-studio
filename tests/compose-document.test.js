@@ -159,17 +159,18 @@ test('Cancel project export and import between independent media blocks',async()
   }
 })
 
-test('Adjustments follow layer order and opacity without spatial edits or attached media',async()=>{
+test('Adjustments follow layer order and opacity with editable masks and no spatial edits',async()=>{
   const adjustment=createLayer('adjustment',{brightness:-90,saturation:34,contrast:65,opacity:.4})
   const doc=addLayer(base,adjustment)
   assert.equal(activeLayer(doc).name,'Adjustment')
   const copy=moveLayer(duplicateLayer(doc,adjustment.id),adjustment.id,0)
   assert.equal(copy.layers[0].type,'adjustment')
-  assert.equal(updateLayer(doc,adjustment.id,{x:42,blur:3,blend:'overlay',scale:2,mask}),doc)
-  const next=updateLayer(doc,adjustment.id,{saturation:-100,opacity:.1})
+  assert.equal(updateLayer(doc,adjustment.id,{x:42,blur:3,blend:'overlay',scale:2}),doc)
+  const next=updateLayer(doc,adjustment.id,{saturation:-100,opacity:.1,mask})
   const imported=await readComposition(await packComposition(next))
-  assert.deepEqual(activeLayer(imported),{...adjustment,saturation:-100,opacity:.1})
-  for(const change of [{asset:jpeg},{mask},{scale:2},{flipX:true},{blur:2},{blend:'multiply'}]){
+  assert.deepEqual({...activeLayer(imported),mask:null},{...activeLayer(doc),saturation:-100,opacity:.1})
+  assert.deepEqual(await activeLayer(imported).mask.arrayBuffer(),await mask.arrayBuffer())
+  for(const change of [{asset:jpeg},{mask:jpeg},{scale:2},{flipX:true},{blur:2},{blend:'multiply'}]){
     assert.throws(()=>createLayer('adjustment',change))
   }
 })

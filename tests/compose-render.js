@@ -145,6 +145,26 @@ async function adjustments(){
   pixel('Adjustment leaves clear pixels alone',130,50,[0,0,0,0])
   draw([cutout,grade({saturation:-100,opacity:.5})])
   pixel('Partial adjustment over partial alpha',30,50,[155,27,27,128],3)
+  const matte=sheet(160,120),mask=id()
+  matte.fillRect(0,0,80,120)
+  sources.set(mask,matte.canvas)
+  const folder={id:'outer',name:'Scene',opacity:.5,visible:true,blend:'source-over'}
+  const inner={...folder,id:'inner',opacity:1}
+  const folders=[folder,inner]
+  const fg=fill('#0000ff',{folders})
+  const mono=grade({...full,folders,mask,saturation:-100})
+  draw([red,fill('#00ff00',{folders}),fg,mono])
+  pixel('Nested masked adjustment fades with group once',30,50,[136,9,9,255],2)
+  pixel('Group opacity on overlapping layers',130,50,[127,0,128,255],2)
+  draw([red,grade({...full,folders,mask,saturation:-100})])
+  pixel('Group adjustment cannot affect parent',30,50,[255,0,0,255])
+  draw([cutout,grade({...full,mask})])
+  pixel('Neutral adjustment with mask preserves alpha',30,50,[255,0,0,128],2)
+  draw([cutout,grade({...full,mask,saturation:-100})])
+  pixel('Masked adjustment preserves alpha',30,50,[54,54,54,128],2)
+  draw([red,layer('image',{asset:id(),folders:[{...folder,visible:false}]})])
+  pixel('Hidden group skips unresolved assets',30,50,[255,0,0,255])
+  sources.delete(mask)
   const doc={...full,layers:[cutout,gray]}
   const out=await compositor.exportImage(doc,sources)
   const decoded=await createImageBitmap(out)

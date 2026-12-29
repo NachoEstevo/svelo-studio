@@ -152,7 +152,7 @@ function exportDialog(ctx) {
 
 export function shortcuts(){
   modal('Keyboard shortcuts',table([
-    ['Develop / Compose','Shift C'],
+    ['Find tools',modKey+' K'],['Develop / Compose','Shift C'],
     ['Edit / Crop / Masks','E / R / M'],['Presets / LUTs / History','P / L / H'],
     ['Point Color','D'],['Selection preview / Change style','O / Shift O'],['Compare / Show original','C / Hold \\'],['Clipping warnings','J'],['Inspect color','I / Shift-click'],['Focus / Filmstrip / Library','F / G / B'],
     ['Open or close Patch','Q'],['Brush or patch width','[ / ]'],['Pan while zoomed','Hold Space and drag'],

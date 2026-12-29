@@ -1,0 +1,25 @@
+import {modKey} from '../shell.js'
+import {findTools} from '../palette.js'
+import {keys,toolNames,isSelection,supportsMask} from './shell.js'
+
+export function composeSearch(s){
+  const items=[]
+  for(const [key,id] of Object.entries(keys)){
+    if(isSelection(id)&&!supportsMask(s.layer,id))continue
+    const tags=({subject:'subject people',wand:'wand',shape:'lasso rectangle ellipse',hand:'hand'})[id]
+    items.push({label:toolNames[id]||'Add text',tags,key:key.toUpperCase(),run:()=>s.command(id)})
+  }
+  for(const [id,label,key] of [
+    ['image','Place photo'],['fill','Add color fill'],['adjustment','Add adjustment layer'],
+    ['new-paint','Add paint layer'],['copy','Duplicate layer',modKey+' J'],['rename','Rename layer'],
+    ['group','Group layers',modKey+' G'],
+    ['size','Canvas size'],['snap','Snap to canvas'],['fit','Fit canvas','0'],['actual','Zoom to 100%','1'],
+    ['plus','Zoom in','+'],['minus','Zoom out','−'],['focus','Focus mode','F'],
+    ['file','Project and canvas options'],['open','Open composition',modKey+' O'],
+    ['export','Export composition',modKey+' E'],['develop','Return to Develop','Shift C'],
+    ['help','Keyboard shortcuts','?']
+  ]){
+    if(!s.root.querySelector(`[data-cmd="${id}"]`)?.disabled)items.push({label,key,picker:id==='open',run:()=>s.command(id)})
+  }
+  findTools('Compose',items)
+}

@@ -1,3 +1,4 @@
+import {isShown} from '../../lib/compose/document-layer.js'
 import {selectObject,combineMask,createMask,brush,maskBlob,wand,shapeMask,invertMask,shiftMask,featherMask} from '../../lib/compose/selection.js'
 import {updateLayer,createLayer,addLayer,selectLayer} from '../../lib/compose/document.js'
 import {assetSize} from '../../lib/compose/archive.js'
@@ -26,7 +27,7 @@ async function editableMask(s,signal,edit){
 }
 
 export function canMask(s){
-  return supportsMask(s.layer,s.tool)&&!s.layer.locked&&s.layer.visible
+  return supportsMask(s.layer,s.tool)&&!s.layer.locked&&isShown(s.layer)
 }
 
 export async function putMask(s,canvas,signal,label){

@@ -1,0 +1,63 @@
+import {$,modes,tools,modKey} from './shell.js'
+import {findTools} from './palette.js'
+import {sections} from './panel.js'
+import {labels} from './controls.js'
+import {shortcuts} from './dialogs.js'
+
+function showPanel(id){
+  if($('studio').classList.contains('expanded'))$('full').click()
+  $(id).click()
+}
+
+function reveal(name,control){
+  showPanel('edit')
+  const section=$('fold-'+name).closest('section')
+  const toggle=section.querySelector('.toggle')
+  if(!section.classList.contains('open'))toggle.click()
+  const target=section.querySelector(control)||toggle
+  target.scrollIntoView({block:'nearest'})
+  target.focus({preventScroll:true})
+}
+
+export function developSearch(ctx){
+  const items=Object.entries(tools).map(([key,id])=>({
+    label:modes[id],key:key.toUpperCase(),run:()=>showPanel(id),
+    tags:({cube:'cube looks',crop:'straighten rotate flip',masks:'local adjustments'})[id]
+  }))
+  // Navigate to the mask control without creating or processing a mask.
+  for(const [id,label,tags] of [
+    ['subject','Subject mask','object selection'],['portrait','People mask','skin portrait face'],
+    ['sky','Sky mask','replace sky'],['brush','Brush mask'],['linear','Linear gradient mask'],
+    ['radial','Radial gradient mask']
+  ])items.push({label,tags,run:()=>{
+    showPanel('masks')
+    const target=$('new-'+id)
+    target.scrollIntoView({block:'nearest'})
+    target.focus({preventScroll:true})
+  }})
+  for(const [name,label,keys] of sections){
+    items.push({label,run:()=>reveal(name,'.toggle'),tags:({mono:'black white',mix:'hsl',color:'white balance'})[name]})
+    for(const id of keys){
+      if(!labels[id]||name==='grade')continue
+      const cls=({temperature:'.temperature,.kelvin',tint:'.tint,.wbTint'})[id]||'.'+id
+      items.push({label:labels[id],tags:label+' '+id,run:()=>reveal(name,`:is(${cls}) input[type=range]`)})
+    }
+  }
+  for(const [id,label,key] of [
+    ['patch-tool','Patch','Q'],['repair-tool','Spot repair']
+  ])items.push({label,key,tags:'heal retouch',run:()=>{
+    reveal('optics','#'+id)
+    $(id).click()
+  }})
+  for(const [id,label,key] of [
+    ['library','Photo library','B'],['import','Import photos',modKey+' O'],
+    ['compose-open','Compose with layers','Shift C'],['project','Open or save a project',modKey+' S'],
+    ['export','Export photo',modKey+' E'],['proof','Soft proofing'],['info','Photo information'],
+    ['settings','Studio settings'],['copy','Copy settings',modKey+' C'],
+    ['compare','Compare before and after','C'],['full','Focus mode','F'],['film','Toggle filmstrip','G'],
+    ['plus','Zoom in','+'],['minus','Zoom out','−']
+  ])if(!$(id).disabled)items.push({label,key,picker:id==='import',run:()=>$(id).click()})
+  items.push({label:'Clipping warnings',key:'J',run:()=>ctx.toggleClip()},
+    {label:'Keyboard shortcuts',key:'?',run:shortcuts})
+  findTools('Develop',items)
+}

@@ -3,14 +3,18 @@ import {exportComposition} from './output.js'
 export {layerBounds} from './content.js'
 export {blendModes} from '../../lib/compose/document-layer.js'
 
-function reusable({layer,image,mask,clip}){
+function reusable({layer,image,mask,clip,children},activeId){
+  if(layer.id===activeId)return false
+  if(children)return children.every(entry=>reusable(entry,activeId))
   // Brush gestures mutate a canvas during a drag. Only immutable resources
   // can participate in the cached bottom of the stack.
-  return Object.isFrozen(layer)&&(!clip||reusable(clip))&&(!mask&&!image||typeof ImageBitmap!=='undefined'&&
+  return Object.isFrozen(layer)&&(!clip||reusable(clip,activeId))&&(!mask&&!image||typeof ImageBitmap!=='undefined'&&
     (!mask||mask instanceof ImageBitmap)&&(!image||image instanceof ImageBitmap))
 }
 
 function same(a,b){
+  if(a.children)return b.children&&a.layer===b.layer&&a.children.length===b.children.length&&
+    a.children.every((child,i)=>same(child,b.children[i]))
   return a.layer===b.layer&&a.image===b.image&&a.mask===b.mask&&
     (a.clip?b.clip&&same(a.clip,b.clip):!b.clip)
 }
@@ -25,7 +29,7 @@ export function createCompositor(canvas){
     const ctx=surface(canvas,width,height)
     const view={x:0,y:0,width,height,sx:width/doc.width,sy:height/doc.height}
     const layers=visible(doc,sources)
-    const prefix=layers.findIndex(entry=>entry.layer.id===doc.activeId||entry.clip?.layer.id===doc.activeId||!reusable(entry))
+    const prefix=layers.findIndex(entry=>!reusable(entry,doc.activeId))
     if(prefix>0&&document.fonts.status==='loaded'){
       const bottom=layers.slice(0,prefix)
       const valid=previous.length===prefix&&width===backdrop.width&&height===backdrop.height&&

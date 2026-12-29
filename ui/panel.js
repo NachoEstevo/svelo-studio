@@ -14,7 +14,7 @@ import {graph,plot} from './histogram.js'
 import {buildGeometry} from './geometry.js'
 import {defaults,autoTone,light,color,detail,effects} from '../lib/settings.js'
 
-const sections=[
+export const sections=[
   ['sun','Light',light],
   ['color','Color',color],
   ['curves','Tone curve',['curves'],toneCurve],

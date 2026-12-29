@@ -1,3 +1,4 @@
+import {isShown} from '../../lib/compose/document-layer.js'
 import {$,notify} from '../shell.js'
 import {canMask,selectAt,stroke} from './masks.js'
 import {paintStroke} from './paint.js'
@@ -101,7 +102,7 @@ export function gestures(s,api,board,localPoint){
   const fingers=new Map()
   let drag,pinch,initialLayer,hand=false
   function hit(layer,docPoint,asMask=false){
-    if(!layer.visible||layer.opacity===0||layer.locked&&!asMask||layer.type==='adjustment')return false
+    if(!isShown(layer)||layer.locked&&!asMask||layer.type==='adjustment')return false
     const p=localPoint(layer,docPoint)
     if(!inside(p))return false
     if(layer.clipTo){
@@ -183,7 +184,7 @@ export function gestures(s,api,board,localPoint){
       if(!target)return
       pick(s,target.id)
     }
-    if(!s.layer.locked&&s.layer.visible)return move(s,origin,screen,handle,view.k)
+    if(!s.layer.locked&&isShown(s.layer))return move(s,origin,screen,handle,view.k)
   }
   function end(cancel=false){
     if(!drag)return

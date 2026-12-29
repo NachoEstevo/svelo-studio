@@ -1,3 +1,5 @@
+import {findShortcut} from './ui/palette.js'
+import {developSearch} from './ui/develop-search.js'
 import {toggleSelectionView} from './ui/selection-view.js'
 import {copySettings} from './lib/edit-media.js'
 import {addBitmapMask,resizeBrush} from './ui/brush.js'
@@ -244,6 +246,12 @@ function keyDown(e) {
   if(ctx.composing||$('dialog').open||!ctx.photo||e.target.matches('input[type=text],input[type=number],textarea,option')) return
   const key=e.key.toLowerCase()
   const mod=e.metaKey||e.ctrlKey
+  if(findShortcut(e)){
+    if(!$('busy').hidden)return
+    cancelDrag()
+    showMenu(false)
+    return developSearch(ctx)
+  }
   if(e.target.matches('select,input[type=range]')&&key.startsWith('arrow')) return
   if(e.target.matches('select')&&!mod&&!e.altKey&&key.length===1) return
   if((key==='escape'||mod&&['y','z'].includes(key))&&cancelDrag()){

@@ -1,3 +1,4 @@
+import {layerTree} from '../../lib/compose/document-layer.js'
 import {layout,paint,place} from './content.js'
 import {effects} from './effects.js'
 
@@ -21,22 +22,8 @@ export function visible(doc,sources){
     if(layer.type==='image'&&!image||layer.mask&&!mask)throw Error('An image or mask is missing. Reload the composition.')
     return {layer,image,mask,box:layout(layer)}
   }
-  const shown=layer=>layer.visible!==false&&layer.opacity!==0
-  const entries=[]
-  // Pair before excluding hidden layers. Hiding a base must never make
-  // the clipped photo appear unmasked or move it to the next lower layer.
-  for(let i=0;i<doc.layers.length;i++){
-    const layer=doc.layers[i],next=doc.layers[i+1]
-    const clip=next?.clipTo&&next.clipTo===layer.id?doc.layers[++i]:null
-    if(layer.clipTo||clip&&(layer.type==='adjustment'||clip.type==='adjustment')){
-      throw Error('A clipping mask needs its original layer directly below it.')
-    }
-    if(!shown(layer))continue
-    const entry=resolve(layer)
-    if(clip&&shown(clip))entry.clip=resolve(clip)
-    entries.push(entry)
-  }
-  return entries
+  return layerTree(doc,resolve)
+
 }
 
 // Bound the expensive passes to the transformed layer. Round outwards in
@@ -84,6 +71,7 @@ function blurGrid(sigma){
 export function layerPainter(){
   const temp=document.createElement('canvas'),isolated=document.createElement('canvas')
   let gpu,group,blended
+  const planes=[]
 
   function filter(canvas,layer,sigma){
     gpu??=effects()
@@ -179,7 +167,7 @@ export function layerPainter(){
     target.drawImage(group,x-view.x,y-view.y)
   }
 
-  function draw(ctx,layers,view){
+  function draw(ctx,layers,view,depth=0){
     for(const entry of layers){
       const {layer,image,mask,box}=entry
       ctx.globalAlpha=layer.opacity??1
@@ -187,9 +175,22 @@ export function layerPainter(){
       // The shader unassociates adjusted RGB. Source-atop interpolates
       // against the stack without increasing the alpha of a cutout.
       ctx.globalCompositeOperation=adjustment?'source-atop':layer.blend||'source-over'
+      if(entry.children){
+        // One bounded scratch buffer per depth, shared by sibling groups.
+        // Apply opacity to the merged pixels once, including at soft edges.
+        ctx.resetTransform()
+        const buffer=planes[depth]??=document.createElement('canvas')
+        const {width,height}=ctx.canvas
+        for(let dy=0;dy<height;dy+=2048)for(let dx=0;dx<width;dx+=2048){
+          const plane=surface(buffer,Math.min(2048,width-dx),Math.min(2048,height-dy))
+          draw(plane,entry.children,{...view,x:view.x+dx,y:view.y+dy},depth+1)
+          ctx.drawImage(buffer,dx,dy)
+        }
+        continue
+      }
       const groupedText=box.stroke||box.style?.shadowOpacity||
         box.lines?.length>1&&(layer.opacity<1||layer.blend!=='source-over')
-      if(!entry.clip&&!groupedText&&!mask&&!layer.blur&&!layer.brightness&&!layer.contrast&&!layer.saturation){
+      if(!entry.clip&&!groupedText&&(!mask||adjustment)&&!layer.blur&&!layer.brightness&&!layer.contrast&&!layer.saturation){
         if(!adjustment)paint(ctx,layer,box,image,view)
         continue
       }
@@ -209,6 +210,7 @@ export function layerPainter(){
     gpu?.dispose()
     gpu=null
     temp.width=isolated.width=0
+    for(const buffer of planes)buffer.width=0
     if(group)group.width=0
     if(blended)blended.width=0
   }

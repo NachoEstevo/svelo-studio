@@ -1,3 +1,4 @@
+import {isShown} from '../../lib/compose/document-layer.js'
 import {$,notify} from '../shell.js'
 import {layerBounds} from '../../render/compose/index.js'
 import {tintMask} from '../../lib/compose/selection.js'
@@ -32,9 +33,9 @@ export function createBoard(s){
     const width=w*scale,height=h*scale
     const pos={width:width+'px',height:height+'px',left:l.x*view.k+'px',top:l.y*view.k+'px',
       transform:'translate(-50%,-50%) rotate('+l.rotation+'deg)'}
-    frame.hidden=s.tool!=='move'||l.type==='adjustment'||l.locked||!l.visible||s.focus
+    frame.hidden=s.tool!=='move'||l.type==='adjustment'||l.locked||!isShown(l)||s.focus
     Object.assign(frame.style,pos)
-    tint.hidden=!showOverlay()||!(s.stroke||l.mask)||!l.visible
+    tint.hidden=!showOverlay()||!(s.stroke||l.mask)||!isShown(l)
     if(!tint.hidden){
       if(tinted!==l.mask||s.stroke){
         tinted=s.stroke?null:l.mask

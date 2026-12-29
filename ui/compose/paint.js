@@ -1,3 +1,4 @@
+import {isShown} from '../../lib/compose/document-layer.js'
 import {addLayer,createLayer,updateLayer} from '../../lib/compose/document.js'
 import {assetSize} from '../../lib/compose/archive.js'
 import {paintSize,paintCanvas,paintBlob,paintPath,validatePaintSize} from '../../lib/compose/document-paint.js'
@@ -5,7 +6,7 @@ import {release} from './media.js'
 
 export function canPaint(s) {
   const layer=s.layer
-  return layer.type==='image'&&layer.paint===true&&layer.visible&&!layer.locked
+  return layer.type==='image'&&layer.paint===true&&isShown(layer)&&!layer.locked
 }
 
 export async function blankPaint(width,height,signal) {

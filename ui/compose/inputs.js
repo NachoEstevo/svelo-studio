@@ -1,4 +1,7 @@
+import {isShown} from '../../lib/compose/document-layer.js'
 import {$,notify} from '../shell.js'
+import {findShortcut} from '../palette.js'
+import {composeSearch} from './search.js'
 import {keys} from './shell.js'
 import {openProject} from './project.js'
 import {placeImages} from './media.js'
@@ -83,6 +86,10 @@ export function bindInputs(s){
       const history=(key==='z'||key==='y')&&e.target.matches('select,input:is([type=range],[type=color],[type=checkbox])')
       if(!mod||(!history&&!['s','e','o'].includes(key)))return
     }
+    if(findShortcut(e)){
+      s.picker.stop()
+      return composeSearch(s)
+    }
     if(!mod&&!e.altKey&&key===' '){
       if(e.target.matches('button,summary'))return
       e.preventDefault()
@@ -90,7 +97,7 @@ export function bindInputs(s){
       return
     }
     if(!mod&&!e.altKey&&key.startsWith('arrow')){
-      if(s.layer.locked||!s.layer.visible||s.layer.type==='adjustment')return
+      if(s.layer.locked||!isShown(s.layer)||s.layer.type==='adjustment')return
       const delta=e.shiftKey?10:1
       const {x,y}=s.layer
       const shift={arrowleft:{x:x-delta},arrowright:{x:x+delta},arrowup:{y:y-delta},arrowdown:{y:y+delta}}
@@ -111,7 +118,7 @@ export function bindInputs(s){
       notify('Brush · '+s.prefs[size]+' px',900)
       return
     }
-    const shortcuts=mod?{...actions,j:'copy',o:'open'}:
+    const shortcuts=mod?{...actions,j:'copy',o:'open',g:'group'}:
       {...keys,'0':'fit','1':'actual',f:'focus','+':'plus','=':'plus','-':'minus',o:'overlay',delete:'delete',
         backspace:'delete','?':'help',escape:s.focus?'focus':'move',c:e.shiftKey?'develop':null}
     if(Object.hasOwn(shortcuts,key)&&shortcuts[key]&&!e.altKey){

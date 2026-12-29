@@ -1,3 +1,4 @@
+import {isShown} from '../../lib/compose/document-layer.js'
 import {addLayer,createLayer} from '../../lib/compose/document.js'
 import {assetSize} from '../../lib/compose/archive.js'
 import {loadPhoto} from '../../lib/library.js'
@@ -101,8 +102,8 @@ async function preflight(sizes,signal,full) {
 }
 
 export async function prepare(sources,doc,signal,full=false,maxEdge=0) {
-  const layers=doc.layers.filter((l,i,all)=>!full||l.visible&&l.opacity>0&&
-    (!l.clipTo||all[i-1].visible&&all[i-1].opacity>0))
+  const layers=doc.layers.filter((l,i,all)=>!full||isShown(l)&&
+    (!l.clipTo||isShown(all[i-1])))
   const {ratio}=outputSize(doc,maxEdge)
   const sizes=new Map()
   for(const layer of layers){
