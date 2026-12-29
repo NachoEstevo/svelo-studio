@@ -17,9 +17,16 @@ import {lineScorer} from './compose-geometry-score.mjs'
 import {samples} from './compose-street-samples.mjs'
 
 const [,,split='dev',engine='chrome']=process.argv
+// 'extra' is a separate held-out pool. Keep the historical splits unchanged.
+if(split==='extra'){
+  const {extra}=await import('./compose-extra-samples.mjs')
+  assert.equal(extra.length,220)
+  assert.equal(new Set([...samples.dev,...samples.test,...extra].map(r=>r[0])).size,300)
+  samples.extra=extra
+}
 const {REPAIR_COCO:dir,COCO_INSTANCES,STREET_OUTPUT:out,PLAYWRIGHT,PORT}=process.env
 assert.ok(dir,'Set REPAIR_COCO to the local COCO val2017 JPEG folder')
-assert.ok(['dev','test'].includes(split)&&['chrome','webkit'].includes(engine))
+assert.ok(['dev','test','extra'].includes(split)&&['chrome','webkit'].includes(engine))
 assert.equal(new Set([...samples.dev,...samples.test].map(r=>r[0])).size,80)
 const {chromium,webkit}=createRequire(import.meta.url)(PLAYWRIGHT||'playwright')
 const origin='http://127.0.0.1:'+Number(PORT||4173)
@@ -104,16 +111,23 @@ async function measure({id,polygons,shift,modes,save,offset}){
     const luma=(data,i)=>(data[i]+2*data[i+1]+data[i+2])/4
     function gradient(step){
       let reference=0,actual=0,error=0,n=0
+      // A whole-hole average can hide smoothing on a wall when a second
+      // part becomes too noisy. Compare the strength in each 16 px cell.
+      const columns=Math.ceil(width/16)
+      const cells=new Float64Array(columns*Math.ceil(height/16))
       for(const i of inside)for(const j of [i+4*step,i+4*step*width]){
         if(!alpha[j+3])continue
         const a=luma(clean.data,i)-luma(clean.data,j)
         const b=luma(frame.data,i)-luma(frame.data,j)
         reference+=Math.abs(a)
         actual+=Math.abs(b)
+        const p=i>>2
+        cells[Math.floor(p/(16*width))*columns+((p%width)>>4)]+=Math.abs(a)-Math.abs(b)
         error+=Math.abs(a-b)
         n++
       }
-      return {reference:reference/n,gap:Math.abs(reference-actual)/n,error:error/n}
+      const local=cells.reduce((sum,d)=>sum+Math.abs(d),0)/n
+      return {local,reference:reference/n,gap:Math.abs(reference-actual)/n,error:error/n}
     }
     // Normalize both errors by occluded area. Their sum charges collateral
     // changes in the margin and feather without rewarding a larger patch.
@@ -136,6 +150,7 @@ function summarize(rows){
     const mean=f=>rows.reduce((sum,r)=>sum+f(r.paired[mode]),0)/rows.length
     const values={firstMs:rows[0].person[mode].ms,ms50:quantile(.5),ms95:quantile(.95),msMax:timings.at(-1),
       rgb:mean(s=>s.rgb),outside:mean(s=>s.outside),
+      local1:mean(s=>s.g1.local),local4:mean(s=>s.g4.local),
       gap1:mean(s=>s.g1.gap),gap4:mean(s=>s.g4.gap),
       error1:mean(s=>s.g1.error),error4:mean(s=>s.g4.error)}
     for(const k in values){

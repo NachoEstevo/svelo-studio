@@ -1,7 +1,7 @@
 // Run with the app on PORT and REPAIR_COCO pointing at val2017 JPEGs.
 // Set STREET_OUTPUT to a fresh directory. COCO_INSTANCES defaults to
 // ../instances_val2017.json.
-// Optional arguments: all|dev|test, chrome|webkit. Fresh context per photo.
+// Optional arguments: all|dev|test|extra, chrome|webkit. Fresh context per photo.
 import {createRequire} from 'node:module'
 import {readFileSync,mkdirSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
@@ -9,9 +9,16 @@ import assert from 'node:assert/strict'
 import {samples} from './compose-street-samples.mjs'
 
 const [,,split='all',engine='chrome']=process.argv
+// 'extra' is a separate held-out pool. Keep the historical splits unchanged.
+if(split==='extra'){
+  const {extra}=await import('./compose-extra-samples.mjs')
+  assert.equal(extra.length,220)
+  assert.equal(new Set([...samples.dev,...samples.test,...extra].map(r=>r[0])).size,300)
+  samples.extra=extra
+}
 const {REPAIR_COCO:dir,COCO_INSTANCES,STREET_OUTPUT:out,PLAYWRIGHT,PORT}=process.env
 assert.ok(dir&&out,'Set REPAIR_COCO and STREET_OUTPUT')
-assert.ok(['all','dev','test'].includes(split)&&['chrome','webkit'].includes(engine))
+assert.ok(['all','dev','test','extra'].includes(split)&&['chrome','webkit'].includes(engine))
 const {chromium,webkit}=createRequire(import.meta.url)(PLAYWRIGHT||'playwright')
 const origin='http://127.0.0.1:'+Number(PORT||4173)
 const read=file=>JSON.parse(readFileSync(file,'utf8'))
