@@ -38,10 +38,11 @@ export function removePanel(s,range){
     <p>${d.fill==='generate'?'Generated on this device. Check patterns, edges and lettering before applying.':'Try Smooth for sky, Texture for foliage or Generate for a complex background.'} Apply adds a separate layer.</p>`
   const alternate=tool==='object'&&d?.prompt?.box&&(!d.prompt.square||d.canUndo)&&
     hasAlternateWindow(d.prompt.box,d.mask.width,d.mask.height)
-  const hint=tool==='object'?'Click a small object or draw a box around it. A new box replaces the selection.':
+  const touch=matchMedia('(pointer: coarse)').matches
+  const hint=tool==='object'?(touch?'Tap':'Click')+' a small object or draw a box around it. A new box replaces the selection.':
     tool==='lasso'?'Draw around the object. Each loop adds to the selection.':
-    tool==='erase'?'Brush away any extra selection. Hold Alt or Option to add.':
-    'Paint over the object and its shadow. Hold Alt or Option to erase.'
+    tool==='erase'?'Brush away any extra selection. '+(touch?'Tap Add to select more.':'Hold Alt or Option to add.'):
+    'Paint over the object and its shadow. '+(touch?'Tap Erase to trim the selection.':'Hold Alt or Option to erase.')
   return `<div class="cp-tabs cp-brush-tabs cp-remove-tools">
       ${Object.entries(tools).map(([id,name])=>tab(id,name,tool===id)).join('')}
     </div>
@@ -51,7 +52,7 @@ export function removePanel(s,range){
     ${alternate?action('remove-alternate','Switch object selection','',d.prompt.square?'Use first selection':'Try another selection','outline'):''}
     <p aria-live="polite">${hint}</p>
     ${range(p,'removeMargin',0,32,' px',1,true)}
-    <p>Margin includes extra pixels around the selection to cover faint edges.</p>`
+    <p>Margin covers faint edges. Choose Preview to compare Smooth, Texture and Generate.</p>`
 }
 
 function mark(s,mask,prompt){

@@ -58,6 +58,7 @@ export function opticsPanel(body,ctx) {
       ${button('repair-tool','Toggle spot repair',spot?'check':'target',spot?'Done':'Spot',spot?'primary':'outline',15)}
       ${button('patch-tool','Toggle patch tool',patch?'check':'brush',patch?'Done':'Patch',patch?'primary':'outline',15)}
     </div>`}
+    ${direct?button('remove-in-compose','Remove in Compose','layers','Remove in Compose','outline',15):''}
     <p class="hint">${hint}</p>
     <div class="repair-controls"></div>
     ${direct&&resizable?'<p class="hint repair-keys">Resize with [ ] or Alt/Option + scroll. Hold Space and drag to pan when zoomed.</p>':''}
@@ -66,6 +67,11 @@ export function opticsPanel(body,ctx) {
     const b=$(id)
     b.onclick=()=>selectTool(ctx,tool)
     b.setAttribute('aria-pressed',active(ctx,tool))
+  }
+  if(direct){
+    const remove=$('remove-in-compose')
+    remove.disabled=$('compose-open').disabled
+    remove.onclick=()=>ctx.compose('remove-open')
   }
   if(!direct)lensPanel(area,ctx,ctx.opticTool&&!spot&&!patch)
   const controls=area.querySelector('.repair-controls')

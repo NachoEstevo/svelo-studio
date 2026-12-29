@@ -203,6 +203,26 @@ async function studio(page){
   page.on('pageerror',e=>errors.push(e.message))
   await page.goto(origin+'?sample=1',{waitUntil:'domcontentloaded'})
   await page.waitForFunction(()=>document.querySelector('#filename')?.textContent&&document.querySelector('#busy').hidden)
+  const desktop=page.viewportSize()
+  async function compactExport(actions){
+    await page.setViewportSize({width:320,height:568})
+    const dialog=page.locator('#dialog')
+    const options=dialog.locator('.export-options')
+    assert(await options.evaluate(el=>el.scrollHeight>el.clientHeight&&el.scrollWidth<=el.clientWidth))
+    for(const id of actions){
+      const button=dialog.locator('#'+id)
+      assert(await button.evaluate(el=>{
+        const rect=el.getBoundingClientRect()
+        return rect.height>=40&&el.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2))
+      }),id+' should be accessible before scrolling')
+    }
+    await options.evaluate(el=>el.scrollTop=el.scrollHeight)
+    assert(await dialog.evaluate(el=>el.scrollHeight<=el.clientHeight))
+    await page.setViewportSize(desktop)
+  }
+  await page.click('#export')
+  await compactExport(['download'])
+  await page.click('#close')
   const active=await page.textContent('#filename')
   const photos=await page.locator('#photos .thumb').count()
   await page.click('#compose-open')
@@ -210,6 +230,7 @@ async function studio(page){
   await page.click('#cp-layers [data-op=visible]')
   await page.click('#compose .cp-rail [data-cmd=text]')
   await page.click('#compose [data-cmd=export]')
+  await compactExport(['cp-out-develop','cp-out-save'])
   await page.selectOption('#cp-out [name=format]','jpeg')
   await page.selectOption('#cp-out [name=edge]','1080')
   await page.fill('#cp-out [name=filename]','Motion')

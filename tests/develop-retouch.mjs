@@ -15,7 +15,7 @@ async function checkLayout(page,width,height){
     for(const b of document.querySelectorAll('header button,nav button,#done')){
       const r=b.getBoundingClientRect()
       if(!r.width||b.disabled)continue
-      if(!b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))blocked.push(b.id)
+      if(r.left<0||r.right>innerWidth||!b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))blocked.push(b.id)
     }
     return blocked
   })
@@ -70,12 +70,36 @@ async function exercise(page){
   await press('Escape')
   await loc('#hist').waitFor()
   await click('#retouch')
-  for(const size of [[1101,700],[800,590],[560,320],[320,568],[390,844]]){
+  for(const size of [[1101,700],[800,590],[560,320],[320,568],[380,844],[390,844],[436,844]]){
     await checkLayout(page,...size)
     await click('#repair-tool')
     await click('#patch-tool')
     await loc('#patch-controls .opacity input[type=range]').scrollIntoViewIfNeeded()
   }
+  const remove=page.getByRole('button',{name:'Remove in Compose',exact:true})
+  await remove.focus()
+  await press('Enter')
+  await loc('[data-cmd="patch-remove"][aria-pressed=true]').waitFor()
+  await loc('[data-cmd="remove-object"][aria-pressed=true]').waitFor()
+  assert.equal(await loc('[data-cmd="remove-preview"]').count(),0)
+  await click('[data-cmd="text"]')
+  await loc('#cp-text').waitFor()
+  await click('[data-cmd="develop"]')
+  await loc('#remove-in-compose:focus').waitFor()
+  await remove.click()
+  await loc('#cp-retouch-photo').waitFor()
+  assert.equal(await loc('[data-cmd="remove-object"]').count(),0)
+  await loc('#cp-retouch-photo').selectOption({index:1})
+  await loc('[data-cmd="remove-object"][aria-pressed=true]').waitFor()
+  await click('#cp-stack-tab')
+  await click('#cp-stack [data-cmd="lock"]')
+  await click('[data-cmd="develop"]')
+  await remove.click()
+  await loc('#cp-inspector [data-cmd="lock"]').waitFor()
+  assert.equal(await loc('[data-cmd="remove-object"]').count(),0)
+  await click('#cp-inspector [data-cmd="lock"]')
+  await loc('[data-cmd="remove-object"][aria-pressed=true]').waitFor()
+  await click('[data-cmd="develop"]')
   await click('#done')
   await loc('#hist').waitFor()
   assert.deepEqual(errors,[])

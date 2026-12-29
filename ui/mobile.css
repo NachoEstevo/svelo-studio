@@ -105,6 +105,15 @@
   #styles{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
   #menu{left:-23px}
 }
+@media(min-width:380px) and (max-width:760px) and (min-height:551px),(min-width:380px) and (max-width:559px){
+  header{padding:0 6px;gap:3px}
+  .head-group{gap:2px}
+  #compose-open{width:auto;padding:0 8px;gap:4px}
+  #compose-open span{display:block;font-size:12px}
+  .head-group.end{gap:3px}
+  .actions button{padding:0 4px}
+  #export{padding:0 8px}
+}
 @media(max-width:365px){
   .brand{font-size:0;gap:0}
   #export span{display:none}

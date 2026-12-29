@@ -7,7 +7,9 @@ let importing=false
 export const importInProgress=()=>importing
 
 export function updateComposeButton(ctx){
-  $('compose-open').disabled=importing||!ctx.photo||!$('busy').hidden
+  const disabled=importing||!ctx.photo||!$('busy').hidden
+  $('compose-open').disabled=disabled
+  if($('remove-in-compose'))$('remove-in-compose').disabled=disabled
 }
 
 export async function addPhotos(files,ctx,folder) {

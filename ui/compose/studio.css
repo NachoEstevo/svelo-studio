@@ -136,13 +136,24 @@
   .cp-group{gap:4px}
   .cp-group .actions{padding:0;background:none}
 }
+@media(min-width:380px) and (max-width:840px){
+  .cp-export{width:auto;padding:0 10px}
+  .cp-export span{display:block;font-size:12px}
+}
 @media(max-width:370px){
   .cp-group .actions button{padding:0 4px}
   .cp-mode button,.cp-mode>span{padding:0 7px}
 }
 @media(max-height:550px) and (min-width:560px){
   #compose{--cp-head:46px;--cp-rail:43px;--cp-tools:264px}
-  .cp-rail{gap:1px;padding:4px 0}
+  .cp-rail{
+    gap:1px;padding:4px 0;scrollbar-width:thin;
+    background:
+      linear-gradient(var(--panel),transparent) top / 100% 22px no-repeat local,
+      linear-gradient(transparent,var(--panel)) bottom / 100% 22px no-repeat local,
+      linear-gradient(#0009,transparent) top / 100% 12px no-repeat scroll,
+      linear-gradient(transparent,#0009) bottom / 100% 12px no-repeat scroll var(--panel)
+  }
   .cp-rail button{width:32px;height:32px}
   .cp-bottom{height:34px}
   #cp-size{font-size:0}

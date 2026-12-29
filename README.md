@@ -100,7 +100,7 @@ Choose **Masks → Sky → Replace sky**. Drag one of four skies into place or a
 
 ## Patch
 
-**Retouch (Q)** opens Patch, Heal and Clone in both workspaces. In Develop you can move a pin and refine the path later. In Compose, each stroke creates a separate layer above the selected photo. Toggle its eye to compare, lower its opacity or mask the edges.
+**Retouch (Q)** opens Patch, Heal and Clone in both workspaces. In Develop you can move a pin and refine the path later. Choose **Remove in Compose** to open the object selection tools directly, or find them with **Cmd/Ctrl K**. In Compose, each stroke creates a separate layer above the selected photo. Toggle its eye to compare, lower its opacity or mask the edges.
 
 [**Try Remove in Misty Forest**](https://svelo.nachoestevo.com/?example=remove) or start with your own photo in Compose. Press **Q** and choose **Remove**. Drag a box around a small distraction, brush in its shadow with **Add**, then choose **Preview**. Try **Smooth** for sky, **Texture** for foliage or [**Generate**](docs/reconstruct/README.md) for a neural fill based on the surrounding photo. Check edges, lettering and repeated patterns before choosing **Apply**. The repair goes on a separate layer.
 

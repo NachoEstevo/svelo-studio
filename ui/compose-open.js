@@ -37,6 +37,7 @@ export function connectCompose(ctx){
   ctx.compose=async file=>{
     if(ctx.composing||$('compose-open').disabled)return
     cancelDrag()
+    const opener=file==='remove-open'?$('remove-in-compose'):null
     ctx.composing=true
     $('studio').inert=true
     try{
@@ -50,7 +51,8 @@ export function connectCompose(ctx){
       $('studio').inert=false
       ctx.composing=false
       refreshIndex()
-      $('compose-open').focus({preventScroll:true})
+      const target=opener?.isConnected?opener:$('compose-open')
+      target.focus({preventScroll:true})
       ctx.draw()
     }
   }

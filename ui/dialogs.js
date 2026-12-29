@@ -43,32 +43,34 @@ function exportDialog(ctx) {
   const webp=document.createElement('canvas').toDataURL('image/webp').startsWith('data:image/webp')
   const basename=photo.name.replace(/\.[^.]+$/,'')+'-Svelo'
   modal('Export photo',`<form id="export-form">
-    <div class="export-preview"><img alt="" src="${photo.thumb}"><div><strong id="output-size"></strong>
-      <span id="download-size" class="hint"></span></div></div>
-    <label>Filename<input id="base" required maxlength="180" value="${escape(basename)}"></label>
-    <label>Format<select id="format"><option value="jpeg">JPEG</option><option value="png">PNG</option>
-      ${ctx.highPrecision?'<option value="png16">PNG · 16-bit</option><option value="tiff16">TIFF · 16-bit</option>':''}
-      ${ctx.scene?'<option value="exr">OpenEXR · 32-bit linear RAW</option>':''}
-      ${webp?'<option value="webp">WebP</option>':''}</select></label>
-    <label id="space-box" hidden>Color space<select id="output-space">
-      <option value="srgb">sRGB · Standard</option><option value="display-p3">Display P3 · Wide gamut</option></select>
-      <span id="wide-note" class="hint" hidden>${ctx.scene?'Uses the same linear camera data as the editor. Choose Display P3 in the preview to check your colors.':photo.rasterColor?'Use a color-managed viewer to check Display P3 exports.':'Re-renders the original in Display P3. Colors may differ from the standard edit.'}</span></label>
-    <p id="exr-note" class="hint" hidden>Scene-linear HDR at full crop resolution. Includes camera matrix, white balance, calibration, exposure and framing. Skips lens corrections, retouching, masks, looks and tone mapping.</p>
-    <label id="quality-box"><span class="quality">Quality <span id="percent">94%</span></span>
-      <input type="range" id="quality" min="1" max="100" value="94"></label>
-    <label id="size-box">Size<select id="edge"><option value="0">Full resolution</option>
-      ${[3840,2560,2048,1920,1350,1080].filter(n=>n<Math.max(width,height)).map(n=>'<option value="'+n+'">Long edge · '+n+' px</option>').join('')}
-      <option value="-1">Custom</option></select></label>
-    <label hidden id="custom-box">Long edge in pixels<input type="number" min="1" max="${Math.max(width,height)}" value="${Math.min(1600,Math.max(width,height))}" id="custom"></label>
-    <label id="density">Print resolution<select id="ppi">
-      <option value="0">Use browser default</option>
-      <option value="240">240 ppi</option><option value="300">300 ppi</option><option value="360">360 ppi</option>
-      <option value="600">600 ppi</option></select></label>
-    <p id="print-size" class="hint" hidden></p>
-    ${destination('destination','Download')}
-    <p id="export-error" class="error"></p>
+    <div class="export-options">
+      <div class="export-preview"><img alt="" src="${photo.thumb}"><div><strong id="output-size"></strong>
+        <span id="download-size" class="hint"></span></div></div>
+      <label>Filename<input id="base" required maxlength="180" value="${escape(basename)}"></label>
+      <label>Format<select id="format"><option value="jpeg">JPEG</option><option value="png">PNG</option>
+        ${ctx.highPrecision?'<option value="png16">PNG · 16-bit</option><option value="tiff16">TIFF · 16-bit</option>':''}
+        ${ctx.scene?'<option value="exr">OpenEXR · 32-bit linear RAW</option>':''}
+        ${webp?'<option value="webp">WebP</option>':''}</select></label>
+      <label id="space-box" hidden>Color space<select id="output-space">
+        <option value="srgb">sRGB · Standard</option><option value="display-p3">Display P3 · Wide gamut</option></select>
+        <span id="wide-note" class="hint" hidden>${ctx.scene?'Uses the same linear camera data as the editor. Choose Display P3 in the preview to check your colors.':photo.rasterColor?'Use a color-managed viewer to check Display P3 exports.':'Re-renders the original in Display P3. Colors may differ from the standard edit.'}</span></label>
+      <p id="exr-note" class="hint" hidden>Scene-linear HDR at full crop resolution. Includes camera matrix, white balance, calibration, exposure and framing. Skips lens corrections, retouching, masks, looks and tone mapping.</p>
+      <label id="quality-box"><span class="quality">Quality <span id="percent">94%</span></span>
+        <input type="range" id="quality" min="1" max="100" value="94"></label>
+      <label id="size-box">Size<select id="edge"><option value="0">Full resolution</option>
+        ${[3840,2560,2048,1920,1350,1080].filter(n=>n<Math.max(width,height)).map(n=>'<option value="'+n+'">Long edge · '+n+' px</option>').join('')}
+        <option value="-1">Custom</option></select></label>
+      <label hidden id="custom-box">Long edge in pixels<input type="number" min="1" max="${Math.max(width,height)}" value="${Math.min(1600,Math.max(width,height))}" id="custom"></label>
+      <label id="density">Print resolution<select id="ppi">
+        <option value="0">Use browser default</option>
+        <option value="240">240 ppi</option><option value="300">300 ppi</option><option value="360">360 ppi</option>
+        <option value="600">600 ppi</option></select></label>
+      <p id="print-size" class="hint" hidden></p>
+      ${destination('destination','Download')}
+    </div>
+    <p id="export-error" class="error" role="alert"></p>
     ${button('download','Download photo','import','Download','primary')}
-    </form>`)
+    </form>`,'export-dialog')
   const form=$('export-form')
   const controller=new AbortController()
   $('dialog').addEventListener('close',()=>controller.abort(),{once:true})
