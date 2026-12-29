@@ -4,6 +4,8 @@
 // STREET_OUTPUT saves rows and before/smooth/texture/generated crops.
 // STREET_PAIRED=1 also saves the corresponding known-background crops.
 // Set STREET_BASELINE=1 to skip generation. Exclude first call from warm timings.
+// STREET_NEUTRAL=1 zeros scene logits only. Use a separate STREET_OUTPUT
+// directory for these neutral-* controls. Their timings include interception.
 // Run 'test' only after tuning. Photos and masks stay local.
 import {createRequire} from 'node:module'
 import {readFileSync,mkdirSync,writeFileSync} from 'node:fs'
@@ -21,6 +23,9 @@ const origin='http://127.0.0.1:'+Number(PORT||4173)
 const annotations=JSON.parse(readFileSync(COCO_INSTANCES||join(dir,'../instances_val2017.json'))).annotations
 const modes=['smooth','texture']
 if(!process.env.STREET_BASELINE)modes.push('generate')
+const neutral=process.env.STREET_NEUTRAL==='1'
+const prefix=neutral?'neutral-':''
+if(neutral)assert.ok(modes.includes('generate'),'STREET_NEUTRAL requires Generate.')
 
 async function measure({id,polygons,shift,modes,save,offset}){
   const {repair}=await import('/render/compose/heal-patch.js')
@@ -140,6 +145,18 @@ if(out)mkdirSync(out,{recursive:true})
 const browser=engine==='chrome'?await chromium.launch({channel:'chrome'}):await webkit.launch()
 try{
   const page=await browser.newPage()
+  let overridden=false
+  if(neutral)await page.route(origin+'/lib/compose/scene.js',async route=>{
+    const response=await route.fetch()
+    const source=await response.text()
+    // Keep the trained RGB output, search budget, blending, and native
+    // anchor intact. Replace only the input to the scene softmax.
+    const body=source.replace(/export function sceneMap\(logits,[^\n]+\)\{/,
+      '$&\n  logits=new Float32Array(logits.length)')
+    if(body===source)return route.abort()
+    overridden=true
+    await route.fulfill({response,body})
+  })
   await page.goto(origin+'/credits/')
   if(modes.includes('generate'))await page.addScriptTag({url:'/assets/subject/tflite_web_api_cc_simd.js'})
   await page.route(origin+'/street/*',route=>{
@@ -152,10 +169,11 @@ try{
     assert.ok(person?.image_id===id&&person.category_id===1&&!person.iscrowd)
     const params={id,polygons:person.segmentation,modes,save:!!out,offset:rows.length}
     const {area,scores,crop}=await page.evaluate(measure,{...params,shift:0})
+    if(neutral)assert.ok(overridden,'Scene override was not applied.')
     const paired=await page.evaluate(measure,{...params,shift:dx,save:!!out&&process.env.STREET_PAIRED==='1'})
     rows.push({id,area,person:scores,paired:paired.scores})
-    if(out)writeFileSync(join(out,id+'.png'),Buffer.from(crop,'base64'))
-    if(paired.crop)writeFileSync(join(out,id+'-paired.png'),Buffer.from(paired.crop,'base64'))
+    if(out)writeFileSync(join(out,prefix+id+'.png'),Buffer.from(crop,'base64'))
+    if(paired.crop)writeFileSync(join(out,prefix+id+'-paired.png'),Buffer.from(paired.crop,'base64'))
   }
   if(modes.includes('generate')){
     for(const base of ['smooth','texture']){
@@ -163,6 +181,6 @@ try{
         'Generation matched '+base+' for every occlusion. Check the repair mode.')
     }
   }
-  if(out)writeFileSync(join(out,split+'-'+engine+'.json'),JSON.stringify(rows))
-  console.log(JSON.stringify({engine,version:browser.version(),split,n:rows.length,...summarize(rows)}))
+  if(out)writeFileSync(join(out,prefix+split+'-'+engine+'.json'),JSON.stringify(rows))
+  console.log(JSON.stringify({engine,version:browser.version(),split,neutral:neutral||undefined,n:rows.length,...summarize(rows)}))
 }finally{await browser.close()}
