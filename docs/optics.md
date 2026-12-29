@@ -23,7 +23,7 @@ Auto compares strips on opposite sides of the stroke along nine directions. It l
 
 **Snap new strokes to wires** is optional in Auto. Choose a 2–16 px brush and keep the cable inside the stroke. With Line or Freehand, release to center the path on a distinct dark or light wire. Turn snapping off for adjacent cables, tight corners or an exact straight line. The toggle leaves existing patches unchanged. Undo removes the entire new stroke.
 
-Snapping checks up to 96 cross-sections of the original. It looks for a narrow peak or dip between similar backgrounds and requires consistent evidence along the trace. Short marks, uncertain signals and unfinished RAW previews keep the drawn path. The adjusted path uses the same project format as any other patch.
+Snapping checks up to 96 cross-sections of the original. It accounts for gradual changes in brightness and checks that neighboring sections agree on the cable’s position. It can bridge up to five missing sections between consistent detections. Longer gaps and transparent areas keep the original trace. Short marks, uncertain signals and unfinished RAW previews keep the drawn path. The adjusted path uses the same project format as any other patch.
 
 For long, faint wires, Auto also [measures the original](../lib/wire-signal.js) at 64 evenly spaced cross-sections. The 42 sections with the most similar backgrounds on either side help estimate how much light the wire blocks. Where copying a new strip would damage an edge, the renderer can correct the texture still visible through the wire. It falls back to the local repair for opaque lines, strong color shifts, uncertain measurements and short strokes.
 
@@ -59,7 +59,24 @@ Run `node --test tests/optics.test.js tests/patch*.test.js` for geometry, tile b
 
 The [Patch input test](../tests/patch-input.mjs) traces two wires with opposite brightness on a striped background and verifies the saved edits through the UI. With Chrome and Playwright WebKit available, run `node tests/patch-input.mjs`. Set `PLAYWRIGHT` to the Playwright module path if it is installed outside the project.
 
-Run [`node tests/patch-snap.mjs`](../tests/patch-snap.mjs) to compare Auto with snapping off and on. With a 6 px brush, 2.7 px synthetic wires and tracing errors up to 2 px, snapping reduced total absolute RGB error over the nine full frames by 53.8% in Chrome and 54.0% in WebKit. Eight of nine photos improved in each browser. For already accurate traces (0 or up to 0.9 px error), total error was unchanged. The comparison uses the same clean backgrounds and marks in both runs.
+### Wire snapping
+
+Run [`node tests/patch-snap.mjs`](../tests/patch-snap.mjs) to compare Auto with snapping off and on. With a 6 px brush, 2.7 px synthetic wires and tracing errors up to 2 px, snapping reduced total absolute RGB error over the nine full frames by 63.7% in Chrome and 63.8% in WebKit. All nine improved in each browser. Error was unchanged for accurate traces and those off by up to 0.9 px.
+
+After fixing the detector settings, we ran a separate local check on 224 COCO photos. They share no IDs with the 470 photos used to develop and review the detector. Each browser rendered the same injected marks at a 2 px maximum tracing error. The comparison includes changes outside the marks.
+
+| Browser | Less error vs. Snap off | Less error vs. previous Snap | Better / worse vs. previous Snap |
+| --- | ---: | ---: | ---: |
+| Chrome | 52.3% | 14.8% | 217 / 7 |
+| WebKit | 52.1% | 14.5% | 213 / 11 |
+
+All 224 frames improved over Snap off in each browser. Compared with the previous detector, individual frames had up to 3.1% more error. In a separate geometry check, the mean vertical distance from the synthetic wire center fell from 0.566 to 0.376 px in Chrome and from 0.565 to 0.374 px in WebKit, including traces that stayed put.
+
+On the real Tokyo cables, the test moves each hand trace up and down 2 px with an 8 px brush. After snapping, each trace averaged less than 0.6 px from the hand reference. Local contrast ranged from 31–46 levels with Snap off, 4.2–7.9 with the previous detector and 3.4–5.9 with the updated detector. The original hand traces stayed unchanged. There is no clean reference for this photograph.
+
+The detector copies one small rectangle per cross-section when reading a JPEG. In 35 warm measurements on the Tokyo JPEG with a 10 px brush, median detection time fell from 1.9 to 0.3 ms in Chrome and from 22 to 3 ms in WebKit. These local timings exclude decoding and rendering.
+
+### Auto repair
 
 The [image test](../tests/patch-scenes.js) adds three curved wires and five dark spots to a copy of each photo. It offsets the brush center by up to 0.9 pixels to approximate an imperfect trace. The test compares the absolute RGB error relative to the clean image before and after repair. The whole-frame score also penalizes changes to undamaged neighbors. The browser page runs the nine bundled samples. A local run added 480 COCO validation images, for 3,912 patches per browser.
 

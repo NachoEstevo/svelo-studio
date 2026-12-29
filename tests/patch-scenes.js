@@ -85,7 +85,7 @@ export async function bundledRepairs(renderer,display,check) {
 // A real Tokyo night scene has thin cables in front of the neon signs.
 // These paths were traced by hand in the bundled 2560 × 1707 photograph.
 // There is no clean reference here. Measure local contrast along each line.
-export async function tokyoWires(renderer,display,check) {
+export async function tokyoWires(renderer,display,check,checkSnap=false) {
   const image=await createImageBitmap(await fetch('../assets/photos/5.jpg').then(r=>r.blob()))
   const {width:w,height:h}=image
   renderer.setSource(image)
@@ -99,7 +99,6 @@ export async function tokyoWires(renderer,display,check) {
     radius:4000/h,feather:22,opacity:100,match:90,enabled:true,
   }))
   for(const mark of heals)mark.wireSignal=wireSignal(mark,image)
-  image.close()
   const copy=document.createElement('canvas')
   copy.width=w
   copy.height=180
@@ -131,4 +130,37 @@ export async function tokyoWires(renderer,display,check) {
   const format=values=>values.map(v=>v.toFixed(1)).join(', ')
   check('Tokyo wire contrast fell from '+format(before)+' to '+format(after),
     before.every((v,i)=>v>20 && after[i]<v*.25))
+  if(checkSnap){
+    check('Centered Tokyo traces stay unchanged',heals.every(mark=>!snapWire(mark,image)))
+    for(const dy of [-2,2]){
+      const shifted=heals.map(mark=>({...mark,path:mark.path.map(([x,y])=>[x,y+dy/h])}))
+      const snapped=shifted.map(mark=>({...mark,...snapWire(mark,image)}))
+      for(const mark of [...shifted,...snapped])mark.wireSignal=wireSignal(mark,image)
+      const plain=contrast(shifted),fixed=contrast(snapped)
+      const errors=snapped.map((mark,i)=>traceError(mark.path,wires[i],w,h))
+      check('Tokyo '+dy+' px, mean distance from hand traces '+format(errors)+' px',
+        errors.every(e=>e<.65))
+      check('Tokyo '+dy+' px, local contrast '+format(plain)+' → '+format(fixed),
+        fixed.every((v,i)=>v<plain[i]))
+    }
+  }
+  image.close()
+}
+
+// The Tokyo traces run left to right. Compare interpolated centers at
+// common columns so adding vertices cannot change the weighting.
+function traceError(path,wire,w,h){
+  const points=path.map(([x,y])=>[x*w,y*h])
+  function yAt(line,x){
+    const i=line.findIndex(([u])=>u>x)
+    const [a,b]=line[i-1],[u,v]=line[i]
+    return b+(v-b)*(x-a)/(u-a)
+  }
+  let sum=0,count=0
+  const end=Math.min(points.at(-1)[0],wire.at(-1)[0])
+  for(let x=Math.max(points[0][0],wire[0][0])+1;x<end;x++){
+    sum+=Math.abs(yAt(points,x)-yAt(wire,x))
+    count++
+  }
+  return sum/count
 }

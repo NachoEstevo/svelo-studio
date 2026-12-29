@@ -46,3 +46,34 @@ test('Snap skips short strokes, large brushes, manual sources and unfinished pre
   const centered={...trace,path:[[.06,.51],[.94,.51]]}
   assert.equal(snapWire(centered,source),undefined)
 })
+
+test('Snap follows a cable over a gradual gradient and short crossings in either direction',()=>{
+  for(const direction of [1,-1]){
+    // Several short occlusions hide nearly half the wire. The endpoints
+    // still describe the sloping background at the visible sections.
+    const source=image((x,y)=>2*y+(y===50&&(x+35)%46<25?direction*30:0))
+    const mark={...trace,path:direction>0?trace.path:[...trace.path].reverse()}
+    const result=snapWire(mark,source)
+    assert.ok(result)
+    assert.ok(result.path.every(([,y])=>Math.abs(y*height-50.5)<.01))
+  }
+})
+
+test('Snap preserves long gaps and transparency and rejects isolated patches of evidence',()=>{
+  const isolated=image((x,y)=>y===50&&x>80&&x<220?0:100)
+  assert.equal(snapWire(trace,isolated),undefined)
+  for(const transparent of [true,false]){
+    const source=image((x,y)=>y===50&&(transparent||Math.abs(x-160)>35)?0:100)
+    if(transparent){
+      for(let x=150;x<170;x++)source.data[4*(x+50*width)+3]=0
+    }
+    const {path}=snapWire(trace,source)
+    assert.ok(path.some(([x,y])=>Math.abs(x-.5)<.13&&y===.525))
+    assert.ok(path.some(([,y])=>Math.abs(y*height-50.5)<.01))
+  }
+})
+
+test('An off-axis feature on a minority of sections cannot move a centered trace',()=>{
+  const source=image((x,y)=>y===(x<110?50:52)?60:120)
+  assert.equal(snapWire(trace,source),undefined)
+})
