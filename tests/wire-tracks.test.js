@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import test from 'node:test'
+import {tracks} from '../lib/wire-tracks.js'
+
+const {instance}=await WebAssembly.instantiate(await readFile(new URL('../engine/color.wasm',import.meta.url)))
+const wasm=instance.exports
+wasm.__wasm_call_ctors?.()
+const width=704,height=392,n=width*height
+const ptr=wasm.blood_alloc(7*n+4*width,16)>>>0
+const rgba=new Uint8ClampedArray(wasm.memory.buffer,ptr,n*4)
+const line=ptr+4*n,result=line+4*width
+function scan(fn,vertical=false){
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const k=4*(y*width+x),v=fn(x,y)
+    rgba.fill(v??0,k,k+3)
+    rgba[k+3]=v===null?0:255
+  }
+  const size=3*n/4
+  assert.equal(wasm.wire_ridges(ptr,n*4,width,height,vertical,line,width,result,size),1)
+  const peaks=new Float32Array(wasm.memory.buffer,result,size)
+  return tracks(peaks,vertical?height:width,vertical?width:height,vertical)
+}
+test('wire detection rejects step edges, gaps in alpha, and isolated short marks',()=>{
+  assert.equal(scan((x,y)=>y>65?255:60).length,0)
+  assert.equal(scan((x,y)=>y===35?null:180).length,0)
+  assert.equal(scan((x,y)=>x<width/4&&y===105?0:155).length,0)
+  assert.equal(wasm.wire_ridges(ptr,n*4-1,width,height,false,line,width,result,n),0)
+  assert.equal(wasm.wire_ridges(ptr,n*4,width,height,true,line,width,result,5),0)
+})
+test('tracks adjacent dark and light cables and a vertical span',()=>{
+  const lines=scan((x,y)=>Math.abs(y-85)<=1?0:Math.abs(y-101)<=1?255:130)
+  assert.equal(lines.length,2)
+  for(const ref of [85.5,101.5])assert.ok(lines.some(({path})=>path.every(([,y])=>Math.abs(y*height-ref)<1)))
+  const [wire]=scan((x,y)=>Math.abs(x-150)<=1&&Math.abs(y-225)>8?10:210,true)
+  assert.ok(wire.path.every(([x])=>Math.abs(x*width-150.5)<1))
+  assert.deepEqual([wire.path[0][1],wire.path.at(-1)[1]],[0,1])
+})

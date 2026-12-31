@@ -1,0 +1,61 @@
+namespace color
+
+// Look across each possible cable every four pixels. A ridge must have
+// opposite, balanced edges. The response is signed for dark and light wires.
+// Store a subpixel center and width estimate for tracking in the worker.
+@export("wire_ridges")
+pub fn wire_ridges(rgba: [u8], width: u32, height: u32, transpose: bool,
+    mut line: [f32], mut result: [f32]) -> i32 {
+    let w = width.to_u64()
+    let h = height.to_u64()
+    let n = if transpose { w } else { h }
+    let span = if transpose { h } else { w }
+    let step = if transpose { w } else { 1 }
+    let stride = if transpose { 1 } else { w }
+    if w < 16 || h < 16 || w > 2048 || h > 2048 || rgba.len() != 4*w*h ||
+        line.len() < n || result.len() < 3*n*(span/4) { return 0 }
+    for x in 0..(span/4) {
+        for y in 0..n {
+            let i = 4*((4*x+2)*step+y*stride)
+            line[y] = if rgba[i+3] < 245 { -1.0 } else {
+                (rgba[i].to_f32()+2.0*rgba[i+1].to_f32()+rgba[i+2].to_f32())*0.25
+            }
+            result[3*(x*n+y)] = 0.0
+        }
+        for y in 5..(n-5) {
+            let center = line[y]
+            let a = line[y-1]
+            let b = line[y+1]
+            if center < 0.0 || a < 0.0 || b < 0.0 { continue }
+            let dark = a > center && b >= center
+            if !dark && !(a < center && b <= center) { continue }
+            let sign: f32 = if dark { 1.0 } else { -1.0 }
+            let peak: f32 = 0.0
+            let distance: u64 = 0
+            for d in 2..6 {
+                if line[y-d] < 0.0 || line[y+d] < 0.0 { break }
+                let left = sign*(line[y-d]-center)
+                let right = sign*(line[y+d]-center)
+                let value = left.min(right)-0.20*(left-right).abs()
+                if value > peak {
+                    distance = d
+                    peak = value
+                }
+            }
+            if peak < 11.0 { continue }
+            let mass: f32 = 0.0
+            let offset: f32 = 0.0
+            for k in 0..(2*distance+1) {
+                let change = sign*(line[y+k-distance]-center)
+                let weight = (1.0-change/peak).clamp(0.0,1.0)
+                mass += weight
+                offset += (k.to_f32()-distance.to_f32())*weight
+            }
+            let out = 3*(x*n+y)
+            result[out] = sign*peak
+            result[out+1] = offset/mass
+            result[out+2] = mass
+        }
+    }
+    1
+}

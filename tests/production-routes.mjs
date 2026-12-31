@@ -38,6 +38,7 @@ const paths=[...html,'/robots.txt','/sitemap.xml','/llms.txt','/llms-full.txt','
   '/render/compose/psd.js','/render/compose/psd-writer.js','/ui/compose/psd.js',
   '/lib/compose/heal.js','/lib/compose/storage.js','/lib/wire-snap.js',
   '/ui/patch.js','/ui/panel.js','/ui/shell.js','/ui/develop-search.js','/ui/optics.css','/ui/mobile.css','/ui/overlay.css','/ui/points.css',
+  '/ui/wire-review.js','/lib/find-wires.js','/lib/wire-tracks.js','/lib/wire-worker.js',
   '/ui/compose/retouch.js','/ui/compose/search.js','/lib/compose/retouch.js','/lib/compose/repair.js',
   '/lib/compose/groups.js','/lib/compose/document-layer.js','/lib/compose/linked.js','/lib/wire-signal.js',
   '/render/compose/retouch.js','/render/compose/retouch-worker.js','/render/patch.js','/render/pipeline.js',

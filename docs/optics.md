@@ -8,6 +8,10 @@ Hold **Alt** or **Option** and scroll over the image to resize a mask brush, a p
 
 Try the [Tokyo wire repair example](https://svelo.nachoestevo.com/?example=patch) and open a copy. Select a patch and toggle its eye icon to compare the cable with the repaired background.
 
+**Find wires** in Develop searches the original photo. Press **Q**, choose **Patch → Find wires** and review the numbered paths before applying. Uncheck rails, roof edges or any cable you want to keep. **None** clears the selection so you can pick just one. **Apply** saves the chosen paths as editable Auto patches with one undo step. Escape cancels. A patch across the crop continues onto the original, so inspect it after changing the crop.
+
+For a speck or small object, choose **Auto** and tap or paint over it. For an object with an irregular silhouette, try [Remove in Compose](compose.md#remove-an-object). To draw a cable yourself, follow these steps.
+
 1. Press **Q** to open **Retouch → Patch** and leave **Auto** on. **Wire preset** starts a new 8 px line with snapping enabled. It leaves existing repairs alone. Zoom to 100% to check the edges. Hold Space and drag to pan while zoomed in.
 2. Set **Width (px)** a little wider than the mark. Width uses the original photo's pixels. For a wire about 3 px wide, try 5–6 px first. Press **[** to shrink it or **]** to enlarge it. Trace the wire with **Freehand**, drag between its ends with **Line**, or tap a blemish. Release to apply the correction.
 3. Drag the white pin to reposition the patch. Adjust **Feather** to soften the edge and **Opacity** to bring back some of the original. Clear **Pins** to inspect the image or place a second stroke close to the first.
@@ -20,6 +24,8 @@ Try the [Tokyo wire repair example](https://svelo.nachoestevo.com/?example=patch
 | Clone | Edges, lettering and repeating patterns | Move the source pin until the pattern lines up. Use a narrow brush and less feather for a sharp edge. |
 
 Auto compares strips on opposite sides of the stroke along nine directions. It looks for a continuation of local edges and transfers fine texture from nearby pixels. For a faint mark over texture, it also measures the color difference across four nearby sections of the line. It drops the extremes in each channel and can apply the remaining correction to the original detail. A tap searches around the spot.
+
+[Find wires](../lib/find-wires.js) samples a guide with a maximum long edge of 1,920 pixels. [Blood](../engine/src/wires.blood) looks for pairs of opposite edges along both axes. A worker [follows consistent peaks](../lib/wire-tracks.js) through short gaps and fits gently curving paths. At most twelve suggestions appear. The search can miss faint, short or sharply bending cables. Power lines and architectural edges sometimes have similar profiles. Inspect signs and neighboring wires before applying. The search runs locally with the existing color engine, without loading a neural network.
 
 **Snap to wires** applies to new strokes in Auto. Choose a 2–16 px brush and keep the cable inside the stroke. With Line or Freehand, release to center the path on a distinct dark or light wire. Turn snapping off for adjacent cables, tight corners or an exact straight line. The toggle leaves existing patches unchanged. Undo removes the entire new stroke.
 

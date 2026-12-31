@@ -85,7 +85,7 @@ export async function bundledRepairs(renderer,display,check) {
 // A real Tokyo night scene has thin cables in front of the neon signs.
 // These paths were traced by hand in the bundled 2560 × 1707 photograph.
 // There is no clean reference here. Measure local contrast along each line.
-export async function tokyoWires(renderer,display,check,checkSnap=false) {
+export async function tokyoWires(renderer,display,check,checkSnap=false,checkFind) {
   const image=await createImageBitmap(await fetch('../assets/photos/5.jpg').then(r=>r.blob()))
   const {width:w,height:h}=image
   renderer.setSource(image)
@@ -144,6 +144,7 @@ export async function tokyoWires(renderer,display,check,checkSnap=false) {
         fixed.every((v,i)=>v<plain[i]))
     }
   }
+  if(checkFind)await checkFind(image,wires,contrast,before)
   image.close()
 }
 

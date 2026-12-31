@@ -46,3 +46,21 @@
 @media(pointer:coarse){.wire-options button{min-height:36px;border-radius:18px}}
 #panel>#optics-panel #patch-snap{margin-block:6px}
 @media(pointer:coarse){.repair-keys{display:none}}
+
+#find-wires{width:100%;margin-top:8px;min-height:34px;font-size:12px}
+#wire-review{margin-top:10px;font-size:13px}
+.retouch:has(#wire-review)>:is(#find-wires,#remove-in-compose,.hint),
+#optics-panel:has(#wire-review)>:not(.retouch){display:none}
+#wire-review .row{gap:4px}
+#wire-review .primary{margin-left:auto;min-width:96px}
+#wire-review .wire-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(54px,1fr));gap:5px;margin:8px 0 12px}
+.wire-list label{display:flex;align-items:center;justify-content:center;gap:6px;min-height:34px;border:1px solid #414246;border-radius:7px;cursor:pointer}
+.wire-list input{margin:0}
+.wire-list label:has(:checked){color:var(--accent);background:#89dfd410;border-color:#89dfd46b}
+#optical-overlay .wire-candidate{stroke:var(--accent);fill:var(--accent);fill-opacity:.38;stroke-width:1.5}
+#optical-overlay .wire-number{
+  position:absolute;left:clamp(12px,var(--x),100% - 12px);top:clamp(12px,var(--y),100% - 12px);transform:translate(-50%,-50%);
+  padding:2px;min-width:22px;text-align:center;font-size:12px;font-weight:700;border-radius:20px;
+  color:var(--ink);background:var(--accent);box-shadow:0 0 0 1px #10232499
+}
+@media(pointer:coarse){.wire-list label,#wire-review button,#find-wires{min-height:40px}}

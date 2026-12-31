@@ -3,6 +3,7 @@ import {frameToSensor,guide,radiusScale,sensorToFrame} from '../lib/optics.js'
 import {$,clamp} from './shell.js'
 import {button} from './icons.js'
 import {slider} from './controls.js'
+import {wireFinder} from './wire-review.js'
 import {movePatch} from '../lib/patch.js'
 import {paintPatch,patchCursor,patchHint,patchOutline,patchPanel} from './patch.js'
 
@@ -75,6 +76,7 @@ export function opticsPanel(body,ctx) {
   }
   if(!direct)lensPanel(area,ctx,ctx.opticTool&&!spot&&!patch)
   const controls=area.querySelector('.repair-controls')
+  if(patch)wireFinder(area.querySelector('.retouch'),ctx,dimensions(ctx),limit,()=>showOptics(ctx))
   if(!current && (!patch||!heals.length)) {
     if(patch)patchPanel(controls,ctx,null,()=>showOptics(ctx))
     return
@@ -146,6 +148,7 @@ const line = ([x,y],[a,b]) => `<line x1="${100*x}" y1="${100*y}" x2="${100*a}" y
 
 export function showOptics(ctx,trace) {
   $('optical-overlay')?.remove()
+  if(ctx.compare&&ctx.wireReview)ctx.cancelSelection()
   if(!ctx.opticTool || ctx.compare) return
   const node=document.createElement('div')
   node.id='optical-overlay'
@@ -153,7 +156,12 @@ export function showOptics(ctx,trace) {
   let paths='',dots=''
   if(trace) paths=line(...trace)
   const patch=active(ctx,'patch')
-  if(active(ctx,'heal') || (patch&&!ctx.hidePatchPins)) {
+  if(patch&&ctx.wireReview){
+    for(const {mark,number,u,v} of ctx.wireReview){
+      paths+='<path class="wire-candidate" d="'+patchOutline(ctx,view,mark.path,mark.radius*maxRadius(ctx))+'"/>'
+      dots+='<span class="wire-number" style="--x:'+u*100+'%;--y:'+v*100+'%">'+number+'</span>'
+    }
+  }else if(active(ctx,'heal') || (patch&&!ctx.hidePatchPins)) {
     for(const [i,s] of ctx.s.heals.entries()) {
       if(patch!==!!s.path) continue
       const target=sensorToFrame(view,s.x,s.y)
@@ -175,10 +183,10 @@ export function showOptics(ctx,trace) {
       dots+=dot(target,'target')+dot(source,'source')
     }
   }
-  if(patch)paths+='<path class="patch-cursor"/><path class="patch-draft"/>'
+  if(patch&&!ctx.wireReview)paths+='<path class="patch-cursor"/><path class="patch-draft"/>'
   node.innerHTML='<svg viewBox="0 0 100 100" preserveAspectRatio="none">'+paths+'</svg>'+dots
   $('overlay').append(node)
-  if(patch)patchCursor(node,ctx,view,currentPatch(ctx))
+  if(patch&&!ctx.wireReview)patchCursor(node,ctx,view,currentPatch(ctx))
 }
 
 function guidedDrag(ctx,type,start,rect) {
@@ -213,7 +221,7 @@ function nearest(ctx,view,rect,start) {
 }
 
 export function opticalDrag(ctx,e,rect) {
-  if(ctx.compare) return
+  if(ctx.compare||ctx.wireReview) return
   const start=across(e,rect)
   const patch=active(ctx,'patch')
   if(!active(ctx,'heal')&&!patch) return guidedDrag(ctx,ctx.opticTool,start,rect)
