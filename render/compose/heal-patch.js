@@ -110,10 +110,10 @@ function overlay(box,pixels,holes,alpha,max){
 }
 
 export async function makeRepair(asset,mask,options,prepare){
-  const files=new Set([mask,asset])
+  const files=new Set(mask.crop?[asset]:[mask,asset])
   if(options?.protection)files.add(options.protection)
   const sources=await loadSources(files)
-  const source=sources.get(asset),selection=sources.get(mask)
+  const source=sources.get(asset),selection=mask.crop?mask:sources.get(mask)
   let choice,bounds
   if(options?.auto){
     const {autoFill}=await import('../../lib/compose/auto-fill.js')

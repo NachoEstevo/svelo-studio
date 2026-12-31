@@ -225,6 +225,7 @@ export async function openCompose(ctx,file){
   document.body.append(root)
   root.insertAdjacentHTML('afterend',busyBar())
   const s=workspace(ctx,root,lifecycle.signal)
+  const openRemoval=file==='remove-open'||file==='remove-quick'
   try{
     const ready=await s.run('Opening composition',async(signal,progress)=>{
       let warning=''
@@ -233,7 +234,7 @@ export async function openCompose(ctx,file){
       signal.throwIfAborted()
       let doc=s.storage?.doc
       if(!doc){
-        if(!file||file==='remove-open')doc=await quickRaw(s,signal)
+        if(!file||openRemoval)doc=await quickRaw(s,signal)
         doc??=createDocument(await developedLayer(ctx,ctx.photo,signal,progress))
       }
       await Promise.all([document.fonts.ready,prepare(s.sources,doc,signal)])
@@ -267,8 +268,8 @@ export async function openCompose(ctx,file){
     if(file==='title')s.command('title-example')
     if(file==='type')s.command('type-example')
     if(file==='remove')removeExample(s)
-    if(file==='remove-open'){
-      s.command('remove-open')
+    if(openRemoval){
+      s.command(file)
       if(s.storage?.doc)notify('Opened your saved composition. Check the photo layer before removing an object.')
       $('cp-retouch-photo')?.focus({preventScroll:true})
     }

@@ -147,3 +147,23 @@ test('Texture preserves exact 16-bit gradients',()=>{
   assert.deepEqual(patch,repair(photo,mask,{margin:3}))
   assert.deepEqual(pixel(patch,148,91),[1234+21*148,31249+7*91,37940+9*148+4*91,65535])
 })
+
+test('Quick brush tiles and full masks project to identical native pixels and feather',()=>{
+  for(const max of [255,65535]){
+    const photo=frame(227,153,(x,y)=>[x*max/256,y*max/256,(x+y)%127,max],max)
+    for(const [width,height] of [[227,153],[81,52],[380,310]]){
+      const crop={x:Math.floor(width*.6),y:Math.floor(height*.36),width:13,height:11}
+      const sample=(x,y)=>[55,55,55,(x+y)%5===0?31:x<2?32:255]
+      const tile=frame(crop.width,crop.height,sample)
+      const mask=frame(width,height,(x,y)=>{
+        const u=x-crop.x,v=y-crop.y
+        return u>=0&&v>=0&&u<crop.width&&v<crop.height?sample(u,v):[0,0,0,0]
+      })
+      const local={...tile,crop,width,height}
+      for(const margin of [0,3,9]){
+        const expected=repair(photo,mask,{margin})
+        assert.deepEqual(repair(photo,local,{margin}),expected)
+      }
+    }
+  }
+})

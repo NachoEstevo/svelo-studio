@@ -149,6 +149,22 @@ export async function createEngine(bytes) {
   }
 
   return {
+    // Borrow the existing scratch block for one local RGBA crop, the
+    // coverage image and the foreground/background distance fields.
+    brushOutline(pixels,mask,width,radius) {
+      const count=pixels.length/4,height=count/width
+      if(!(pixels instanceof Uint8ClampedArray)||!(mask instanceof Uint8ClampedArray)||
+          pixels.length!==mask.length||![width,height].every(n=>Number.isInteger(n)&&n>=5&&n<=512)||
+          !Number.isFinite(radius)||radius<=0||radius>512)throw RangeError('Invalid brush region.')
+      reserve(20*count)
+      const bytes=new Uint8Array(wasm.memory.buffer,input,8*count)
+      bytes.set(pixels)
+      bytes.set(mask,4*count)
+      const changed=wasm.brush_outline(input,4*count,input+4*count,4*count,width,radius,input+8*count,3*count)
+      if(changed<0)throw Error('Could not follow the edge of this brush stroke.')
+      if(changed)mask.set(bytes.subarray(4*count))
+      return changed
+    },
     cameraPlan: camera.solve,
     // The returned view borrows scratch memory until the next engine call.
     linearTile(pixels,stride,rect,tile,coordinates,matrix) {

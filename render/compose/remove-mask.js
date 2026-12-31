@@ -2,13 +2,14 @@
 // all pixels it covers, including thin strokes on a higher-resolution mask.
 function seeds(mask,{left,top,w,h,sx,sy,threshold},limit){
   const distance=new Uint8Array(w*h).fill(limit)
-  const x0=Math.max(0,Math.floor(left/sx)),x1=Math.min(mask.width,Math.ceil((left+w)/sx))
-  const y0=Math.max(0,Math.floor(top/sy)),y1=Math.min(mask.height,Math.ceil((top+h)/sy))
+  const {x:ox=0,y:oy=0,width:cols=mask.width,height:rows=mask.height}=mask.crop||{}
+  const x0=Math.max(ox,Math.floor(left/sx)),x1=Math.min(ox+cols,Math.ceil((left+w)/sx))
+  const y0=Math.max(oy,Math.floor(top/sy)),y1=Math.min(oy+rows,Math.ceil((top+h)/sy))
   for(let y=y0;y<y1;y++){
     // A protected cell can straddle the patch boundary.
     const start=Math.max(0,Math.floor(y*sy+1e-7)-top)
     const end=Math.min(h,Math.ceil((y+1)*sy-1e-7)-top)
-    const base=4*y*mask.width+3
+    const base=4*((y-oy)*cols-ox)+3
     for(let x=x0;x<x1;){
       if(mask.pixels[base+4*x]<threshold){x++;continue}
       const a=Math.max(0,Math.floor(x*sx+1e-7)-left)

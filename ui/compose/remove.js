@@ -1,7 +1,8 @@
 import {removalDraft} from '../../lib/compose/removal.js'
 import {canRetouch,previewRemoval} from '../../lib/compose/repair.js'
 import {removalSubject} from '../../lib/compose/remove-subject.js'
-import {shapeMask,combineMask,createMask,brush} from '../../lib/compose/selection.js'
+import {removalBrush} from './remove-brush.js'
+import {shapeMask,combineMask} from '../../lib/compose/selection.js'
 import {prepare,discardUnused} from './media.js'
 import {action} from './shell.js'
 import {hasAlternateWindow} from '../../lib/subject-box.js'
@@ -13,7 +14,7 @@ const fills={smooth:'Smooth',texture:'Texture',generate:'Generate'}
 const tab=(id,name,active)=>action('remove-'+id,name,'',name,active?'active':'')
 const editing=s=>s.tool==='retouch'&&s.prefs.patchMode==='remove'
 export const removing=s=>editing(s)&&canRetouch(s.doc)
-export const paintingRemoval=s=>removing(s)&&!s.removal?.preview&&['add','erase'].includes(s.prefs.removeTool)
+export const paintingRemoval=s=>removing(s)&&!s.removal?.preview&&['quick','add','erase'].includes(s.prefs.removeTool)
 
 export function enterRemove(s){
   s.retouch.release()
@@ -50,11 +51,15 @@ export function removePanel(s,range){
   const alternate=tool==='object'&&d?.prompt?.box&&(!d.prompt.square||d.canUndo)&&
     hasAlternateWindow(d.prompt.box,d.mask.width,d.mask.height)
   const touch=matchMedia('(pointer: coarse)').matches
-  const hint=tool==='object'?(touch?'Tap':'Click')+' a small object or draw a box around it. A new box replaces the selection.':
+  const hint=tool==='quick'?'Paint over one small object, including its edges. Release to preview the repair.':
+    tool==='object'?(touch?'Tap':'Click')+' a small object or draw a box around it. A new box replaces the selection.':
     tool==='lasso'?'Draw around the object. Each loop adds to the selection.':
     tool==='erase'?'Brush over people or details to protect them, even inside the margin. '+(touch?'Tap Add to select more.':'Hold Alt or Option to add.'):
     'Paint over the object and its shadow. '+(touch?'Tap Erase to trim the selection.':'Hold Alt or Option to erase.')
-  return `<div class="cp-tabs cp-brush-tabs cp-remove-tools">
+  const quick=d?.mask?'':`<div class="cp-tabs cp-brush-tabs">
+    ${action('remove-quick','Quick brush, fit edges and preview on release','brush','Quick brush',tool==='quick'?'active':'')}
+  </div>`
+  return `${quick}<div class="cp-tabs cp-brush-tabs cp-remove-tools">
       ${Object.entries(tools).map(([id,name])=>tab(id,name,tool===id)).join('')}
     </div>
     ${paintingRemoval(s)?range(p,'removeSize',2,240,' px',1,true):''}
@@ -68,9 +73,9 @@ export function removePanel(s,range){
     <p>Margin covers faint edges.${d?.mask?' Auto fill reads the surroundings. Preview starts with Smooth.':''}</p>`
 }
 
-function mark(s,mask,prompt,protection){
+function mark(s,mask,prompt,protection,local){
   s.removal??=removalDraft()
-  s.removal.mark(mask,prompt,protection)
+  s.removal.mark(mask,prompt,protection,local)
   s.refresh()
 }
 
@@ -172,7 +177,7 @@ function finish(s,apply){
   restoreView(s)
   s.removal=null
   d.dispose()
-  s.prefs.removeTool='object'
+  s.prefs.removeTool=d.quick?'quick':'object'
   if(apply)return s.change(d.preview,'Remove object')
   discardUnused(s.sources,s.doc)
   s.refresh()
@@ -180,9 +185,10 @@ function finish(s,apply){
 
 export function removalCommand(s,cmd){
   const d=s.removal
-  if(cmd==='remove-open'){
+  if(cmd==='remove-open'||cmd==='remove-quick'&&!editing(s)){
     if(s.focus)s.command('focus')
     enterRemove(s)
+    if(cmd==='remove-quick')s.prefs.removeTool='quick'
     return s.setTool('retouch')
   }
   const key=cmd.slice(7)
@@ -203,7 +209,7 @@ export function removalCommand(s,cmd){
     }
     return
   }
-  if(Object.hasOwn(tools,key)){
+  if(Object.hasOwn(tools,key)||key==='quick'&&!d?.mask){
     s.prefs.removeTool=key
     return s.refresh()
   }
@@ -217,6 +223,7 @@ export function removalCommand(s,cmd){
   if(d&&(cmd==='undo'||cmd==='redo')){
     return s.run('Restoring selection',async signal=>{
       const warning=await d.step(cmd,signal)
+      if(d.mask&&s.prefs.removeTool==='quick')s.prefs.removeTool='add'
       s.refresh()
       if(warning)notify(warning)
     })
@@ -227,35 +234,14 @@ export function removeGesture(s,first,screen,e,toLocal,trace){
   const d=s.removal,l=s.layer,tool=s.prefs.removeTool
   if(d?.preview)return
   const changed=()=>s.layer.id!==l.id||!removing(s)
-  if(paintingRemoval(s)){
-    const erase=(tool==='erase')!==e.altKey
-    if(erase&&!d?.mask)return notify('Mark the object before erasing part of the selection.')
-    const mask=d?.mask?combineMask(null,d.mask):createMask(l.width,l.height,false,true)
-    const shield=d?.protection?combineMask(null,d.protection):erase?createMask(mask.width,mask.height,false,true):null
-    const radius=s.prefs.removeSize*.5*mask.width/(l.width*l.scale*s.board.view.k)
-    let last=first
-    function draw(to){
-      brush(mask,last,to,{radius,erase,hardness:1})
-      if(shield)brush(shield,last,to,{radius,erase:!erase,hardness:1})
-      last=to
-      s.removeShield=shield
-      s.removeBrush=mask
-      s.board.paint()
+  if(paintingRemoval(s))return removalBrush(s,first,e.altKey,toLocal,changed,(mask,shield,quick,local)=>{
+    if(quick)s.prefs.removeTool='add'
+    mark(s,mask,null,shield,local)
+    if(quick){
+      s.removal.quick=true
+      return preview(s,'auto')
     }
-    draw(first)
-    return {
-      update:p=>draw(toLocal(p)),
-      finish(cancel){
-        s.removeShield=s.removeBrush=null
-        if(cancel||changed()){
-          mask.width=mask.height=0
-          if(shield)shield.width=shield.height=0
-          return
-        }
-        mark(s,mask,null,shield)
-      }
-    }
-  }
+  })
   const path=[first],points=[screen],lasso=tool==='lasso'
   return {
     update(p,position){

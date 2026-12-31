@@ -1,0 +1,88 @@
+namespace color
+
+// The brush center is a foreground scribble. Pixels outside the stroke are
+// known background. A path costs its strongest color edge plus a small
+// distance penalty, so the nearest similar patch wins across a soft edge.
+@inline
+priv fn brush_step(pixels: [u8], i: u64, j: u64, mut cost: [f32], size: u64) {
+    let a = 4*i
+    let b = 4*j
+    let r = (pixels[a].to_f32()-pixels[b].to_f32()).abs()
+    let g = (pixels[a+1].to_f32()-pixels[b+1].to_f32()).abs()
+    let blue = (pixels[a+2].to_f32()-pixels[b+2].to_f32()).abs()
+    let edge = (r+g+blue+r.max(g).max(blue))*0.25
+    cost[i] = cost[i].min(cost[j].max(edge)+1.0)
+    cost[size+i] = cost[size+i].min(cost[size+j].max(edge)+1.0)
+    cost[2*size+i] = cost[2*size+i].min(cost[2*size+j]+1.0)
+}
+
+// Work on a bounded local crop. A flat or ambiguous background retains
+// the entire brush footprint. Never grow beyond the user's stroke.
+@export("brush_outline")
+pub fn brush_outline(pixels: [u8], mut brush: [u8], width: u32, radius: f32, mut cost: [f32]) -> i32 {
+    let w = width.to_u64()
+    let size = pixels.len()/4
+    if w < 5 || w > 512 || size%w != 0 || size/w < 5 || size/w > 512 ||
+        size*4 != pixels.len() || brush.len() != pixels.len() || cost.len() < 3*size ||
+        !(radius > 0.0 && radius <= 512.0) { return -1 }
+    if radius < 2.5 { return 0 }
+    let count: u64 = 0
+    for i in 0..size {
+        if pixels[4*i+3] < 245 { return 0 }
+        let inside = brush[4*i+3] >= 32
+        if inside { count += 1 }
+        cost[2*size+i] = if inside { 999.0 } else { 0.0 }
+    }
+    if count < 20 || count == size { return 0 }
+    for pass in 0..2 {
+        for k in 0..size {
+            let i = if pass == 0 { k } else { size-1-k }
+            let p = 2*size+i
+            if k%w > 0 {
+                let a = if pass == 0 { p-1 } else { p+1 }
+                cost[p] = cost[p].min(cost[a]+1.0)
+            }
+            if k >= w {
+                let b = if pass == 0 { p-w } else { p+w }
+                cost[p] = cost[p].min(cost[b]+1.0)
+            }
+        }
+    }
+    let core = (radius*0.56).max(2.0)
+    let seeds: u64 = 0
+    for i in 0..size {
+        let d = cost[2*size+i]
+        cost[i] = if d == 0.0 { 0.0 } else { 999.0 }
+        cost[size+i] = if d >= core { 0.0 } else { 999.0 }
+        // Once the seeds are known, reuse the depth map for the cost
+        // from the same seeds without color. Distance alone is not an edge.
+        cost[2*size+i] = cost[size+i]
+        if d >= core { seeds += 1 }
+    }
+    if seeds == 0 { return 0 }
+    for pass in 0..4 {
+        let forward = pass%2 == 0
+        for k in 0..size {
+            let i = if forward { k } else { size-1-k }
+            if cost[i] == 0.0 { continue }
+            if k%w > 0 {
+                let j = if forward { i-1 } else { i+1 }
+                brush_step(pixels,i,j,mut cost,size)
+            }
+            if k >= w {
+                let j = if forward { i-w } else { i+w }
+                brush_step(pixels,i,j,mut cost,size)
+            }
+        }
+    }
+    let removed: i32 = 0
+    for i in 0..size {
+        let back = cost[i]
+        let front = cost[size+i]
+        if back > 0.0 && back < 34.0 && front > (back*1.4+10.0).max(cost[2*size+i]+2.0) {
+            brush[4*i+3] = 0
+            removed += 1
+        }
+    }
+    removed
+}

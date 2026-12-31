@@ -5,7 +5,9 @@ import {keys,toolNames,isSelection,supportsMask} from './shell.js'
 
 export function composeSearch(s){
   const items=[]
-  if(canRetouch(s.doc))items.push({label:'Remove object',tags:'retouch heal delete distraction quitar objeto',run:()=>s.command('remove-open')})
+  if(canRetouch(s.doc))items.push(
+    {label:'Remove object',tags:'retouch heal delete distraction quitar objeto',run:()=>s.command('remove-open')},
+    {label:'Quick brush',tags:'remove small object quick brush pincel rápido',run:()=>s.command('remove-quick')})
   const repair=canRepair(s.doc)&&isSelection(s.tool)
   for(const [key,id] of Object.entries(keys)){
     if(id==='subject'&&!s.layer.locked&&supportsMask(s.layer,'brush')){

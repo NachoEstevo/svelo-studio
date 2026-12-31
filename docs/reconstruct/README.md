@@ -1,6 +1,6 @@
 # Local background reconstruction
 
-Enter from **Develop → Retouch → Remove in Compose** or **Compose → Retouch → Remove**. Select a distraction, include its shadow, then choose **Preview → Generate**. Compare against **Smooth** for flat areas and **Texture** for dense detail. The Misty Forest [example](https://svelo.nachoestevo.com/?example=remove) starts with Generate. **Apply** stores an independent 16-bit repair layer. Switching fills reuses the draft, and refining the selection discards the cached results.
+Enter from **Develop → Retouch → Remove in Compose** or **Compose → Retouch → Remove**. [Quick brush](brush.md) fits a single stroke to a small object and runs Auto fill on release. For a manual preview, select a distraction with Object or Lasso, include its shadow, then choose **Preview → Generate**. Compare against **Smooth** for flat areas and **Texture** for dense detail. The Misty Forest [example](https://svelo.nachoestevo.com/?example=remove) starts with Generate. **Apply** stores an independent 16-bit repair layer. Switching fills reuses the draft, and refining the selection discards the cached results.
 
 See the [440-photo comparison](refinement.md), the [300-photo comparison](texture.md) and the [initial perspective checks](geometry.md). The model predicts a plausible continuation. It has no knowledge of the hidden scene. Inspect faces, lettering, railings, brickwork and intersecting objects at full resolution. A box may miss a limb, a bag or a shadow. Add or erase mask pixels before applying. For fine wires, start with Patch.
 

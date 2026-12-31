@@ -55,8 +55,9 @@ export function developSearch(ctx){
       items.push({label:labels[id],tags:label+' '+id,run:()=>reveal(name,`:is(${cls}) input[type=range]`)})
     }
   }
-  if(!$('compose-open').disabled)items.push({label:'Remove in Compose',tags:'remove object retouch erase borrar quitar objeto',
-    run:()=>ctx.compose('remove-open')})
+  if(!$('compose-open').disabled)items.push(
+    {label:'Remove in Compose',tags:'remove object retouch erase borrar quitar objeto',run:()=>ctx.compose('remove-open')},
+    {label:'Quick brush in Compose',tags:'remove small object quick brush pincel rápido',run:()=>ctx.compose('remove-quick')})
   for(const [id,label,key,tags] of [
     ['patch-tool','Patch',null,'clone heal retouch erase eraser remove object wire cable borrar objeto'],
     ['repair-tool','Spot repair',null,'heal retouch erase remove blemish dust borrar mancha']
