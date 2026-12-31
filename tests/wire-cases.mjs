@@ -44,10 +44,11 @@ export function addCables(ctx,id,tree){
 }
 
 // One-to-one assignment. A single wide suggestion cannot claim a pair.
-// The distance threshold is smaller than half the closest pair spacing.
-export function scoreCables(ctx,spans,marks){
+// The synthetic test uses less than half the closest pair spacing.
+// Hand traces allow two pixels for annotation uncertainty.
+export function scoreCables(ctx,spans,marks,tolerance=1.25){
   const {width:w,height:h}=ctx.canvas
-  ctx.lineWidth=2.5
+  ctx.lineWidth=2*tolerance
   ctx.lineCap=ctx.lineJoin='round'
   const paths=marks.map(mark=>{
     const path=new Path2D()
