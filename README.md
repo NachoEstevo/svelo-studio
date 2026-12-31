@@ -24,7 +24,7 @@
 1. Choose **Try sample photos** to open **Fitz Roy** with its reversible *Andean light* edit. Importing your own photos hides samples from the filmstrip. Choose **Show samples** in the filename menu to bring them back.
 2. Choose **Edit**. Click **Auto** for a starting exposure, then drag sliders or type exact values. Double-click a label to reset its control. Hold the backslash key to see the original with the current framing.
 3. Press **I** and click a point. The inspector compares RGB, Lab and ΔE₀₀ before and after editing. Shift-click to move the sample. Use the eyedropper beside **Color** to neutralize a gray area.
-4. Choose **Crop** to reframe, rotate, flip or straighten. Use [Optics & repair](docs/optics.md) to fix distortion, guide verticals, align color fringes and repair spots. Choose **Retouch** beside **Auto** or press **Q**. Try **Wire preset** for a straight cable or trace a curve with **Freehand**. Try **Heal** or **Clone** with an Alt-clicked source for precise details.
+4. Choose **Crop** to reframe, rotate, flip or straighten. Use [Optics & repair](docs/optics.md) to fix distortion, guide verticals, align color fringes and repair spots. Choose **Retouch** beside **Auto** or press **Q**. Try **Find wires** first. For a missed cable, choose **Wire preset** and drag from one end to the other. Try **Heal** or **Clone** with an Alt-clicked source for precise details.
 5. Press **B** to search, filter by stars, sync a look or [export a selection](docs/project.md#export-a-shoot). Choose a naming pattern, check output sizes and [download a ZIP](docs/batch-zip.md). Large shoots stream to temporary browser storage when available. To move the edits, select at least two photos and click [Save shoot](docs/shoot.md). Keep the originals and any external DCPs with the file. Each photo keeps its crop, masks, repairs, history and rating.
 6. Press **⌘ S** to open [Projects](docs/project.md). Save one photo with its original, history and LUTs, save a sidecar for the exact original, or set a local recovery point. Reopening creates a separate copy.
 
@@ -112,7 +112,7 @@ Choose **Masks → Sky → Replace sky**. Drag one of four skies into place or a
 
 ![A split view of the Shinjuku signs before and after removing three overhead wires](docs/images/patch-examples.jpg)
 
-In Develop, choose **Line** for a straight cable, **Freehand** for a curve or click once for a small spot. Use **[** and **]** to set the width just beyond the edges. For a 3 px wire, [try 5–6 px](docs/optics.md#choosing-a-brush-width). **Auto** samples the surroundings. If a wire crosses a repeating pattern, try **Heal** or **Clone** and Alt-click a matching source. Each photo holds up to 16 repairs. [See the controls, tests and limitations](docs/optics.md).
+In Develop, [**Wire preset**](docs/reconstruct/wire-preset.md) can follow a hanging cable from a single straight drag. It fits the curve and width where both ends are clear. Choose **Freehand** for a sharp turn or click once for a small spot. Use **[** and **]** to set the width just beyond the edges. For a 3 px wire, [try 5–6 px](docs/optics.md#choosing-a-brush-width). **Auto** samples the surroundings. If a wire crosses a repeating pattern, try **Heal** or **Clone** and Alt-click a matching source. Each photo holds up to 16 repairs. [See the controls, tests and limitations](docs/optics.md).
 
 ## Deliver a photo
 

@@ -12,8 +12,8 @@ Try the [Tokyo wire repair example](https://svelo.nachoestevo.com/?example=patch
 
 For a speck or small object, choose **Auto** and tap or paint over it. For an object with an irregular silhouette, try [Remove in Compose](compose.md#remove-an-object). To draw a cable yourself, follow these steps.
 
-1. Press **Q** to open **Retouch → Patch** and leave **Auto** on. **Wire preset** starts a new 8 px line with snapping enabled. It leaves existing repairs alone. Zoom to 100% to check the edges. Hold Space and drag to pan while zoomed in.
-2. Set **Width (px)** a little wider than the mark. Width uses the original photo's pixels. For a wire about 3 px wide, try 5–6 px first. Press **[** to shrink it or **]** to enlarge it. Trace the wire with **Freehand**, drag between its ends with **Line**, or tap a blemish. Release to apply the correction.
+1. Press **Q** to open **Retouch → Patch** and leave **Auto** on. Choose [**Wire preset**](reconstruct/wire-preset.md). Drag between the two ends of a span and release. Svelo starts with an 8 px line and can fit a thinner, curved path. Look at the full result at 100%. Hold Space and drag to pan.
+2. To keep a fixed width, set **Width (px)** a little wider than the mark. Width uses the original photo's pixels. For a wire about 3 px wide, try 5–6 px first. Press **[** to shrink it or **]** to enlarge it. Trace the wire with **Freehand**, drag between its ends with **Line**, or tap a blemish. Release to apply the correction.
 3. Drag the white pin to reposition the patch. Adjust **Feather** to soften the edge and **Opacity** to bring back some of the original. Clear **Pins** to inspect the image or place a second stroke close to the first.
 4. Draw again to add another repair with the same settings. To change the brush without modifying the selected patch, choose **New patch** in the repair menu. Each stroke is one undo step. Use the eye to bypass a repair or the trash button to delete it. **Done** or Escape hides the controls.
 
@@ -29,7 +29,9 @@ Auto compares strips on opposite sides of the stroke along nine directions. It l
 
 At most twelve suggestions appear. The search can miss faint, short or sharply bending cables. Power lines and architectural edges sometimes have similar profiles. Inspect signs and neighboring wires before applying. The search runs locally with the existing color engine, without loading a neural network.
 
-**Snap to wires** applies to new strokes in Auto. Choose a 2–16 px brush and keep the cable inside the stroke. With Line or Freehand, release to center the path on a distinct dark or light wire. Turn snapping off for adjacent cables, tight corners or an exact straight line. The toggle leaves existing patches unchanged. Undo removes the entire new stroke.
+The preset tests arcs in a narrow strip around the line. It checks support at both ends and looks for a competing parallel wire. If the curve is uncertain, it tries local centering and keeps the chosen brush width. A manual width change, Freehand, a different patch mode or switching off Snap disables automatic width fitting. Choose **Wire preset** again to restore it.
+
+**Snap to wires** applies to new strokes in Auto. Choose a 2–16 px brush and keep the cable inside the stroke. With Line or Freehand, release to center the path on a distinct dark or light wire. For adjacent cables, try one preset drag per line. Turn snapping off to follow a tight corner manually or to keep an exact straight line. The toggle leaves existing patches unchanged. Undo removes the entire new stroke.
 
 Snapping checks up to 96 cross-sections of the original. It accounts for gradual changes in brightness and checks that neighboring sections agree on the cable’s position. It can bridge up to five missing sections between consistent detections. Longer gaps and transparent areas keep the original trace. Short marks, uncertain signals and unfinished RAW previews keep the drawn path. The adjusted path uses the same project format as any other patch.
 
@@ -82,7 +84,7 @@ All 224 frames improved over Snap off in each browser. Compared with the previou
 
 On the real Tokyo cables, the test moves each hand trace up and down 2 px with an 8 px brush. After snapping, each trace averaged less than 0.6 px from the hand reference. Local contrast ranged from 31–46 levels with Snap off, 4.2–7.9 with the previous detector and 3.4–5.9 with the updated detector. The original hand traces stayed unchanged. There is no clean reference for this photograph.
 
-The detector copies one small rectangle per cross-section when reading a JPEG. In 35 warm measurements on the Tokyo JPEG with a 10 px brush, median detection time fell from 1.9 to 0.3 ms in Chrome and from 22 to 3 ms in WebKit. These local timings exclude decoding and rendering.
+The fixed-width centering pass copies one small rectangle per cross-section when reading a JPEG. In 35 warm measurements on the Tokyo JPEG with a 10 px brush, median detection time fell from 1.9 to 0.3 ms in Chrome and from 22 to 3 ms in WebKit. These local timings exclude decoding and rendering.
 
 ### Auto repair
 

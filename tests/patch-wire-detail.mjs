@@ -12,15 +12,33 @@ import {prepareGestures} from './wire-gestures.mjs'
 const guided=process.env.WIRE_PRESET==='1'
 const {PORT,REPAIR_COCO,PLAYWRIGHT,STREET_OUTPUT}=process.env
 const engine=process.argv[2]||'chrome',split=process.argv[3]
+const foliageOnly=split==='foliage'
 assert.ok(REPAIR_COCO&&['chrome','webkit'].includes(engine))
 const trees=new Map(foliage.map(([id,...box])=>[id,box]))
 assert.equal(trees.size,foliage.length)
 const groups=Object.entries(samples)
 const ids=groups.flatMap(([,rows])=>rows.map(r=>r[0]))
 assert.ok(foliage.every(([id])=>ids.includes(id)))
-if(split)assert.ok(Object.hasOwn(samples,split))
+if(split&&!foliageOnly)assert.ok(Object.hasOwn(samples,split))
 const origin='http://127.0.0.1:'+Number(PORT||4173)
 const {chromium,webkit}=createRequire(import.meta.url)(PLAYWRIGHT||'playwright')
+
+// A full-span hit can still miss the difficult part inside the branches.
+// Sample both centerlines about once per pixel within the original circle.
+function inFoliage(spans,[cx,cy,radius]){
+  return spans.filter(s=>s.kind==='cross').map(span=>{
+    const points=[]
+    for(let j=1;j<span.points.length;j++){
+      const [x,y]=span.points[j-1],[a,b]=span.points[j]
+      const n=Math.ceil(Math.hypot(a-x,b-y))
+      for(let k=0;k<n;k++){
+        const u=x+(a-x)*k/n,v=y+(b-y)*k/n
+        if((u-cx)**2+(v-cy)**2<=radius**2)points.push([u,v])
+      }
+    }
+    return {points}
+  })
+}
 
 async function measure({id,tree}){
   const {findWires}=await import('/lib/find-wires.js')
@@ -47,7 +65,8 @@ async function measure({id,tree}){
   const coverage=window.scoreCables(ctx,spans,marks)
   window.renderer.setSource(canvas)
   const dirty=frame([]),result=frame(marks)
-  let before=0,after=0,outside=0,leafBefore=0,leafAfter=0
+  const local=tree?window.scoreCables(ctx,window.inFoliage(spans,tree),marks):null
+  let before=0,after=0,outside=0,leafBefore=0,leafAfter=0,coreBefore=0,coreAfter=0
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     const k=4*(y*w+x)
     const dist=frame=>Math.abs(frame[k]-clean[k])+Math.abs(frame[k+1]-clean[k+1])+Math.abs(frame[k+2]-clean[k+2])
@@ -58,14 +77,19 @@ async function measure({id,tree}){
     if(tree&&(x-tree[0])**2+(y-tree[1])**2<=tree[2]**2){
       leafBefore+=a
       leafAfter+=b
+      if((x+.5-tree[0])**2+(y+.5-tree[1])**2<=8**2){
+        coreBefore+=a
+        coreAfter+=b
+      }
     }
   }
-  return {id,coverage,marks:marks.length,before,after,outside,leafBefore,leafAfter,ms}
+  return {id,coverage,marks:marks.length,before,after,outside,leafBefore,leafAfter,local,coreBefore,coreAfter,ms}
 }
 
 function report(label,rows){
   const sum=f=>rows.reduce((s,p)=>s+Number(f(p)),0)
   const hits=rows.map(r=>r.coverage.map(v=>v>=.75))
+  const local=rows.filter(r=>r.local).map(r=>r.local.filter(v=>v>=.75).length)
   const n=i=>hits.filter(p=>p[i]).length
   const ratio=(a,b)=>+(100*(1-sum(r=>r[b])/sum(r=>r[a]))).toFixed(2)
   const q=p=>+rows.map(r=>r.ms).sort((a,b)=>a-b)[Math.ceil(p*rows.length)-1].toFixed(2)
@@ -73,7 +97,9 @@ function report(label,rows){
     both:hits.filter(p=>p[2]&&p[3]).length,thin:n(4),suggestions:sum(r=>r.marks),
     better:sum(r=>r.after<r.before),worse:sum(r=>r.after>r.before),reduction:ratio('before','after'),
     outside:+(100*sum(r=>r.outside)/sum(r=>r.before)).toFixed(2),
-    foliage:sum(r=>r.leafBefore>0),leafReduction:ratio('leafBefore','leafAfter'),ms:[q(.5),q(.95)]}))
+    foliage:local.length,leafReduction:ratio('leafBefore','leafAfter'),ms:[q(.5),q(.95)],
+    localHits:local.reduce((a,b)=>a+b,0),localBoth:local.filter(n=>n===2).length,
+    coreReduction:ratio('coreBefore','coreAfter')}))
 }
 const browser=engine==='chrome'?await chromium.launch({channel:engine}):await webkit.launch()
 try{
@@ -83,7 +109,7 @@ try{
     const id=new URL(route.request().url()).pathname.split('/').at(-1)
     return route.fulfill({path:join(REPAIR_COCO,id.padStart(12,'0')+'.jpg')})
   })
-  for(const f of [addCables,scoreCables])await page.addScriptTag({content:'window.'+f.name+'='+f.toString()})
+  for(const f of [addCables,scoreCables,inFoliage])await page.addScriptTag({content:'window.'+f.name+'='+f.toString()})
   await page.evaluate(async()=>{
     const {createRenderer}=await import('/render/index.js')
     window.display=document.createElement('canvas')
@@ -92,15 +118,19 @@ try{
   if(guided)await page.evaluate(prepareGestures)
   const rows=[]
   for(const [group,entries] of groups){
-    if(split&&split!==group)continue
+    if(split&&!foliageOnly&&split!==group)continue
+    const start=rows.length
     for(const [id] of entries){
       const tree=trees.get(id)
+      if(foliageOnly&&!tree)continue
       const row=await page.evaluate(measure,{id,tree})
       assert.ok(row.before>0&&(!tree||row.leafBefore>0))
+      if(tree)assert.ok(row.coreBefore>0&&row.local.length===2&&row.local.every(Number.isFinite))
       rows.push({...row,group})
     }
-    report(group,rows.slice(-entries.length))
+    if(rows.length>start)report(group,rows.slice(start))
   }
+  if(foliageOnly)assert.equal(rows.length,trees.size)
   report('all',rows)
   if(!split)report('outside dev',rows.slice(samples.dev.length))
   const prefix=guided?'guided-':'detail-'

@@ -41,11 +41,11 @@ export function opticsPanel(body,ctx) {
   }
   if(index>=0)ctx.healIndex=index
   const current=heals[index]
-  let hint=patch?patchHint(ctx,current):spot?
+  const hint=patch?patchHint(ctx,current):spot?
     'Tap a blemish or drag from it to clean texture. Move either pin to refine.':
     'Use Spot for dust or Patch to paint over wires and small distractions.'
   const resizable=patch?(!current||ctx.patchSource!==current):spot&&current
-  if(!direct&&resizable)hint+=' Alt/Option + scroll to resize.'
+  const resizeHint=!direct&&resizable?' Alt/Option + scroll to resize.':''
   const area=document.createElement('div')
   area.id='optics-panel'
   body.append(area)
@@ -60,7 +60,7 @@ export function opticsPanel(body,ctx) {
       ${button('patch-tool','Toggle patch tool',patch?'check':'brush',patch?'Done':'Patch',patch?'primary':'outline',15)}
     </div>`}
     ${direct?button('remove-in-compose','Remove in Compose','layers','Remove in Compose','outline',15):''}
-    <p class="hint">${hint}</p>
+    <p class="hint">${hint}${resizeHint}</p>
     <div class="repair-controls"></div>
     ${direct&&resizable?'<p class="hint repair-keys">Resize with [ ] or Alt/Option + scroll. Hold Space and drag to pan when zoomed.</p>':''}
     </div>`
@@ -76,11 +76,18 @@ export function opticsPanel(body,ctx) {
   }
   if(!direct)lensPanel(area,ctx,ctx.opticTool&&!spot&&!patch)
   const controls=area.querySelector('.repair-controls')
-  if(patch)wireFinder(area.querySelector('.retouch'),ctx,dimensions(ctx),limit,()=>showOptics(ctx))
-  if(!current && (!patch||!heals.length)) {
-    if(patch)patchPanel(controls,ctx,null,()=>showOptics(ctx))
-    return
+  function mountPatchControls(){
+    const help=area.querySelector('.retouch > .hint')
+    const sync=()=>{
+      controls.querySelector('#wire-preset')?.setAttribute('aria-pressed',!!ctx.wirePreset)
+      const text=patchHint(ctx,current)+resizeHint
+      if(help.textContent!==text)help.textContent=text
+    }
+    patchPanel(controls,ctx,current,()=>{sync();showOptics(ctx)})
+    sync()
   }
+  if(patch)wireFinder(area.querySelector('.retouch'),ctx,dimensions(ctx),limit,()=>showOptics(ctx))
+  if(!current&&(!patch||!heals.length))return patch&&mountPatchControls()
   controls.innerHTML=`<div class="row">
     <select id="repair-select" aria-label="Repair selection">${patch?'<option value="-1">New patch</option>':''}${heals.map((s,i)=>'<option value="'+i+'">'+(s.path?'Patch ':'Spot ')+(i+1)+' of '+heals.length+'</option>').join('')}</select>
     ${current?button('repair-eye',current.enabled?'Hide repair':'Show repair',current.enabled?'eye':'hide','','',17)+
@@ -94,7 +101,7 @@ export function opticsPanel(body,ctx) {
     ctx.patchSource=null
     ctx.refresh()
   }
-  if(!current)return patchPanel(controls,ctx,null,()=>showOptics(ctx))
+  if(!current)return mountPatchControls()
   controls.querySelector('#repair-eye').onclick=()=>{
     current.enabled=!current.enabled
     ctx.commit(current.enabled?'Show repair':'Hide repair')
@@ -106,7 +113,7 @@ export function opticsPanel(body,ctx) {
     ctx.commit('Delete repair')
     ctx.refresh()
   }
-  if(current.path)return patch&&patchPanel(controls,ctx,current,()=>showOptics(ctx))
+  if(current.path)return patch&&mountPatchControls()
   for(const [key,name,reset] of [['radius','Size',18],['feather','Feather',40],['match','Match light',75],['opacity','Opacity',100]]) {
     slider(controls,ctx,current,key,{name,label:'Repair · '+name,wheelWidth:spot&&key==='radius',reset,range:[key==='radius'?1:0,100],onInput:()=>showOptics(ctx)})
   }
