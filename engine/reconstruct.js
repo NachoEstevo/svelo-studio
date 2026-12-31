@@ -106,9 +106,12 @@ export async function reconstructionEngine(bytes) {
       if(status<0)throw Error('Invalid reconstruction geometry.')
     }
     new Float32Array(wasm.memory.buffer,ptr,1024).set(prob)
+    // Column links, cached boundaries and one native luma row share the
+    // idle projection buffer. The last row is optional for older engines.
+    const cache=ptr+4096+w*8,entries=13*(w+1)
     if(!wasm.anchor_surfaces(pixels,deep?0:length,pixels,deep?length:0,mask,length/4,width,
       x,y,w,h,grid,width+height,ptr,1024,ptr+4096,w*2,
-      ptr+4096+w*8,13*(w+1),variation==='detail'?1.22:variation==='soft'?.48:1))throw Error('Invalid reconstruction surfaces.')
+      cache,entries,variation==='detail'?1.22:variation==='soft'?.48:1,cache+4*entries,w))throw Error('Invalid reconstruction surfaces.')
   }
   return {pack,unpack,geometry,...matchWorkspace(wasm,MAX_SIDE)}
 }

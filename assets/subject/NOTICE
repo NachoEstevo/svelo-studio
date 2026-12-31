@@ -47,4 +47,4 @@ Svelo local reconstruction model
 Original Svelo RGB generator and four-class context branch trained on synthetic scenes.
 See docs/reconstruct/README.md for the training and evaluation protocol.
 reconstruct.tflite
-SHA-256 84b507a672f7fdda75997ddea7323016452bbdc4de6abb92202352a2f9ccb508
+SHA-256 f70bd409416172e1a5740b78e05fb9a1002c7d825850358efd34ea989cdbbb91

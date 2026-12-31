@@ -13,7 +13,7 @@ See the [300-photo comparison](texture.md) and the [initial perspective checks](
 - Blood projects the prediction back into the native crop. At native resolution, Generate compares seven-line profiles on opposite sides of the missing area and continues matching edges along their estimated slope. When colors disagree it relies more on the neural estimate. Three intact pixels between runs are enough to stop the bridge.
 - [Blood scores candidate patches](../../engine/src/match.blood) against the prediction, the visible boundary and previously filled overlaps. The search favors aligned patches and compares up to 48 additional stratified samples per cell, down from 165. A donor from an unlikely class pays a penalty proportional to the difference from the most likely target class. A donor with less than 40% confidence or a lead under five percentage points keeps its visual score. A lower bound on the remaining error rejects weak matches early. Only intact donors can supply color and grain. The worker copies the crop once for random access in WASM, up to 22.9 MiB for a 1,732 × 1,732 16-bit RGBA crop. The worker releases its heaps after the repair.
 - [Blood blends each donor](../../engine/src/blend.blood) with the prediction and tracks overlaps in the same crop. The [perspective pass](../../engine/src/geometry.blood) checks upright and horizontal structures independently. A family of compatible edges can guide a converging pattern. A strong isolated edge supports a narrower correction. A gap between separate runs suppresses projection on that scanline.
-- [At each boundary](../../engine/src/surfaces.blood), opposing colors have more influence when they agree and the prediction favors a manufactured surface. This fades between 12 and 24 pixels inside each run. Interior texture comes from the earlier pass. Separate runs use their own visible boundaries.
+- [At each boundary](../../engine/src/surfaces.blood), opposing colors have more influence when they agree and the prediction favors a manufactured surface. This fades between 12 and 24 pixels inside each run. Interior texture comes from the earlier pass. Separate runs use their own visible boundaries. A change along a projected edge weakens its continuation. One row of luminance keeps the original high-frequency residual from the donor patches. A bounded fraction returns equally to all three channels inside the selection.
 - The padded region must fit 1,200 pixels on each axis and leave three clean pixels beyond the nonzero feather. The selection with feather may cover up to 500,000 pixels or 20% of the source, whichever is smaller. Use an opaque, unlocked photo layer. High-resolution sources still incur decode and encoding costs.
 - The model is trained for local inpainting. It cannot follow text prompts, recognize a particular building or guarantee the geometry of a missing object.
 
@@ -22,6 +22,8 @@ See the [300-photo comparison](texture.md) and the [initial perspective checks](
 The RGB network was trained from scratch with 12,288 procedurally drawn scenes and 8,192 masks. Structures include road markings, walls and windows. Training begins with a reconstruction objective and finishes with an adversarial patch discriminator. Only the generator and its context branch ship. No camera originals, COCO validation photos or external weights were used for training.
 
 The added branch learns from [procedurally labeled streets](streets.py) with the RGB weights frozen. It uses 15,872 synthetic scenes and 7,680 masks for training and holds out 512 of each. On fully hidden 4 × 4 cells in those synthetic holdouts, the pre-export MLX classifier agreed with the majority label in 52.3% of cells. Always choosing the largest class gives 37.5%. These are synthetic checks. They do not measure real-world object recognition.
+
+[Joint refinement](refine.py) then updates both branches for 3,000 steps with 24 examples per batch, using the same synthetic training split. It penalizes masked color error and signed gradient errors at one and three pixels, with extra weight on classification of hidden cells. On the same 512 synthetic checks before FP16 conversion, mean absolute standardized color error dropped from 0.42483 to 0.39283 and hidden-cell accuracy rose to 56.96%. These checks were observed during training. The network dimensions and file size are unchanged.
 
 The scripts below are optional development tools for Apple silicon. The static site build uses the checked-in model. With Python 3.12.13 in an isolated environment, from the repository root, run the following.
 
@@ -33,7 +35,8 @@ python docs/reconstruct/train.py "$work" 8000 24
 python docs/reconstruct/texture.py "$work" 4000 20
 python docs/reconstruct/streets.py "$work"
 python docs/reconstruct/context.py "$work" "$work/gan4000.npz"
-python docs/reconstruct/export.py "$work/gan4000.npz" "$work/reconstruct.tflite" "$work/context.npz"
+python docs/reconstruct/refine.py "$work" "$work/gan4000.npz" "$work/context.npz"
+python docs/reconstruct/export.py "$work/color3000.npz" "$work/reconstruct.tflite" "$work/classes3000.npz"
 ```
 
 The generator checksum is in [NOTICE](../../assets/subject/NOTICE). GPU training can vary across hardware and runtime versions.

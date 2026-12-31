@@ -6,6 +6,12 @@ priv fn surface_sample(bytes: [u8], words: [u16], k: u64) -> f32 {
 }
 
 @inline
+priv fn native_luma(bytes: [u8], words: [u16], p: u64) -> f32 {
+    (surface_sample(bytes,words,4*p)+2.0*surface_sample(bytes,words,4*p+1)+
+        surface_sample(bytes,words,4*p+2))*0.25
+}
+
+@inline
 priv fn direction_penalty(bytes: [u8], words: [u16], a: u64, b: u64,
     unit: f32) -> f32 {
     let r = (surface_sample(bytes,words,4*a)-surface_sample(bytes,words,4*b)).abs()
@@ -20,13 +26,17 @@ priv fn direction_penalty(bytes: [u8], words: [u16], a: u64, b: u64,
 // transverse detail into the first few pixels of a rail or window frame.
 // Every tap must be original, including the taps adjacent to another run.
 priv fn read_boundary(bytes: [u8], words: [u16], mask: [u8], p: u64, q: u64,
-    stride: u64, wide: bool, unit: f32, mut cache: [f32], at: u64) {
+    stride: u64, wide: bool, unit: f32, mut cache: [f32], at: u64) -> f32 {
     let intact = mask[p-stride] == 0 && mask[p+stride] == 0
     let far = intact && wide && mask[p-2*stride] == 0 && mask[p+2*stride] == 0 &&
         mask[p-3*stride] == 0 && mask[p+3*stride] == 0
+    let trusted = mask[q] == 0
+    let variation: f32 = 0.0
     for k in 0..3 {
         let v = surface_sample(bytes,words,4*p+k)
-        cache[at+k] = if mask[q] != 0 { v } else { (v+surface_sample(bytes,words,4*q+k))*0.5 }
+        let second = if trusted { surface_sample(bytes,words,4*q+k) } else { v }
+        cache[at+k] = (v+second)*0.5
+        variation += (v-second).abs()
         let d: f32 = 0.0
         if intact {
             let l = surface_sample(bytes,words,4*(p-stride)+k)
@@ -37,10 +47,16 @@ priv fn read_boundary(bytes: [u8], words: [u16], mask: [u8], p: u64, q: u64,
             let l = surface_sample(bytes,words,4*(p-3*stride)+k)
             let r = surface_sample(bytes,words,4*(p+3*stride)+k)
             let band = (v-0.5*(l+r)-d).clamp(-32.0*unit,32.0*unit)
-            d += 0.70*band
+            d += 0.84*band
         }
         cache[at+3+k] = d
     }
+    // A change along the projected direction makes a long stripe less
+    // plausible. Reduce its contribution while keeping the boundary color.
+    let slope = variation/(54.0*unit)
+    let support = 1.0/(1.0+slope*slope)
+    for k in 0..3 { cache[at+3+k] *= 0.27+0.73*support }
+    support
 }
 
 // All pixels in one run share two intact colors, transverse detail and a
@@ -51,9 +67,9 @@ priv fn cache_run(bytes: [u8], words: [u16], mask: [u8], a: u64, b: u64,
     let coord = if step == 1 { a/w } else { a%w }
     let limit = if step == 1 { mask.len()/w } else { w }
     let wide = coord >= 3 && coord+3 < limit
-    read_boundary(bytes,words,mask,a,a-step,stride,wide,unit,mut cache,at)
-    read_boundary(bytes,words,mask,b,b+step,stride,wide,unit,mut cache,at+6)
-    cache[at+12] = direction_penalty(bytes,words,a,b,unit)
+    let sa = read_boundary(bytes,words,mask,a,a-step,stride,wide,unit,mut cache,at)
+    let sb = read_boundary(bytes,words,mask,b,b+step,stride,wide,unit,mut cache,at+6)
+    cache[at+12] = direction_penalty(bytes,words,a,b,unit)*(2.0-0.50*(sa+sb))
 }
 
 @inline
@@ -66,7 +82,7 @@ priv fn boundary(cache: [f32], i: u64, detail: f32) -> f32 {
 @export("anchor_surfaces")
 pub fn anchor_surfaces(mut bytes: [u8], mut words: [u16], mask: [u8], width: u32,
     left: u32, top: u32, span: u32, rows: u32,
-    grid: [u8], probabilities: [f32], mut links: [u32], mut cache: [f32], amount: f32) -> i32 {
+    grid: [u8], probabilities: [f32], mut links: [u32], mut cache: [f32], amount: f32, mut row: [f32]) -> i32 {
     let w = width.to_u64()
     if w == 0 || mask.len()%w != 0 { return 0 }
     let h = mask.len()/w
@@ -85,7 +101,11 @@ pub fn anchor_surfaces(mut bytes: [u8], mut words: [u16], mask: [u8], width: u32
         links[2*u] = top-1
         links[2*u+1] = top
     }
+    // Older callers omit the optional luma row. The cache never needs a
+    // full copy of the native donor image.
+    let grain = row.len() == n && texture > 0.0
     for j in y..end {
+        let prev: f32 = 0.0
         let l = x-1
         let r = x
         for u in 0..n {
@@ -115,21 +135,34 @@ pub fn anchor_surfaces(mut bytes: [u8], mut words: [u16], mask: [u8], width: u32
             let dy = (j-last).to_f32()
             let ey = (next-j).to_f32()
             let near = dx.min(ex).min(dy).min(ey)
+            // Preserve fine donor contrast before anchoring. Read only inside
+            // this run. Previous samples retain their pre-anchor luminance.
+            let residual: f32 = 0.0
+            if grain {
+                let luma = native_luma(bytes,words,p)
+                if near > 1.0 && near < 24.0 {
+                    let sum = row[u]+prev+native_luma(bytes,words,p+1)+native_luma(bytes,words,p+w)
+                    residual = (luma-0.25*sum).clamp(-8.0*unit,8.0*unit)
+                }
+                prev = luma
+                row[u] = luma
+            }
             if near >= 24.0 { continue }
             let s = 4*(grid[i].to_u64()+grid[w+j].to_u64())
             if s >= probabilities.len() { return 0 }
             let wx = (1.0/dx+1.0/ex)/cache[12]
             let wy = (1.0/dy+1.0/ey)/cache[col+12]
             let strength = 0.83+0.17*(probabilities[s+1]+probabilities[s+2])
-            let gain = strength*((24.0-near)/12.0).min(1.0)/(0.07+wx+wy)
+            let gain = strength*((24.0-near)/12.0).min(1.0)/(0.05+wx+wy)
+            let restore = 0.25*texture*residual*gain*(wx+wy)
             let ax = wx*ex/(dx+ex)
             let ay = wy*ey/(dy+ey)
-            let detail = texture*(0.44+0.18*near).min(1.58)*((18.0-near)/10.0).clamp(0.0,1.0)
+            let detail = texture*(0.52+0.22*near).min(1.80)*((16.5-near)/10.0).clamp(0.0,1.0)
             for k in 0..3 {
                 let color = boundary(cache,k,detail)*ax+boundary(cache,k+6,detail)*(wx-ax)+
                     boundary(cache,col+k,detail)*ay+boundary(cache,col+k+6,detail)*(wy-ay)
                 let old = surface_sample(bytes,words,4*p+k)
-                let value = (old+gain*(color-old*(wx+wy))+0.5).clamp(0.0,255.0*unit)
+                let value = (old+restore+gain*(color-old*(wx+wy))+0.5).clamp(0.0,255.0*unit)
                 if deep { words[4*p+k] = value.to_u16() } else { bytes[4*p+k] = value.to_u8() }
             }
         }
