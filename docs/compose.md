@@ -16,10 +16,12 @@ Choose **Open a copy in Compose**. Svelo renders the sample photo and estimates 
 
 Select an unlocked photo and choose **Retouch** in the left toolbar, right-click the layer and choose **Retouch photo**, or press **Q**. If a title or another layer is selected, use **Choose a photo** in the Retouch panel.
 
-- **Patch** samples nearby pixels. Tap a spot, brush over a scratch or choose **Wire preset** for an 8 px line with **Snap to wires** enabled. Drag along the cable. For a curve, switch to **Brush**. Keep the width just wider than the mark. Snapping works from 2 to 16 px.
+- **Patch** samples nearby pixels. Tap a spot or brush over a scratch. For a hanging wire, choose **Wire preset** and drag a straight line between the ends of one span. On release, Blood can follow the bend and narrow the initial 8 px brush. Changing **Width** keeps your chosen size. Local snapping still works from 2 to 16 px. Use **Brush** for a sharp turn.
 - **Heal** copies texture and matches local color. Brush directly for a nearby sample, or choose **Set source** and tap clean texture first. Adjust **Match color** in **Brush settings** before painting.
 - **Clone** copies texture with its original color. Click a source first and then paint. In Heal or Clone, Alt/Option-click sets a new source. The crosshair marks the starting sample for each new stroke.
 - **[Remove](#remove-an-object)** lets you mark a small distraction on the full photo, refine the outline and compare Smooth, Texture and Generate before applying.
+
+For a close parallel pair, drag once per wire. In the same Compose session, the preset can check earlier wire layers above the same photo, so a second stroke can pick up a weaker line. Moving or hiding an overlay, editing the source or reopening the project discards that positioning hint. The rendered repair stays on its own layer. For automatic detection across the whole photo, use **Develop → Retouch → Patch → Find wires**.
 
 Each stroke samples the selected photo and adds an independent PNG16 layer above it. The photo stays selected for the next stroke. Use a layer’s eye to compare, or undo to redraw it. Group repairs with their photo before moving or resizing them together. Check alignment after updating a linked photo. There is a 64-layer limit for the composition.
 

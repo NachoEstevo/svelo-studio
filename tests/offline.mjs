@@ -132,6 +132,16 @@ async function exercise(browser) {
     await help.locator('#cp-canvas').click()
     await help.waitForFunction(()=>document.querySelectorAll('.cp-layer').length===4)
     assert.equal(await help.locator('.cp-layer .cp-pick span').filter({hasText:/^Patch$/}).count(),1)
+    // The guided stroke loads the Blood engine inside the retouch worker.
+    await help.locator('[data-cmd=patch-wire]').click()
+    const box=await help.locator('#cp-canvas').boundingBox()
+    await help.mouse.move(box.x+.3*box.width,box.y+.6*box.height)
+    await help.mouse.down()
+    await help.mouse.move(box.x+.7*box.width,box.y+.6*box.height,{steps:4})
+    await help.mouse.up()
+    await help.waitForFunction(()=>document.querySelectorAll('.cp-layer').length===5)
+    await help.locator('#compose [data-cmd=undo]').first().click()
+    await help.waitForFunction(()=>document.querySelectorAll('.cp-layer').length===4)
     // The separate removal worker and its dependencies must also run with
     // the server shut down. Cancel should keep the previous Patch intact.
     await help.locator('[data-cmd=patch-remove]').click()

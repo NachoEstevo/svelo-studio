@@ -1,7 +1,6 @@
 import {patchBounds,patchPins,patchWindow} from '../../lib/patch.js'
 import {radiusScale} from '../../lib/optics.js'
-import {snapWire} from '../../lib/wire-snap.js'
-import {wireSignal} from '../../lib/wire-signal.js'
+import {fitWireStroke} from '../../lib/wire-snap.js'
 import {createPng16} from '../../lib/png16.js'
 import {uploadRaw} from '../../lib/raw-upload.js'
 import {createProgram,createTexture,createTarget} from '../pipeline.js'
@@ -32,14 +31,13 @@ void main(){
         result=vec4(clamp(src.rgb+bias,0.,1.),alpha);
 }`
 
-function fit(source,stroke){
+function fit(source,stroke,engine){
   const {width,height,pixels,max}=source
   const {points,mode,pin,snap}=stroke,r=stroke.size/2
   const mark={...patchPins(points,width,height,r),mode,wireDetail:true,radius:r/(radiusScale*Math.min(width,height))}
   if(mode==='auto'){
     const image={width,height,[max===255?'data':'raw16']:pixels}
-    if(snap)Object.assign(mark,snapWire(mark,image))
-    mark.wireSignal=wireSignal(mark,image)
+    fitWireStroke(mark,image,snap,engine,stroke.existing)
   }else if(pin){
     mark.sx=mark.x+pin[0]-points[0][0]
     mark.sy=mark.y+pin[1]-points[0][1]
@@ -102,11 +100,18 @@ export function createRetoucher(){
     return target.read()
   }
 
+  let engine
   return async (source,stroke)=>{
     if(source.max===65535&&!gl.getExtension('EXT_texture_norm16')&&!gl.getExtension('OES_texture_float_linear')){
       throw Error('This GPU cannot sample a 16-bit photo at full precision.')
     }
-    const mark=fit(source,stroke),r=stroke.size/2
+    const guided=stroke.preset&&stroke.points.length===2
+    if(guided&&!engine){
+      const {createEngine}=await import('../../engine/index.js')
+      engine=await createEngine()
+    }
+    const mark=fit(source,stroke,guided?engine:null)
+    const r=guided?mark.radius*radiusScale*Math.min(source.width,source.height):stroke.size/2
     const {x,y,w:width,h:height}=rect(source,patchBounds(mark.path),r+1)
     const png=createPng16(width,height,source.colorSpace)
     try{
@@ -122,7 +127,9 @@ export function createRetoucher(){
         await png.write({x:i,y:j,w,h},pixels)
       }
       if(!visible)throw Error('Keep the brush and its source over opaque photo pixels.')
-      return {asset:await png.finish(),x,y,width,height,frameWidth:source.width,frameHeight:source.height}
+      const patch={asset:await png.finish(),x,y,width,height,frameWidth:source.width,frameHeight:source.height}
+      if(guided)patch.wire={path:mark.path,radius:mark.radius,mode:'auto',wireDetail:true,enabled:true,opacity:stroke.opacity}
+      return patch
     }catch(error){
       png.abort()
       throw error

@@ -43,6 +43,7 @@
 #panel>#optics-panel .hint{margin:8px 0 12px}
 .wire-options{justify-content:space-between;margin-bottom:10px;flex-wrap:wrap}
 .wire-options button{padding:0 9px;font-size:12px;min-height:30px;border-radius:15px}
+.wire-options button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
 @media(pointer:coarse){.wire-options button{min-height:36px;border-radius:18px}}
 #panel>#optics-panel #patch-snap{margin-block:6px}
 @media(pointer:coarse){.repair-keys{display:none}}

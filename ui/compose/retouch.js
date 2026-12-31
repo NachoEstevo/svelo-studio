@@ -32,7 +32,7 @@ export function retouchPanel(s,range){
   const p=s.prefs,auto=p.patchMode==='auto',heal=p.patchMode==='heal'
   const tabs=`<div class="cp-tabs cp-brush-tabs">${Object.entries(modes).map(([id,name])=>tab(id,name,p.patchMode===id)).join('')}</div>`
   if(p.patchMode==='remove')return (s.removal?'':tabs)+removePanel(s,range)
-  const message=auto?(p.patchLine?'Drag along a wire from end to end. Keep the brush slightly wider than the wire.':
+  const message=auto?(p.patchLine?'Drag between the ends of a wire. Wire preset fits the curve and width. Set Width to keep a fixed size.':
     'Tap a spot or paint over a mark. Choose Line for wires.'):
     s.pickingSource?'Tap clean texture on the photo to set the source.':
     heal?'Heal matches local light and color. Paint directly or choose a clean source.':
@@ -43,7 +43,7 @@ export function retouchPanel(s,range){
     <div class="cp-tabs cp-brush-tabs">${tab('brush','Brush',!p.patchLine)+tab('line','Line',p.patchLine)}</div>
     ${range(p,'patchSize',2,320,' px',1,true)}
     ${auto?`<div class="cp-row wire-options"><label class="cp-check"><input type="checkbox" data-pref="patchSnap" ${p.patchSnap?'checked':''}>Snap to wires</label>
-      ${action('patch-wire','Use an 8 px line with wire snapping','','Wire preset','outline')}</div>`:manual}
+      ${action('patch-wire','Wire preset · Fit the curve and width from an 8 px line','','Wire preset','outline')}</div>`:manual}
     ${auto?'<p id="cp-snap-width" '+(!p.patchSnap||p.patchSize<=16?'hidden':'')+'>Reduce Width to 16 px or less for wire snapping.</p>':''}
     <p aria-live="polite">${message} Each stroke adds a layer.</p>
     <details data-section="patch" ${s.sections.patch?'open':''}><summary>Brush settings</summary>
@@ -55,7 +55,8 @@ export function retouchPanel(s,range){
 
 export function patchCommand(s,key){
   if(key==='remove')enterRemove(s)
-  if(key==='wire')Object.assign(s.prefs,{patchSize:8,patchLine:true,patchSnap:true,patchMode:'auto'})
+  if(key==='wire')Object.assign(s.prefs,{patchSize:8,patchLine:true,patchSnap:true,patchMode:'auto',wirePreset:true})
+  if(key==='brush'||Object.hasOwn(modes,key))s.prefs.wirePreset=false
   if(key==='line'||key==='brush')s.prefs.patchLine=key==='line'
   if(key==='clear')s.samplePin=null
   if(Object.hasOwn(modes,key))s.prefs.patchMode=key
@@ -119,7 +120,7 @@ export function retouchStroke(s,origin,e,localPoint){
       path.removeAttribute('d')
       if(cancel)return
       const stroke={points,mode,size:p.patchSize,feather:p.patchFeather,opacity:p.patchOpacity,match:p.patchMatch,
-        snap:p.patchSnap,pin:s.samplePin}
+        snap:p.patchSnap,preset:!!(p.wirePreset&&p.patchLine&&p.patchSnap&&mode==='auto'),pin:s.samplePin}
       s.run('Retouching photo',async signal=>{
         const next=await s.retouch.apply(s.doc,stroke,modes[mode],signal)
         await s.load(next,modes[mode],signal,false)

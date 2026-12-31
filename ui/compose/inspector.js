@@ -197,6 +197,7 @@ export function inspector(s){
   el.scrollTop=scroll
   if(focused)el.querySelector('[data-cmd="'+focused+'"]')?.focus({preventScroll:true})
   if(retouch)el.querySelector('[data-cmd="patch-source"]')?.setAttribute('aria-pressed',!!s.pickingSource)
+  if(retouch)el.querySelector('[data-cmd="patch-wire"]')?.setAttribute('aria-pressed',!!s.prefs.wirePreset)
   for(const button of el.querySelectorAll('.cp-brush-tabs button'))button.setAttribute('aria-pressed',button.classList.contains('active'))
   el.querySelectorAll('details').forEach(item=>item.ontoggle=()=>{
     if(item.isConnected)s.sections[item.dataset.section]=item.open
@@ -219,6 +220,8 @@ export function bindInspector(s){
       s.prefs[pref]=value
       if(pref==='patchSize'||pref==='removeSize')s.board.cursor.sync()
       if((pref==='patchSize'||pref==='patchSnap')&&$('cp-snap-width')){
+        s.prefs.wirePreset=false
+        el.querySelector('[data-cmd="patch-wire"]')?.setAttribute('aria-pressed','false')
         $('cp-snap-width').hidden=!s.prefs.patchSnap||s.prefs.patchSize<=16
       }
       if(pref==='kind'||pref==='shape')inspector(s)

@@ -11,7 +11,9 @@ const original=new Uint16Array(width*height*4)
 for(let y=0;y<height;y++)for(let x=0;x<width;x++){
   const wire=y>=287&&y<290&&x>100&&x<925
   const spot=(x-256)**2+(y-144)**2<3**2
-  original.set(wire||spot?[0,0,0,65535]:[12003+x*40,23643+y*48,48801,65535],4*(y*width+x))
+  const t=(x-128)/768
+  const arc=t>=0&&t<=1?Math.min(1,Math.abs(y-434-64*t*(1-t))):1
+  original.set(wire||spot?[0,0,0,65535]:[(12003+x*40)*arc,(23643+y*48)*arc,48801*arc,65535],4*(y*width+x))
 }
 const png=createPng16(width,height,'display-p3')
 await png.write({x:0,y:0,w:width,h:height},original)
@@ -42,6 +44,7 @@ async function check(page,engine){
   const mid=point(.5,.5)
   const click=(x,y)=>page.mouse.click(...point(x,y))
   const size=page.locator('[data-pref=patchSize]')
+  const preset=page.locator('[data-cmd=patch-wire]')
   assert.equal(await size.inputValue(),'12')
   await page.mouse.move(...mid)
   await page.keyboard.down('Alt')
@@ -54,8 +57,10 @@ async function check(page,engine){
   await page.locator('#cp-opacity').fill('100')
   await cmd('patch-wire')
   assert.equal(await size.inputValue(),'8')
+  assert.equal(await preset.getAttribute('aria-pressed'),'true')
   assert.equal(await page.isChecked('[data-pref=patchSnap]'),true)
   await size.fill('10')
+  assert.equal(await preset.getAttribute('aria-pressed'),'false')
   assert.ok((await color())[2]<10)
   const draw=async cancel=>{
     await page.mouse.move(...point(.09,.5))
@@ -105,11 +110,40 @@ async function check(page,engine){
   await page.waitForSelector('#cp-board[data-tool=move]')
   await page.keyboard.press('q')
   await page.waitForSelector('#cp-board[data-tool=retouch]')
+  // A manual width must keep the straight stroke even when the value
+  // returns to 8. Only the explicit preset should follow the hanging wire.
+  const arc=async()=>{
+    await page.mouse.move(...point(.125,.75))
+    await page.mouse.down()
+    await page.mouse.move(...point(.875,.75),{steps:8})
+    await page.mouse.up()
+    await ready()
+    assert.equal(await layers(),5)
+  }
+  const blue=()=>page.locator('#cp-canvas').evaluate(c=>
+    c.getContext('2d').getImageData(c.width/2,c.height*450/576,1,1).data[2])
+  await cmd('patch-auto')
+  await cmd('patch-wire')
+  await size.fill('10')
+  await size.fill('8')
+  assert.equal(await preset.getAttribute('aria-pressed'),'false')
+  await arc()
+  const straight=await blue()
+  await cmd('undo')
+  await ready()
+  assert.equal(await layers(),4)
+  assert.equal(await blue(),straight)
+  await cmd('patch-wire')
+  await arc()
+  assert.ok(await blue()>straight+30,'The preset did not follow the middle of the wire')
   await cmd('export')
   await page.selectOption('#cp-out [name=format]','png16')
   await page.selectOption('#cp-out [name=colorSpace]','display-p3')
   const [file]=await Promise.all([page.waitForEvent('download'),page.click('#cp-out-save')])
   const result=new Blob([await readFile(await file.path())])
+  const curved=await readRow(result,width,450,true)
+  assert.ok(Math.abs(curved[4*512+2]-48801)<5,'Wire arc missing in the 16-bit export')
+  assert.deepEqual(curved.slice(0,40),Array.from(original.slice(width*450*4,width*450*4+40)))
   const healed=await readRow(result,width,144,true)
   assert.ok(Math.abs(healed[4*256+2]-48801)<3,'Heal left a dark mark')
   assert.ok(Math.abs(healed[4*256]-22243)<2500,'Heal failed to match the surrounding color')
@@ -121,7 +155,7 @@ async function check(page,engine){
   }
   assert.deepEqual(row.slice(0,40),Array.from(original.slice(width*288*4,width*288*4+40)))
   assert.deepEqual(errors,[])
-  console.log(engine,'PASS: Patch, Heal, Clone, cancel, undo, redo, reopen, tiled P3 PNG16')
+  console.log(engine,'PASS: Patch, fitted wire, manual width, Heal, Clone, cancel, undo, redo, reopen, tiled P3 PNG16')
 }
 
 for(const engine of ['chrome','webkit']){
