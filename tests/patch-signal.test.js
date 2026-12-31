@@ -75,7 +75,7 @@ test('An opaque colored line with almost the same brightness as its background u
   assert.equal(wireSignal(mark,image),undefined)
 })
 
-test('Wire recipes have exactly three bounded numbers and only apply to automatic paths',()=>{
+test('Light loss recipes have exactly three bounded numbers and only apply to automatic paths',()=>{
   const signal=[1,.05,.1]
   assert.equal(validPatch(mark),true)
   assert.equal(validPatch({...mark,wireSignal:signal}),true)
@@ -88,4 +88,17 @@ test('Wire recipes have exactly three bounded numbers and only apply to automati
     assert.equal(validPatch({...mark,wireSignal:signal,...change}),false)
   }
   assert.equal(validPatch({wireSignal:signal}),false)
+})
+
+test('Subpixel profiles bound all four components and require an automatic path',()=>{
+  const signal=[1,.1,.8,1.3]
+  assert.ok(validPatch({...mark,wireSignal:signal}))
+  for(const [i,value] of [[0,1.01],[1,-.01],[1,1.01],[2,.2],[2,1.01],[3,.45],[3,2.1],[3,'1'],[3,NaN],[4,0]]){
+    const wireSignal=signal.slice()
+    wireSignal[i]=value
+    assert.equal(validPatch({...mark,wireSignal}),false)
+  }
+  for(const change of [{mode:'clone'},{path:[[0,0]]},{wireDetail:false}]){
+    assert.equal(validPatch({...mark,wireSignal:signal,...change}),false)
+  }
 })

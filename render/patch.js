@@ -24,7 +24,9 @@ export function createPatches(gl,u) {
     const detail=s.mode==='auto' && s.wireDetail
     const signal=detail && s.wireSignal
     const dx=signal?signal[1]:s.sx-s.x, dy=signal?signal[2]:s.sy-s.y
-    const mode=detail ? -1-(signal?.[0]||0) : patchModes.indexOf(s.mode)
+    // Reserve -3..-4 for measured width and opacity. Imported three-value
+    // wire profiles keep their original -1..-2 correction in the shader.
+    const mode=signal?.length===4 ? -3-signal[0] : detail ? -1-(signal?.[0]||0) : patchModes.indexOf(s.mode)
     if(old?.path===path && old.dx===dx && old.dy===dy && old.mode===mode) return old.bounds
     const segments=Math.max(1,path.length-1)
     row.set([segments,mode,dx,dy])
@@ -141,7 +143,7 @@ float clearReach(vec2 p,vec2 n,vec3 core,float radius,float reach) {
 // Compare small opposing strips across the stroke. Prefer the shortest
 // crossing unless the surrounding structure continues along another slope.
 // A tap has no tangent, so search a half-circle of directions instead.
-float autoPatch(vec2 pixel,float radius,vec2 normal,vec2 delta,bool wireDetail,vec3 signal,out vec2 donor,out vec3 bias) {
+float autoPatch(vec2 pixel,float radius,vec2 normal,vec2 delta,bool wireDetail,vec4 signal,out vec2 donor,out vec3 bias) {
     bool roundSpot=dot(normal,normal)<.5;
     float reach=max(1.16*radius,radius+.85);
     float neg=reach,pos=reach;
@@ -215,7 +217,15 @@ float autoPatch(vec2 pixel,float radius,vec2 normal,vec2 delta,bool wireDetail,v
         if(best>.009) target=preserveDetail(pixel,normal,reach,side,radius,target,best);
         // If a strip would replace a strong edge under a faint wire, keep
         // the visible texture and undo the estimated loss of light instead.
-        if(signal.x>0.) {
+        if(signal.w>0.) {
+            vec3 trace=patchRead(pixel).rgb;
+            float coverage=clamp(.5*(1.+signal.w)-abs(side),0.,min(1.,signal.w));
+            float amount=signal.z*coverage;
+            vec3 recovered=clamp((trace-vec3(signal.y*amount))/max(.1,1.-amount),0.,1.);
+            float weight=signal.x*(1.-smoothstep(.62,.9,amount));
+            weight*=smoothstep(.012,.08,length(target-recovered));
+            target=mix(target,recovered,weight);
+        } else if(signal.x>0.) {
             vec3 trace=patchRead(pixel).rgb;
             vec3 encoded=sceneLinear?sqrt(max(trace,vec3(0.))):trace;
             float falloff=1.1*(1.-smoothstep(.15,.89,abs(side)/radius));
@@ -290,7 +300,8 @@ float patchSource(int index,vec2 p,vec4 settings,float radius,out vec2 source,ou
     if(meta.y<=0.) {
         vec2 donor;
         bool detail=meta.y<0. && tracksWire(index,int(meta.x),nearest,pixel,normal,radius);
-        alpha*=autoPatch(pixel,radius,normal,delta,detail,vec3(-meta.y-1.,meta.zw),donor,bias);
+        vec4 signal=meta.y<=-3.?vec4(-meta.y-3.,meta.zw,settings.w):vec4(-meta.y-1.,meta.zw,0.);
+        alpha*=autoPatch(pixel,radius,normal,delta,detail,signal,donor,bias);
         source=donor/sourceSize;
     } else {
         source=p+meta.zw;

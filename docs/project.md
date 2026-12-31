@@ -20,7 +20,9 @@ Keep the downloaded file as a backup. Browser edits after a download stay in the
 
 Before trying an alternate grade, open **Projects → Local recovery point → Create point**. This keeps one checkpoint for the current photo, including LUTs and full history. **Recover copy** opens the checkpoint as a separate photo even if later edits replaced the redo branch. **Replace point** atomically updates it. Removing the photo or clearing browser data deletes its checkpoint. Download a project for an independent backup.
 
-Renderer 21 stores the optional [AI denoise](raw-detail.md#ai-denoise) switch per history step. Earlier edits open with the switch off. Saving a new project or sidecar requires a version 21 reader to reopen it.
+Renderer 22 preserves the subpixel width and opacity measured by [Find wires](optics.md) on qualifying photos. A repair retains its appearance when opened on a different device. Moving it, resizing it or switching modes discards the original measurement. Earlier projects retain their previous rendering. Newly saved projects and sidecars require a version 22 reader.
+
+Renderer 21 stores the optional [AI denoise](raw-detail.md#ai-denoise) switch per history step. Earlier edits open with the switch off.
 
 Renderer 20 stores the light loss measured along faint wires in qualifying [Auto patches](optics.md). The measurement travels with the repair so a different preview size, monitor or zoom level does not change it. The studio measures again when you move the patch, resize it or switch back to Auto. Earlier patches keep their existing result on opening.
 

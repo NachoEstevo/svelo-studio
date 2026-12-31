@@ -149,7 +149,7 @@ const line = ([x,y],[a,b]) => `<line x1="${100*x}" y1="${100*y}" x2="${100*a}" y
 export function showOptics(ctx,trace) {
   $('optical-overlay')?.remove()
   if(ctx.compare&&ctx.wireReview)ctx.cancelSelection()
-  if(!ctx.opticTool || ctx.compare) return
+  if(!ctx.opticTool || ctx.compare || ctx.wirePreview) return
   const node=document.createElement('div')
   node.id='optical-overlay'
   const view=dimensions(ctx)

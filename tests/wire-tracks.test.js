@@ -7,7 +7,7 @@ const {instance}=await WebAssembly.instantiate(await readFile(new URL('../engine
 const wasm=instance.exports
 wasm.__wasm_call_ctors?.()
 const width=704,height=392,n=width*height
-const ptr=wasm.blood_alloc(7*n+4*width,16)>>>0
+const ptr=wasm.blood_alloc(8*n+4*width,16)>>>0
 const rgba=new Uint8ClampedArray(wasm.memory.buffer,ptr,n*4)
 const line=ptr+4*n,result=line+4*width
 function scan(fn,vertical=false){
@@ -18,8 +18,7 @@ function scan(fn,vertical=false){
   }
   const size=3*n/4
   assert.equal(wasm.wire_ridges(ptr,n*4,width,height,vertical,line,width,result,size),1)
-  const peaks=new Float32Array(wasm.memory.buffer,result,size)
-  return tracks(peaks,vertical?height:width,vertical?width:height,vertical)
+  return tracks(wasm,vertical?height:width,vertical?width:height,vertical,ptr,result)
 }
 test('wire detection rejects step edges, gaps in alpha, and isolated short marks',()=>{
   assert.equal(scan((x,y)=>y>65?255:60).length,0)
@@ -35,4 +34,45 @@ test('tracks adjacent dark and light cables and a vertical span',()=>{
   const [wire]=scan((x,y)=>Math.abs(x-150)<=1&&Math.abs(y-225)>8?10:210,true)
   assert.ok(wire.path.every(([x])=>Math.abs(x*width-150.5)<1))
   assert.deepEqual([wire.path[0][1],wire.path.at(-1)[1]],[0,1])
+})
+
+function blend(light,tone,center,pixel,diameter){
+  const fraction=Math.max(0,Math.min(1,diameter,.5*(1+diameter)-Math.abs(center-pixel)))
+  return light+(tone-light)*fraction
+}
+
+test('keeps neighboring half-pixel wires separate through a crossing and interrupted banks',()=>{
+  const position=x=>87.2+.13*x-.00011*x*x
+  const cross=y=>217.8+.39*y
+  function photo(x,y){
+    let light=138+46*Math.sin(.034*x)+8*Math.cos(.041*y)
+    if(x>310&&x<405)light=30+(x*37+y*79)%182
+    light=blend(light,19,position(x),y,.62)
+    light=blend(light,19,position(x)+3.6,y,1.05)
+    return blend(light,28,cross(y),x,1.1)
+  }
+  const marks=scan(photo)
+  assert.equal(marks.length,2)
+  for(const offset of [0,3.6]){
+    const line=marks.find(({path})=>path.every(([x,y])=>
+      Math.abs(y*height-.5-position(x*width-.5)-offset)<.55))
+    assert.ok(line)
+    assert.deepEqual([line.path[0][0],line.path.at(-1)[0]],[0,1])
+    assert.equal(line.signal.length,4)
+    assert.ok(Math.abs(line.signal[1]-19/255)<.06)
+  }
+  const upright=scan(photo,true)
+  assert.equal(upright.length,1)
+  assert.ok(upright[0].path.every(([x,y])=>Math.abs(x*width-.5-cross(y*height-.5))<.55))
+})
+
+test('rejects mismatched dimensions and truncated Blood workspaces',()=>{
+  const size=3*n/4,out=result+4*size
+  assert.equal(wasm.wire_seeds(result,size-1,height,false,out,10),-1)
+  assert.equal(wasm.wire_trace(result,size,height,0,80,.2,1,out,59),-1)
+  assert.equal(wasm.wire_trace(result,size,height,width/4,80,.2,1,out,60),-1)
+  assert.equal(wasm.wire_neighbors(result,size,height,80,.2,0,1,out,19),-1)
+  assert.equal(wasm.wire_profile(ptr,4*n,height,false,0,width/4,80,.2,0,1,out,7),0)
+  assert.equal(wasm.wire_profile(ptr,4*n,height,false,0,40,80,.2,0,1,out,6),0)
+  assert.equal(wasm.wire_profile(ptr,4*n-1,height,false,0,40,80,.2,0,1,out,7),0)
 })

@@ -81,6 +81,10 @@ export function wireFinder(area,ctx,view,limit,update) {
       task.abort()
       panel.replaceWith(controls)
       ctx.wireReview=null
+      if(ctx.wirePreview){
+        ctx.wirePreview=null
+        if(ctx.s===s&&ctx.photo===photo)ctx.draw()
+      }
       if(ctx.cancelSelection===clear)ctx.cancelSelection=null
     }
     function stop(message){
@@ -119,16 +123,33 @@ export function wireFinder(area,ctx,view,limit,update) {
       const status=panel.querySelector('strong')
       status.textContent=wires.length===1?'1 wire found':wires.length+' wires found'
       panel.insertAdjacentHTML('beforeend',`<p class="hint">Select the wires to remove.${wires.length>room?' Choose up to '+room+'.':''}</p>
+        <div class="tabs" role="group" aria-label="Wire removal view">
+          <button id="wire-paths">Show wires</button>
+          <button id="wire-preview">Preview</button>
+        </div>
         <div class="wire-list">${wires.map((_,i)=>`<label><input type="checkbox" aria-label="Wire ${i+1}" ${i<room?'checked':''}>${i+1}</label>`).join('')}</div>
         <div class="row"><button id="wire-all">All</button><button id="wire-none">None</button>
         <button class="primary" id="wire-apply"></button></div>`)
       const checks=[...panel.querySelectorAll('input')]
       const apply=$('wire-apply')
+      const paths=$('wire-paths'),preview=$('wire-preview')
+      let showing=false
+      paths.onclick=()=>{showing=false;sync()}
+      preview.onclick=()=>{showing=true;sync()}
       function sync(){
         const selected=wires.filter((_,i)=>checks[i].checked)
         ctx.wireReview=selected
         apply.textContent='Apply ('+selected.length+')'
         apply.disabled=!selected.length||selected.length>room
+        preview.disabled=selected.length>room
+        if(preview.disabled)showing=false
+        for(const [button,active] of [[paths,!showing],[preview,showing]]){
+          button.classList.toggle('active',active)
+          button.setAttribute('aria-pressed',active)
+        }
+        const previous=ctx.wirePreview
+        ctx.wirePreview=showing?selected.map(wire=>wire.mark):null
+        if(previous||showing)ctx.draw()
         update()
       }
       panel.onchange=e=>{

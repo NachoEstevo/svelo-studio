@@ -6,6 +6,8 @@ We compared [the previous release](https://github.com/NachoEstevo/svelo-studio/c
 
 ## Wires
 
+The numbers below describe the first release of Find wires. See the [new comparison on the same 440 photos](cables.md) for subpixel profiles, parallel pairs and crossings through foliage.
+
 The [Shinjuku check](../../tests/patch-snap.mjs) uses three hand-traced cables across illuminated signs on the right of the original 2560 × 1707 photograph. The automatic suggestions covered all 1,459 reference columns on each line within 2 px in both browsers. In Chrome, mean local contrast on those lines fell from 32.17, 37.52 and 45.75 to 4.24, 4.33 and 3.50. WebKit gave 4.20, 4.28 and 3.49 after repair. The test using ImageBitmap returned seven paths, including lines beyond the three references. A clean background for the real cables is unavailable. The contrast test cannot establish whether neighboring lettering was reconstructed correctly.
 
 The [controlled test](../../tests/patch-find-corpus.mjs) adds three dark straight lines, 1.25, 2 and 3 pixels wide, to every COCO photograph. Each crosses the frame at a different angle. A detection must span over half the width and stay within two vertical pixels at every saved vertex. We apply **all** suggestions to measure total absolute RGB error against the clean image, including changes off the lines. The first 80 photos informed the thresholds. The remaining 360 are separate checks.

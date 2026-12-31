@@ -125,7 +125,7 @@ async function rewriteManifest(blob,edit) {
   const view = new DataView(bytes.buffer)
   const end = 44+view.getUint32(8,true)
   const data = JSON.parse(await blob.slice(44,end).text())
-  assert.equal(data.renderer,21)
+  assert.equal(data.renderer,22)
   edit(data)
   const manifest = new TextEncoder().encode(JSON.stringify(data))
   view.setUint32(8,manifest.length,true)
@@ -354,6 +354,21 @@ test('Faint wire estimates survive undo, sidecar and project transfer from rende
       const invalid=await rewriteManifest(packed,m=>Object.assign(m.data.history[1].settings.heals[0],change))
       await assert.rejects(readProject(invalid),/settings/)
     }
+  }
+})
+
+test('Measured wire profiles survive project, sidecar and redo with renderer 22',async()=>{
+  const item=photo()
+  const repair={x:.4,y:.5,sx:.3,sy:.6,radius:2,feather:22,opacity:100,enabled:true,match:90,
+    path:[[.3,.5],[.5,.5]],mode:'auto',wireDetail:true,wireSignal:[.95,.22,.87,1.05]}
+  record(item.data,{...defaults(),heals:[repair]},'Find wires')
+  item.data.cursor=0
+  for(const sidecar of [false,true]){
+    const blob=await packProject(item,file,sidecar)
+    assert.deepEqual((await readProject(blob)).data.history[1].settings.heals,[repair])
+    await assert.rejects(readProject(await rewriteManifest(blob,m=>{m.renderer=21})),/damaged/)
+    const invalid=await rewriteManifest(blob,m=>{m.data.history[1].settings.heals[0].wireSignal[3]=-1})
+    await assert.rejects(readProject(invalid),/settings/)
   }
 })
 

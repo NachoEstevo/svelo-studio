@@ -14,7 +14,8 @@ export function createOptics(gl,u) {
     // Negative radii designate a path and let the four pin components
     // double as its bounding box without spending extra fragment uniforms.
     gl.uniform4fv(u.healPins,spots.flatMap((s,i)=>s.path?patches.bind(s,i):[s.x,s.y,s.sx,s.sy]))
-    gl.uniform4fv(u.healSettings,spots.flatMap(s=>[(s.path?-s.radius:s.radius)*radiusScale,s.feather/100,s.opacity/100,s.match/100]))
+    // Auto has no match control. Its optional fourth value is the measured diameter.
+    gl.uniform4fv(u.healSettings,spots.flatMap(s=>[(s.path?-s.radius:s.radius)*radiusScale,s.feather/100,s.opacity/100,s.wireSignal?.[3]??s.match/100]))
   }
   return {bind,dispose:patches.dispose}
 }

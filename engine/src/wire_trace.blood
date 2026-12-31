@@ -1,0 +1,274 @@
+namespace color
+
+// A column is four pixels wide. Coordinates along the wire use columns,
+// coordinates across it use pixels. A zero index means no compatible peak.
+@inline
+priv fn closest_ridge(peaks: [f32], n: u64, u: u64, y: f32, sign: f32, tolerance: f32) -> u64 {
+    if !(y >= 2.5 && y < n.to_f32()-3.5) { return 0 }
+    let row = (y+0.5).to_u64()
+    let best: u64 = 0
+    let error = tolerance
+    for j in (row-3)..(row+4) {
+        let p = 3*(u*n+j)
+        if peaks[p] == 0.0 || peaks[p+2] > 5.7 { continue }
+        let diff = (j.to_f32()+peaks[p+1]-y).abs()
+        // A dark wire may cross a darker leaf. Require a much closer
+        // position to follow an inverted peak through such a crossing.
+        if peaks[p]*sign < 0.0 { diff += 0.32 }
+        if diff < error {
+            best = p
+            error = diff
+        }
+    }
+    best
+}
+
+@inline
+priv fn ridge_y(peaks: [f32], n: u64, u: u64, p: u64) -> f32 {
+    (p/3-u*n).to_f32()+peaks[p+1]
+}
+
+// Follow a tangent measured over the last sixteen hits. A short occlusion
+// can hide the cable without making it bend towards an unrelated edge.
+priv fn follow_wire(peaks: [f32], n: u64, count: u64, seed: u64, y0: f32,
+    tangent: f32, sign: f32, backwards: bool, mut hits: [u32]) {
+    let u = seed
+    let y = y0
+    let slope = tangent
+    let gap: u64 = 0
+    let ring: [u64; 16] = [0; 16]
+    let length: u64 = 0
+    while u < count {
+        let p = closest_ridge(peaks,n,u,y,sign,1.12+0.03*gap.to_f32())
+        hits[u] = p.to_u32()
+        if p == 0 {
+            gap += 1
+            if gap > 28 { break }
+        } else {
+            let v = ridge_y(peaks,n,u,p)
+            ring[length%16] = u
+            length += 1
+            let i = if length < 16 { ring[0] } else { ring[length%16] }
+            let dx = u.to_f32()-i.to_f32()
+            if dx.abs() >= 7.0 {
+                let m = (v-ridge_y(peaks,n,i,hits[i].to_u64()))/dx
+                if (m-slope).abs() < 0.24 { slope += 0.28*(m-slope) }
+            }
+            y += 0.4*(v-y)
+            gap = 0
+        }
+        if backwards {
+            if u == 0 { break }
+            u -= 1
+            y -= slope
+        } else {
+            u += 1
+            y += slope
+        }
+    }
+}
+
+@derive(Copy)
+priv struct WireArc { y: f32, m: f32, c: f32, hits: u64 }
+
+@inline
+priv fn wire_at(arc: WireArc, u: u64) -> f32 {
+    arc.y+u.to_f32()*(arc.m+u.to_f32()*arc.c)
+}
+
+// Least squares in double precision keeps subpixel accuracy when the
+// visible portion of an arc is near the far edge of the image.
+priv fn wire_fit(peaks: [f32], n: u64, hits: [u32], first: u64, stop: u64, prior: WireArc) -> WireArc {
+    let size: u64 = 0
+    let sx: f64 = 0.0
+    let sy: f64 = 0.0
+    let xx: f64 = 0.0
+    let xy: f64 = 0.0
+    let xxx: f64 = 0.0
+    let xxy: f64 = 0.0
+    let xxxx: f64 = 0.0
+    for u in first..stop {
+        let p = hits[u].to_u64()
+        if p == 0 { continue }
+        let v = ridge_y(peaks,n,u,p)
+        if prior.hits > 0 && (v-wire_at(prior,u)).abs() >= 1.0 { continue }
+        let x = u.to_f64()
+        let y = v.to_f64()
+        let d = x*x
+        size += 1
+        sx += x
+        sy += y
+        xx += d
+        xy += x*y
+        xxx += d*x
+        xxy += d*y
+        xxxx += d*d
+    }
+    if size < 6 { return WireArc { y: 0.0, m: 0.0, c: 0.0, hits: 0 } }
+    let a = 1.0/size.to_f64()
+    let q = xxx-a*sx*xx
+    let v = xx-a*sx*sx
+    let b = xy-a*sx*sy
+    let c = (xxy-a*xx*sy-q*b/v)/(xxxx-a*xx*xx-q*q/v)
+    let m = (b-c*q)/v
+    WireArc { y: ((sy-m*sx-c*xx)*a).to_f32(), m: m.to_f32(), c: c.to_f32(), hits: size }
+}
+
+priv fn wire_median(values: [u32], size: u64, scale: f32) -> f32 {
+    let sum: u64 = 0
+    for i in 0..values.len() {
+        sum += values[i].to_u64()
+        if sum > size/2 { return i.to_f32()/scale }
+    }
+    0.0
+}
+
+priv fn wire_candidate(peaks: [f32], n: u64, count: u64, minimum: u64, sign: f32,
+    hits: [u32], left: u64, stop: u64, mut result: [f32], offset: u64) -> bool {
+    let empty = WireArc { y: 0.0, m: 0.0, c: 0.0, hits: 0 }
+    let arc = wire_fit(peaks,n,hits,left,stop,empty)
+    if arc.hits*100 < minimum*55 || arc.c.abs() > 0.008 || arc.m.abs() > 5.0 { return false }
+    let length = arc.hits
+    arc = wire_fit(peaks,n,hits,left,stop,arc)
+    if arc.hits*100 < length*65 { return false }
+    let centered: u64 = 0
+    for u in left..stop {
+        let p = hits[u].to_u64()
+        if p > 0 && (ridge_y(peaks,n,u,p)-wire_at(arc,u)).abs() < 0.32 { centered += 1 }
+    }
+    if 100*centered < (stop-left)*31 { return false }
+    let support: [u32; 512] = [0; 512]
+    let limits: [f32; 3] = [1.1,0.76,0.57]
+    for pass in 0..3 {
+        for u in 0..count {
+            support[u] = closest_ridge(peaks,n,u,wire_at(arc,u),sign,limits[pass]).to_u32()
+        }
+        arc = wire_fit(peaks,n,support,0,count,empty)
+        if arc.hits*100 < minimum*76 { return false }
+    }
+    let first = count
+    let last: u64 = 0
+    let history: [u64; 5] = [0; 5]
+    let seen: u64 = 0
+    let start: u64 = 0
+    let end: u64 = 0
+    let widths: [u32; 128] = [0; 128]
+    let errors: [u32; 128] = [0; 128]
+    let strengths: [u32; 128] = [0; 128]
+    for u in 0..count {
+        let p = support[u].to_u64()
+        if p == 0 { continue }
+        history[seen%5] = u
+        seen += 1
+        let i = history[seen%5]
+        if seen >= 5 && u-i <= 12 {
+            if i < first {
+                first = i
+                start = seen-5
+            }
+            last = u
+            end = seen
+        }
+        let residual = (wire_at(arc,u)-ridge_y(peaks,n,u,p)).abs()
+        widths[(peaks[p+2]*20.0+0.5).clamp(0.0,127.0).to_u64()] += 1
+        errors[(residual*200.0+0.5).clamp(0.0,127.0).to_u64()] += 1
+        strengths[(peaks[p].abs()*0.5+0.5).clamp(0.0,127.0).to_u64()] += 1
+    }
+    if last < first+minimum || (end-start)*100 < (last-first+1)*35 { return false }
+    let width = wire_median(widths,seen,20.0)
+    let deviation: [u32; 128] = [0; 128]
+    for i in 0..128 {
+        deviation[((i.to_f32()-width*20.0).abs()+0.5).to_u64()] += widths[i]
+    }
+    result[offset] = arc.y
+    result[offset+1] = arc.m
+    result[offset+2] = arc.c
+    result[offset+3] = first.to_f32()
+    result[offset+4] = last.to_f32()
+    result[offset+5] = width
+    result[offset+6] = wire_median(deviation,seen,20.0)
+    result[offset+7] = wire_median(errors,seen,200.0)
+    result[offset+8] = wire_median(strengths,seen,0.5)
+    result[offset+9] = (end-start).to_f32()/(last-first+1).to_f32()
+    true
+}
+
+@export("wire_trace")
+pub fn wire_trace(peaks: [f32], cross: u32, column: u32, y: f32, tangent: f32,
+    sign: f32, mut result: [f32]) -> i32 {
+    let n = cross.to_u64()
+    if n < 16 || n > 2048 || peaks.len()%(3*n) != 0 || result.len() < 60 { return -1 }
+    let count = peaks.len()/(3*n)
+    if count > 512 || column.to_u64() >= count { return -1 }
+    let minimum = (count.to_f32()*0.48).max(28.0).to_u64()
+    let hits: [u32; 512] = [0; 512]
+    follow_wire(peaks,n,count,column.to_u64(),y,tangent,sign,true,mut hits)
+    follow_wire(peaks,n,count,column.to_u64(),y,tangent,sign,false,mut hits)
+    let first = count
+    let stop: u64 = 0
+    for u in 0..count {
+        if hits[u] == 0 { continue }
+        if first > u { first = u }
+        stop = u+1
+    }
+    if stop <= first+minimum { return 0 }
+    let size: u64 = 0
+    if wire_candidate(peaks,n,count,minimum,sign,hits,first,stop,mut result,0) {
+        if result[7] <= 0.135 && result[9] >= 0.71 { return 1 }
+        size = 1
+    }
+    while first+minimum < stop && size < 6 {
+        if wire_candidate(peaks,n,count,minimum,sign,hits,first,first+minimum+1,mut result,10*size) { size += 1 }
+        first += minimum*2/3
+    }
+    size.to_i32()
+}
+
+// A companion can pass behind foliage where its own short tangents fail.
+// Seek a persistent offset on either side of the accepted arc. Each
+// neighbor must then pass its own fit and photometric checks.
+@export("wire_neighbors")
+pub fn wire_neighbors(peaks: [f32], cross: u32, y: f32, m: f32, c: f32, sign: f32,
+    mut result: [f32]) -> i32 {
+    let n = cross.to_u64()
+    if n < 16 || n > 2048 || peaks.len()%(3*n) != 0 || result.len() < 20 { return -1 }
+    let count = peaks.len()/(3*n)
+    if count > 512 { return -1 }
+    let arc = WireArc { y: y, m: m, c: c, hits: 0 }
+    let minimum = (count.to_f32()*0.48).max(28.0).to_u64()
+    let votes: [u32; 64] = [0; 64]
+    for u in 0..count {
+        let v = wire_at(arc,u)
+        if !(v > 0.0 && v < n.to_f32()) { continue }
+        let first = (v-16.0).max(0.0).to_u64()
+        let stop = (v+17.0).min(n.to_f32()).to_u64()
+        for j in first..stop {
+            let p = 3*(u*n+j)
+            if peaks[p]*sign < 8.0 || peaks[p+2] > 3.6 { continue }
+            let delta = j.to_f32()+peaks[p+1]-v
+            if !(delta.abs() >= 2.7 && delta.abs() <= 15.0) { continue }
+            let k = (32.5+2.0*delta).to_u64()
+            votes[k] += 2
+            votes[k+1] += 1
+            votes[k-1] += 1
+        }
+    }
+    let size: u64 = 0
+    let hits: [u32; 512] = [0; 512]
+    for side in 0..2 {
+        let best = (count*2/3).to_u32()
+        let shift: f32 = 0.0
+        for i in (side*32)..(side*32+32) {
+            if votes[i] > best {
+                best = votes[i]
+                shift = 0.5*i.to_f32()-16.0
+            }
+        }
+        if shift.abs() < 2.9 { continue }
+        for u in 0..count {
+            hits[u] = closest_ridge(peaks,n,u,wire_at(arc,u)+shift,sign,0.78).to_u32()
+        }
+        if wire_candidate(peaks,n,count,minimum,sign,hits,0,count,mut result,10*size) { size += 1 }
+    }
+    size.to_i32()
+}

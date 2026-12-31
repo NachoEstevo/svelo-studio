@@ -1,0 +1,68 @@
+namespace color
+
+@inline
+priv fn wire_vote(peaks: [f32], n: u64, u: u64, v: f32, sign: f32) -> f32 {
+    if v < 2.0 || v > n.to_f32()-3.0 { return 0.0 }
+    let row = (v+0.5).to_u64()
+    let i = 3*(u*n+row-2)
+    let diff: f32 = 0.93
+    for k in 0..5 {
+        let a = i+3*k
+        if peaks[a]*sign < 10.0 || peaks[a+2] > 5.7 { continue }
+        diff = diff.min(((row+k-2).to_f32()+peaks[a+1]-v).abs())
+    }
+    if diff < 0.93 { 1.0-0.67*diff } else { 0.0 }
+}
+
+// Link two measured peaks 32 pixels apart instead of sweeping a fixed
+// table of directions. A short tangent also needs support in between.
+@export("wire_seeds")
+pub fn wire_seeds(peaks: [f32], cross: u32, vertical: bool, mut seeds: [f32]) -> i32 {
+    let n = cross.to_u64()
+    if n < 16 || n > 2048 || peaks.len()%(3*n) != 0 { return -1 }
+    let count = peaks.len()/(3*n)
+    if count > 512 || seeds.len()%5 != 0 { return -1 }
+    if count <= 16 { return 0 }
+    let cursor: u64 = 0
+    let x: u64 = 4
+    while x+12 < count {
+        for j in 5..(n-5) {
+            let p = 3*(x*n+j)
+            if peaks[p].abs() < 16.0 || peaks[p+2] > 5.7 { continue }
+            let sign: f32 = if peaks[p] > 0.0 { 1.0 } else { -1.0 }
+            let y = j.to_f32()+peaks[p+1]
+            let best: f32 = 9.1
+            let slope: f32 = 0.0
+            let left = if j > 33 { j-33 } else { 0 }
+            let right = if j+34 < n { j+34 } else { n }
+            for k in left..right {
+                let a = 3*((x+8)*n+k)
+                if peaks[a]*sign < 10.0 || peaks[a+2] > 5.7 { continue }
+                let m = (k.to_f32()+peaks[a+1]-y)*0.125
+                if m.abs() > 4.1 || (vertical && m.abs() >= 4.0) { continue }
+                let score = wire_vote(peaks,n,x+4,y+4.0*m,sign)+wire_vote(peaks,n,x+2,y+2.0*m,sign)
+                if score == 0.0 { continue }
+                score += 2.0
+                for i in 0..17 {
+                    if i == 4 || i == 6 || i == 8 || i == 12 { continue }
+                    score += wire_vote(peaks,n,x+i-4,y+m*(i.to_f32()-4.0),sign)
+                    if score+(16-i).to_f32() < best { break }
+                }
+                if score > best {
+                    best = score
+                    slope = m
+                }
+            }
+            if best <= 9.1 { continue }
+            if cursor+5 > seeds.len() { return -1 }
+            seeds[cursor] = x.to_f32()
+            seeds[cursor+1] = y
+            seeds[cursor+2] = sign
+            seeds[cursor+3] = slope
+            seeds[cursor+4] = best
+            cursor += 5
+        }
+        x += 10
+    }
+    (cursor/5).to_i32()
+}

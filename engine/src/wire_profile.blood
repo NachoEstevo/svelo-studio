@@ -1,0 +1,122 @@
+namespace color
+
+@inline
+priv fn wire_light(rgba: [u8], p: u64) -> f32 {
+    if rgba[p+3] < 245 { return -1.0 }
+    0.25*(rgba[p].to_f32()+2.0*rgba[p+1].to_f32()+rgba[p+2].to_f32())
+}
+
+// For a candidate width, the predicted change in a pixel is
+// coverage * opacity * (background - cable). Fit a single opacity and
+// cable level across the entire span. Each bin carries five moments
+// for a fixed perpendicular distance, so trying widths is independent
+// of the length of the wire.
+priv fn fit_opacity(bins: [f64], count: u64, diameter: f64, energy: f64,
+    best: f64, mut out: [f32]) -> f64 {
+    let n: f64 = 0.0
+    let x: f64 = 0.0
+    let d: f64 = 0.0
+    let xx: f64 = 0.0
+    let xd: f64 = 0.0
+    for i in 0..count {
+        let f = (0.5*(diameter+1.0)-0.025*i.to_f64()).min(diameter).min(1.0)
+        if f <= 0.0 { break }
+        n += bins[5*i]*f*f
+        x += bins[5*i+1]*f*f
+        d += bins[5*i+2]*f
+        xx += bins[5*i+3]*f*f
+        xd += bins[5*i+4]*f
+    }
+    if n < 2.0 { return best }
+    // Weak prior on opacity for nearly uniform skies.
+    let opacity = ((xd-x*d/n+64.0*n)/(xx-x*x/n+64.0*n)).clamp(0.15,1.0)
+    let level = ((x-d/opacity)/n).clamp(0.0,255.0)
+    if level == 0.0 { opacity = (xd/xx.max(0.001)).clamp(0.0,1.0) }
+    if level == 255.0 {
+        opacity = ((xd-255.0*d)/(xx-510.0*x+65025.0*n).max(0.001)).clamp(0.0,1.0)
+    }
+    let error = (energy+opacity*opacity*(xx-2.0*level*x+level*level*n)-2.0*opacity*(xd-level*d)).max(0.0)
+    if error >= best { return best }
+    out[0] = diameter.to_f32()
+    out[1] = opacity.to_f32()
+    out[2] = level.to_f32()/255.0
+    error
+}
+
+// Validate the fitted curve on the source pixels, including columns that
+// did not enter the ridge detector. Downweight gradients on either bank.
+@export("wire_profile")
+pub fn wire_profile(rgba: [u8], cross: u32, vertical: bool, left: u32, right: u32,
+    base: f32, tangent: f32, curve: f32, width: f32, mut out: [f32]) -> i32 {
+    let n = cross.to_u64()
+    if out.len() < 7 || n < 16 || n > 2048 || rgba.len()%(4*n) != 0 { return 0 }
+    let span = rgba.len()/(4*n)
+    let first = left.to_u64()
+    let last = right.to_u64()
+    if span > 2048 || last >= span/4 || last <= first { return 0 }
+    let stride = if vertical { 4*n } else { 4 }
+    let step = if vertical { 4 } else { 4*span }
+    let side: u64 = if width < 2.35 { 2 } else if width < 3.5 { 3 } else { 4 }
+    let bins: [f64; 705] = [0.0; 705]
+    let energy: f64 = 0.0
+    let samples: f64 = 0.0
+    let strength: f32 = 0.0
+    let dark: f32 = 0.0
+    let bright: f32 = 0.0
+    let total: f32 = 0.0
+    let x = 4*first
+    let inc = 1+(last-first)/75
+    while x < 4*(last+1) {
+        let offset = x*stride
+        let u = (x.to_f32()-2.0)*0.25
+        x += inc
+        let v = base+u*(tangent+u*curve)
+        if !(v >= 4.5 && v < n.to_f32()-5.5) { continue }
+        let row = (v+0.5).to_u64()
+        let l = wire_light(rgba,offset+(row-side)*step)
+        let r = wire_light(rgba,offset+(row+side)*step)
+        let a = wire_light(rgba,offset+(row-side-1)*step)
+        let b = wire_light(rgba,offset+(row+side+1)*step)
+        let mid = wire_light(rgba,offset+row*step)
+        if l.min(r).min(a).min(b).min(mid) < 0.0 { continue }
+        let noise = (0.5*((l-a).abs()+(r-b).abs())+0.75*(l-r).abs())
+        let weight = 289.0/(289.0+noise*noise)
+        let change = 0.5*(l+r)-mid
+        total += 1.0
+        strength += change/(8.0+noise+change.abs())
+        if l.min(r)-mid > 3.0 { dark += 1.0 }
+        if mid-l.max(r) > 3.0 { bright += 1.0 }
+        if weight < 0.03 { continue }
+        let slope = 0.25*(tangent+2.0*u*curve)
+        let scale = 40.0/(1.0+slope*slope).sqrt()
+        for j in (row-side+1)..(row+side) {
+            let light = wire_light(rgba,offset+j*step)
+            if light < 0.0 { continue }
+            let background = l+(r-l)*(j+side-row).to_f32()/(2*side).to_f32()
+            let p = 5*(((j.to_f32()-v).abs()*scale+0.5).min(140.0)).to_u64()
+            let q = weight.to_f64()
+            let value = background.to_f64()
+            let delta = value-light.to_f64()
+            bins[p] += q
+            bins[p+1] += q*value
+            bins[p+2] += q*delta
+            bins[p+3] += q*value*value
+            bins[p+4] += q*value*delta
+            energy += q*delta*delta
+            samples += q
+        }
+    }
+    if total < 20.0 || samples < 6.0 || energy < 1.0 { return 0 }
+    let best = energy
+    for i in 10..(40*side-10) {
+        let d = i.to_f64()*0.05
+        if d > 4.8 { break }
+        best = fit_opacity(bins,141,d,energy,best,mut out)
+    }
+    if best >= energy { return 0 }
+    out[3] = (best/energy).sqrt().to_f32()
+    out[4] = (best/samples).sqrt().to_f32()
+    out[5] = strength/total
+    out[6] = dark.max(bright)/total
+    1
+}
