@@ -39,18 +39,28 @@ async function prepareBox({id,box}){
   window.measure=async()=>{
     const controller=new AbortController()
     const t=performance.now()
-    const {mask}=await removalSubject(source,asset,prompt,{width,height},3,controller.signal)
+    let mask
+    try{
+      mask=(await removalSubject(source,asset,prompt,{width,height},3,controller.signal)).mask
+    }catch(error){
+      // A valid box need not resolve to a subject. Count the attempt and
+      // retain its latency, but never hide worker, decoder or timeout errors.
+      if(error.message==='Click closer to the center of the subject.')
+        return {elapsed:performance.now()-t,miss:true}
+      throw error
+    }
     const elapsed=performance.now()-t
     if(!mask.width||!mask.height)throw Error('Missing mask')
     mask.width=mask.height=0
-    return elapsed
+    return {elapsed,miss:false}
   }
 }
 const quantile=(list,p)=>list.slice().sort((a,b)=>a-b)[Math.ceil(list.length*p)-1]
 function stats(rows){
   return ['previous','current'].map((name,i)=>{
     const times=rows.map(r=>quantile(r.ms[i],.5))
-    return {name,n:times.length,median:quantile(times,.5),p95:quantile(times,.95),
+    return {name,n:times.length,misses:detect?rows.filter(r=>r.misses[i]).length:undefined,
+      median:quantile(times,.5),p95:quantile(times,.95),
       mean:+(times.reduce((a,b)=>a+b)/times.length).toFixed(3)}
   })
 }
@@ -80,16 +90,19 @@ try{
       assert.equal(a.image_id,id)
       await Promise.all(pages.map(p=>detect?p.evaluate(prepareBox,{id,box:a.bbox}):
         p.evaluate(prepare,{id,polygons:a.segmentation})))
-      const ms=[[],[]]
+      const ms=[[],[]],misses=detect?[false,false]:undefined
       // Each detector call launches its own worker. Alternate order between
       // photos. For warm fills, alternate between consecutive pairs as well.
       for(let t=rows.length?0:detect?-1:-8;t<(detect?1:6);t++){
         for(const i of ((t+rows.length)%2?[1,0]:[0,1])){
           const time=await pages[i].evaluate(()=>window.measure())
-          if(t>=0)ms[i].push(time)
+          if(t>=0){
+            if(detect)misses[i]=time.miss
+            ms[i].push(detect?time.elapsed:time)
+          }
         }
       }
-      rows.push({id,group,ms})
+      rows.push({id,group,ms,misses})
     }
     console.log(engine,group,JSON.stringify(stats(rows.filter(r=>r.group===group))))
     if(group===end)break
