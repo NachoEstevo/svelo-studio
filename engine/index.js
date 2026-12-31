@@ -149,14 +149,17 @@ export async function createEngine(bytes) {
   }
 
   return {
-    wireGuide(light,stride,radius) {
+    wireGuide(light,stride,radius,checkPair=false) {
       if(!wasm.wire_guide||!(light instanceof Float32Array)||light.length>96*65||
           !Number.isInteger(stride)||stride<17||stride>65)return
       const n=light.length
       reserve(20*n)
       new Float32Array(wasm.memory.buffer,input,n).set(light)
-      const ok=wasm.wire_guide(input,n,stride,radius,input+4*n,4*n,out,4)
-      if(ok===1)return new Float32Array(wasm.memory.buffer,out,4).slice()
+      const length=checkPair?8:4
+      // Clear optional output when an older cached engine writes only the main arc.
+      if(checkPair)new Float32Array(wasm.memory.buffer,out+16,4).fill(0)
+      const ok=wasm.wire_guide(input,n,stride,radius,input+4*n,4*n,out,length)
+      if(ok===1)return new Float32Array(wasm.memory.buffer,out,length).slice()
     },
     // Borrow the existing scratch block for one local RGBA crop, the
     // coverage image and the foreground/background distance fields.

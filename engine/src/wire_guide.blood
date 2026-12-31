@@ -141,5 +141,82 @@ pub fn wire_guide(light: [f32], stride: u32, radius: f32, mut work: [f32], mut o
     out[0] = if centered { 0.0 } else { y }
     out[1] = if centered { 0.0 } else { arc.m }
     out[2] = if centered { 0.0 } else { arc.c }
+    // Optional slots hold the gap and a second arc. Its fit reuses the
+    // peak buffer only after the primary result has been written.
+    if out.len() >= 8 {
+        out[4] = 0.0
+        wire_pair(light,n,arc,sign,radius,mut work,mut out)
+    }
     1
+}
+
+// Close pairs can produce a single broad peak in the initial fit. Resolve
+// the adjacent extrema on the original samples, where the gap is visible.
+priv fn wire_pair(light: [f32], n: u64, arc: WireArc, sign: f32, radius: f32,
+    mut work: [f32], mut out: [f32]) {
+    let count = light.len()/n
+    let pairs: [u32; 96] = [0; 96]
+    let gaps: [u32; 16] = [0; 16]
+    let first = count
+    let last: u64 = 0
+    let seen: u64 = 0
+    for u in 0..count {
+        let v = wire_at(arc,u)
+        let previous: f32 = -5.0
+        let best: f32 = 1.75
+        let separation: u64 = 0
+        for j in 2..(n-2) {
+            if (j.to_f32()-v).abs() > 4.0 { continue }
+            let k = u*n+j
+            let level = light[k]
+            if level < 0.0 || light[k-1] < 0.0 || light[k+1] < 0.0 { continue }
+            let x = (light[k-1]-level)*sign
+            let y = (light[k+1]-level)*sign
+            if x.min(y) < 1.5 || x+y < 14.0 { continue }
+            let pos = j.to_f32()+0.5*(x-y)/(x+y)
+            let distance = pos-previous
+            let middle = 0.5*(pos+previous)
+            previous = pos
+            if distance < 1.5 || distance > 3.25 || (middle-v).abs() >= best { continue }
+            best = (middle-v).abs()
+            pairs[u] = (3*k).to_u32()
+            work[3*k+1] = middle-j.to_f32()
+            separation = (4.0*distance+0.5).to_u64()
+        }
+        if pairs[u] != 0 {
+            gaps[separation] += 1
+            seen += 1
+            if u < first { first = u }
+            last = u
+        }
+    }
+    if seen*100 < 28*count || first*5 > count || (count-1-last)*5 > count { return }
+    let gap = wire_median(gaps,seen,4.0)
+    let bin = (gap*4.0).to_u64()
+    let close = gaps[bin-2]+gaps[bin-1]+gaps[bin]+gaps[bin+1]+gaps[bin+2]
+    if close.to_u64()*3 < 2*seen { return }
+    // Fit midpoints so the reference cannot switch from one strand
+    // to another as their relative brightness changes.
+    let center = wire_fit(work,n,pairs,0,count,WireArc { y: 0.0,m: 0.0,c: 0.0,hits: 0 })
+    center = wire_fit(work,n,pairs,0,count,center)
+    if 4*center.hits < count || 4*center.hits < 3*seen { return }
+    let middle = (n/2).to_f32()
+    let start = center.y-middle-0.5*(center.m-0.5*center.c)
+    let end = count.to_f32()-0.5
+    let last_offset = center.y-middle+end*(center.m+end*center.c)
+    if start*last_offset <= 0.0 || start.abs().max(last_offset.abs()) > radius+0.5 { return }
+    let side = if start > 0.0 { -0.5*gap } else { 0.5*gap }
+    if (start+side).abs()+(last_offset+side).abs() > radius+0.5 { return }
+    for u in 0..count {
+        let v = wire_at(center,u)
+        if v < 3.0 || v+4.0 >= n.to_f32() || (v-wire_at(arc,u)).abs() > 2.25 { return }
+        let k = u*n+(v+0.5).to_u64()
+        for i in (k-2)..(k+3) {
+            if light[i] < 0.0 { return }
+        }
+    }
+    out[4] = gap
+    out[5] = center.y-middle+side
+    out[6] = center.m
+    out[7] = center.c
 }

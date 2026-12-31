@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {createEngine} from '../engine/index.js'
-import {snapWire} from '../lib/wire-snap.js'
+import {fitWireStroke,snapWire} from '../lib/wire-snap.js'
 import {wireRegion} from '../lib/wire-guide.js'
 import {validPatch} from '../lib/patch.js'
 
@@ -50,6 +50,48 @@ test('the preset leaves a centered line in place and keeps its measured width in
   assert.ok(fit.radius>0&&fit.radius<mark.radius)
   assert.equal(fit.path.length,2)
   assert.ok(fit.path.every(([,y])=>Math.abs(y*height-99.5)<.0001))
+})
+
+test('a second preset stroke resolves the faint strand of a touching pair',()=>{
+  const weight=d=>Math.max(0,1-Math.abs(d))
+  const pair=(x,y)=>193-163*weight(position(x)-y)-58*weight(position(x)+2.5-y)
+  const source=photo(pair)
+  const first={...mark,enabled:true,opacity:100,wireDetail:true}
+  const pathAt=dy=>mark.path.map(([x,y])=>[x,y+(3+dy)/height])
+  first.path=pathAt(0)
+  fitWireStroke(first,source,true,engine)
+  const before=structuredClone(first)
+  const raw={width,height,raw16:Uint16Array.from(source.data,v=>257*v)}
+  for(const image of [source,raw,photo((x,y)=>255-pair(x,y))]){
+    for(const path of [pathAt(2.5),pathAt(2.5).reverse()]){
+      const second={...mark,path,enabled:true,opacity:100,wireDetail:true}
+      fitWireStroke(second,image,true,engine,[first])
+      assert.ok(validPatch(second))
+      assert.ok(second.path.every(([x,y])=>Math.abs(y*height-.5-position(x*width-.5)-2.5)<.35))
+      assert.ok(second.radius<=mark.radius&&second.radius>first.radius)
+      assert.ok(!('paired' in second)&&!('wireSignal' in second))
+      assert.deepEqual(first,before)
+      const request={...mark,path}
+      const ordinary=snapWire(request,image,engine)
+      assert.notDeepEqual(second.path,ordinary.path)
+      for(const other of [{opacity:0},{enabled:false},{mode:'clone'},{wireDetail:false},
+        {path:[[.5,0],[.5,1]]}]) {
+        assert.deepEqual(snapWire(request,image,engine,[{...first,...other}]),ordinary)
+      }
+      assert.deepEqual(snapWire(request,image,engine,[first,second]),ordinary)
+    }
+  }
+})
+
+test('local crossings and a partial companion cannot trigger the paired repair',()=>{
+  for(const source of [photo(cable),photo((x,y)=>{
+    const v=position(x)-y,dist=x>215&&x<473?Math.abs(v+2.5):2
+    return 193-163*Math.max(0,1-Math.abs(v))-58*Math.max(0,1-dist)
+  })]){
+    const prior={...mark,...snapWire(mark,source,engine),enabled:true,opacity:100,wireDetail:true}
+    const request={...mark,path:mark.path.map(([x,y])=>[x,y+5.5/height])}
+    assert.deepEqual(snapWire(request,source,engine,[prior]),snapWire(request,source,engine))
+  }
 })
 
 test('a step edge, two equally close wires and an isolated fragment cannot pull a line onto an arc',()=>{
