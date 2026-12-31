@@ -1,0 +1,174 @@
+namespace color
+
+// Shorter suspended lines need evidence along their entire length. Stop at
+// the first support, interrupting object or conflicting patch of texture.
+priv fn segment_edge(rgba: [u8], peaks: [f32], cross: u64, count: u64, vertical: bool,
+    column: u64, center: f32, tangent: f32, sign: f32, reverse: bool, mut hits: [u32]) -> u64 {
+    let span = rgba.len()/(4*cross)
+    let step = if vertical { 4*cross } else { 4 }
+    let stride = if vertical { 4 } else { 4*span }
+    let u = column
+    let slope = tangent
+    let target = center
+    let gap: u64 = 0
+    let edge = column
+    let ring: [u64; 10] = [0; 10]
+    let length: u64 = 0
+    while u < count {
+        let p = closest_ridge(peaks,cross,u,target,sign,0.91)
+        let accept = false
+        if p > 0 && peaks[p]*sign > 6.0 && peaks[p+2] < 2.85 {
+            let y = ridge_y(peaks,cross,u,p)
+            let row = (y+0.5).to_u64()
+            if row >= 4 && row+4 < cross {
+                let k = (4*u+2)*step+row*stride
+                let a = wire_light(rgba,k-3*stride)
+                let b = wire_light(rgba,k+3*stride)
+                let c = wire_light(rgba,k-4*stride)
+                let d = wire_light(rgba,k+4*stride)
+                let noise = (a-b).abs()+0.5*((a-c).abs()+(b-d).abs())
+                accept = a.min(b).min(c).min(d) >= 0.0 && noise < 25.0+0.20*peaks[p].abs()
+                if accept {
+                    hits[u] = p.to_u32()
+                    ring[length%10] = u
+                    length += 1
+                    let i = if length < 10 { ring[0] } else { ring[length%10] }
+                    let dx = u.to_f32()-i.to_f32()
+                    if dx.abs() >= 6.0 {
+                        let m = (y-ridge_y(peaks,cross,i,hits[i].to_u64()))/dx
+                        if (slope-m).abs() < 0.21 { slope += 0.25*(m-slope) }
+                    }
+                    target += 0.47*(y-target)
+                    edge = u
+                }
+            }
+        }
+        gap = if accept { 0 } else { gap+1 }
+        if gap > 9 { break }
+        if reverse {
+            if u == 0 { break }
+            u -= 1
+            target -= slope
+        } else {
+            u += 1
+            target += slope
+        }
+    }
+    edge
+}
+
+@export("wire_segment")
+pub fn wire_segment(rgba: [u8], peaks: [f32], cross: u32, vertical: bool, x: u32,
+    center: f32, tangent: f32, sign: f32, mut result: [f32]) -> i32 {
+    let n = cross.to_u64()
+    if n < 16 || n > 2048 || rgba.len()%(4*n) != 0 || result.len() < 10 { return -1 }
+    let span = rgba.len()/(4*n)
+    let count = span/4
+    let seed = x.to_u64()
+    if span > 2048 || peaks.len() != 3*count*n || seed >= count { return -1 }
+    let hits: [u32; 512] = [0; 512]
+    let left = segment_edge(rgba,peaks,n,count,vertical,seed,center,tangent,sign,true,mut hits)
+    let right = segment_edge(rgba,peaks,n,count,vertical,seed,center,tangent,sign,false,mut hits)
+    while left+4 < right && (hits[left] == 0 || (hits[left+1] == 0 && hits[left+2] == 0)) { left += 1 }
+    while left+4 < right && (hits[right] == 0 || (hits[right-1] == 0 && hits[right-2] == 0)) { right -= 1 }
+    if left >= right { return 0 }
+    let length = right-left+1
+    if length < (count.to_f32()*0.135).max(18.0).to_u64() { return 0 }
+    let empty = WireArc { y: 0.0, m: 0.0, c: 0.0, hits: 0 }
+    let arc = wire_fit(peaks,n,hits,left,right+1,empty)
+    if 100*arc.hits < 50*length || arc.c.abs() > 0.015 { return 0 }
+    let step = if vertical { 4*n } else { 4 }
+    let stride = if vertical { 4 } else { rgba.len()/n }
+    // Compare both banks at several scales. White skies and blue skies
+    // support weaker contrast. A grid is usually rougher further out.
+    let flat: u64 = 0
+    let light: u64 = 0
+    let white: u64 = 0
+    let isolated: u64 = 0
+    let open: u64 = 0
+    let uniform: u64 = 0
+    let color: u64 = 0
+    let error: f32 = 0.0
+    let width: f32 = 0.0
+    let strength: f32 = 0.0
+    let square: f32 = 0.0
+    for u in left..(right+1) {
+        let p = hits[u].to_u64()
+        if p == 0 { continue }
+        let y = ridge_y(peaks,n,u,p)
+        let delta = wire_at(arc,u)-y
+        error += delta.abs()
+        width += peaks[p+2]
+        square += peaks[p+2]*peaks[p+2]
+        strength += peaks[p].abs()
+        let row = (y+0.5).to_u64()
+        if row >= 13 && row+13 < n {
+            let k = (4*u+2)*step+row*stride
+            let l = wire_light(rgba,k-4*stride)
+            let r = wire_light(rgba,k+4*stride)
+            let a = wire_light(rgba,k-7*stride)
+            let b = wire_light(rgba,k+7*stride)
+            let c = wire_light(rgba,k-13*stride)
+            let d = wire_light(rgba,k+13*stride)
+            if l.min(r).min(a).min(b).min(c).min(d) < 0.0 { continue }
+            let change = (l-r).abs().min((a-b).abs())
+            let gradient = (l-a).abs()+(r-b).abs()+change
+            let sample = k-7*stride
+            if rgba[sample+2].to_f32() >= rgba[sample].to_f32()+5.0 && a > 62.0 { color += 1 }
+            if (a-b).abs() < 10.0 || (c-d).abs() < 12.0 { uniform += 1 }
+            if row >= 20 && row+20 < n {
+                let e = wire_light(rgba,k-20*stride)
+                let f = wire_light(rgba,k+20*stride)
+                let low = ((l-c).abs().min((a-c).abs())+(r-d).abs().min((b-d).abs()))*0.5
+                if e.min(f) >= 0.0 && (e-f).abs()+low < 17.0 { open += 1 }
+            }
+            if gradient < 15.0 { flat += 1 }
+            if (c-a).abs()+(d-b).abs()+(a-b).abs() < 20.0 { isolated += 1 }
+            if (l+r)*0.5 > 140.0 { light += 1 }
+            if (l+r)*0.5 > 195.0 { white += 1 }
+        }
+    }
+    let a = 1.0/arc.hits.to_f32()
+    width *= a
+    let deviation = (square*a-width*width).max(0.0).sqrt()
+    if error*a > 0.4 || width > 2.3 || deviation > 0.58 { return 0 }
+    let angle = (arc.m+(left+right).to_f32()*arc.c).abs()
+    if angle < 0.13 || angle > 4.1 || (vertical && angle < 0.25 && 100*length < 35*count) { return 0 }
+    let first = wire_at(arc,left)
+    let last = wire_at(arc,right)
+    let near = (4*left).to_f32().min((span-4*right).to_f32()).min(first).min(last)
+    near = near.min(n.to_f32()-first).min(n.to_f32()-last)
+    let edge = near < 0.05*span.to_f32().min(n.to_f32())
+    let blue = color.to_f32()*a
+    let bright = white.to_f32()*a
+    let flatness = flat.to_f32()*a
+    let same = uniform.to_f32()*a
+    let space = open.to_f32()*a
+    let smooth = isolated.to_f32()*a
+    let clear = edge && flatness > 0.75 && smooth > 0.70 && space > 0.48 && same > 0.8
+    let cloud = bright > 0.70 && flatness > 0.28 && same > 0.51 && smooth > 0.20
+    let sky = blue > 0.66 && flatness > 0.29 && same > 0.52
+    let diagonal = edge && angle > 1.6 && light.to_f32()*a > 0.78 && error*a < 0.13 &&
+        flatness > 0.30 && smooth > 0.20
+    if !(clear || cloud || sky || diagonal) { return 0 }
+    // Keep the additional short pass overhead. Lower seams in paving,
+    // vehicles and signs often have an equally smooth surround.
+    let low = if vertical { left+right > count } else { first+last > n.to_f32() }
+    if low { return 0 }
+    if !edge && (angle < 0.45 || (bright < 0.65 && blue < 0.76) || same < 0.70 || space < 0.42) { return 0 }
+    if !cloud && space < 0.55 && (angle < 0.6 || light.to_f32()*a < 0.71) { return 0 }
+    if error*a > 0.23 && !clear && !(sky && space > 0.42) { return 0 }
+    if !sky && !cloud && !diagonal && light.to_f32()*a > 0.2 && bright < 0.6 { return 0 }
+    if sign < 0.0 && !(clear && blue > 0.55) { return 0 }
+    result[0] = arc.y
+    result[1] = arc.m
+    result[2] = arc.c
+    result[3] = left.to_f32()
+    result[4] = right.to_f32()
+    result[5] = width
+    result[6] = if clear { 1.0 } else { 0.0 }
+    result[7] = error*a
+    result[8] = strength*a
+    result[9] = arc.hits.to_f32()/length.to_f32()
+    1
+}

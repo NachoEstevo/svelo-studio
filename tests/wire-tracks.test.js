@@ -41,6 +41,20 @@ function blend(light,tone,center,pixel,diameter){
   return light+(tone-light)*fraction
 }
 
+test('an overhead cable can end at a support without extending across the frame',()=>{
+  function partial(offset){
+    return scan((x,y)=>x>=344&&x<=660?blend(218,33,offset-.4*(x-344),y,.94):218)
+  }
+  const marks=partial(133)
+  assert.equal(marks.length,1)
+  const {path}=marks[0]
+  assert.ok(Math.abs(path[0][0]*width-344)<7)
+  assert.ok(Math.abs(path.at(-1)[0]*width-660)<7)
+  assert.ok(path.every(([x,y])=>Math.abs(y*height-.5-(133-.4*(x*width-.5-344)))<.55))
+  // A similar short seam on the ground should not be proposed.
+  assert.equal(partial(375).length,0)
+})
+
 test('keeps neighboring half-pixel wires separate through a crossing and interrupted banks',()=>{
   const position=x=>87.2+.13*x-.00011*x*x
   const cross=y=>217.8+.39*y
@@ -72,6 +86,9 @@ test('rejects mismatched dimensions and truncated Blood workspaces',()=>{
   assert.equal(wasm.wire_trace(result,size,height,0,80,.2,1,out,59),-1)
   assert.equal(wasm.wire_trace(result,size,height,width/4,80,.2,1,out,60),-1)
   assert.equal(wasm.wire_neighbors(result,size,height,80,.2,0,1,out,19),-1)
+  assert.equal(wasm.wire_segment(ptr,4*n,result,size,height,false,0,80,.2,1,out,9),-1)
+  assert.equal(wasm.wire_segment(ptr,4*n,result,size-1,height,false,0,80,.2,1,out,10),-1)
+  assert.equal(wasm.wire_segment(ptr,4*n,result,size,height,false,width/4,80,.2,1,out,10),-1)
   assert.equal(wasm.wire_profile(ptr,4*n,height,false,0,width/4,80,.2,0,1,out,7),0)
   assert.equal(wasm.wire_profile(ptr,4*n,height,false,0,40,80,.2,0,1,out,6),0)
   assert.equal(wasm.wire_profile(ptr,4*n-1,height,false,0,40,80,.2,0,1,out,7),0)

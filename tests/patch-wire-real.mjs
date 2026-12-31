@@ -6,17 +6,19 @@ import {join} from 'node:path'
 import {writeFileSync} from 'node:fs'
 import {samples as collection} from './compose-street-sets.mjs'
 import {scoreCables} from './wire-cases.mjs'
-import {samples as real} from './patch-wire-paths.mjs'
+import {samples as original,extra} from './patch-wire-paths.mjs'
 
 const {PORT,PLAYWRIGHT,REPAIR_COCO,STREET_OUTPUT}=process.env
 const engine=process.argv[2]||'chrome'
+const supplementary=process.argv[3]==='extra'
+const real=supplementary?extra:original
 const {chromium,webkit}=createRequire(import.meta.url)(PLAYWRIGHT||'playwright')
 assert.ok(REPAIR_COCO&&['chrome','webkit'].includes(engine))
 const origin='http://127.0.0.1:'+Number(PORT||4173)
 const photos=new Set(Object.values(collection).flat().map(r=>r[0]))
-assert.ok(real.every(([id])=>photos.has(id)))
-assert.equal(new Set(real.map(([id])=>id)).size,15)
-assert.equal(real.reduce((count,[,,wires])=>count+wires.length,0),40)
+assert.ok(real.every(([id])=>photos.has(id)!==supplementary))
+assert.equal(new Set(real.map(([id])=>id)).size,supplementary?10:15)
+assert.equal(real.reduce((count,[,,wires])=>count+wires.length,0),supplementary?26:40)
 
 function samples(path){
   const points=[]
@@ -62,5 +64,6 @@ try{
   const coverage=rows.flatMap(r=>r.coverage)
   console.log(engine,'all',JSON.stringify({photos:rows.length,spans:coverage.length,
     hits:coverage.filter(r=>r>=.75).length,mean:coverage.reduce((s,v)=>s+v)/coverage.length}))
-  if(STREET_OUTPUT)writeFileSync(join(STREET_OUTPUT,'native-'+engine+'.json'),JSON.stringify(rows))
+  const prefix=supplementary?'extra-':'native-'
+  if(STREET_OUTPUT)writeFileSync(join(STREET_OUTPUT,prefix+engine+'.json'),JSON.stringify(rows))
 }finally{await browser.close()}
