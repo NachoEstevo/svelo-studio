@@ -7,9 +7,13 @@ priv fn native_code(bytes: [u8], words: [u16], k: u64) -> f64 {
 
 @inline
 priv fn donor_detail(bytes: [u8], words: [u16], t: u64, src: f64, h: u64, v: u64) -> f64 {
-    let a = native_code(bytes,words,t-h) + native_code(bytes,words,t+h)
-    let b = native_code(bytes,words,t-v) + native_code(bytes,words,t+v)
-    src-(a+b)*0.25
+    // Four 16-bit values fit exactly in a u32. Convert the sum only once.
+    let adjacent = if words.len() > 0 {
+        words[t-h].to_u32()+words[t+h].to_u32()+words[t-v].to_u32()+words[t+v].to_u32()
+    } else {
+        bytes[t-h].to_u32()+bytes[t+h].to_u32()+bytes[t-v].to_u32()+bytes[t+v].to_u32()
+    }
+    src-adjacent.to_f64()*0.25
 }
 
 // The search excluded every masked donor. Reading that intact source and

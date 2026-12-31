@@ -28,6 +28,26 @@ export async function reconstructionEngine(bytes) {
   if (!ptr) throw RangeError('Not enough memory for reconstruction.')
   let largeModel
 
+  // Small repeating surfaces can be solved directly at camera precision.
+  // Reuse the idle projection workspace and leave failed candidates untouched.
+  function repeat(rgba,holes,box) {
+    const {width,height,w,h}=box,x=box.left-box.x,y=box.top-box.y
+    const deep=rgba instanceof Uint16Array
+    if(w>160||h>160||!wasm.restore_repeat||rgba.byteLength+holes.byteLength>scratchBytes)return false
+    if(!(holes instanceof Uint8Array)||rgba.length!==holes.length*4||holes.length!==width*height||
+       (!deep&&!(rgba instanceof Uint8ClampedArray)&&!(rgba instanceof Uint8Array))||
+       ![width,height,x,y,w,h].every(v=>Number.isSafeInteger(v)&&v>0)||x+w>=width||y+h>=height)return false
+    const Pixels=deep?Uint16Array:Uint8Array
+    const input=new Pixels(wasm.memory.buffer,ptr,rgba.length)
+    input.set(rgba)
+    const mask=ptr+rgba.byteLength
+    new Uint8Array(wasm.memory.buffer,mask,holes.length).set(holes)
+    const ok=wasm.restore_repeat(ptr,deep?0:rgba.length,ptr,deep?rgba.length:0,mask,holes.length,width,x,y,w,h)
+    if(ok!==1)return false
+    rgba.set(input)
+    return true
+  }
+
   function pack(rgba,holes,width,view) {
     checkView(view)
     const {x,y,size,edge} = view
@@ -43,7 +63,12 @@ export async function reconstructionEngine(bytes) {
     }
 
     const buffer = wasm.memory.buffer
-    const rows = edge / BANDS
+    // Most inpainting crops fit in one transfer. Split larger crops into
+    // power-of-two bands, reserving the same three source rows of context.
+    let rows = edge
+    const rowBytes = width * (deep ? 9 : 5)
+    while (rows > edge / BANDS &&
+      rows * edge * 16 + Math.min(height, Math.ceil(size * rows / edge) + 3) * rowBytes > scratchBytes) rows /= 2
     const tensor = new Float32Array(edge * edge * 4)
     const pixels = ptr + edge * rows * 16
     for (let row = 0; row < edge; row += rows) {
@@ -86,8 +111,9 @@ export async function reconstructionEngine(bytes) {
     const target = edge === 512 ? ptr : ptr + output.byteLength
     new Float32Array(buffer,source,output.length).set(output)
     const rgb = new Float32Array(w*h*3)
-    for (let row = 0; row < h; row += PROJECT_ROWS) {
-      const count = Math.min(PROJECT_ROWS,h-row)*w*3
+    const rows = Math.floor((scratchBytes - (target - ptr)) / (12*w))
+    for (let row = 0; row < h; row += rows) {
+      const count = Math.min(rows,h-row)*w*3
       if (!wasm.reconstruct_project(source,output.length,edge,size,x-view.x,y-view.y+row,w,
           row === 0,target,count)) throw Error('Invalid reconstruction samples.')
       rgb.set(new Float32Array(buffer,target,count),row*w*3)
@@ -113,5 +139,5 @@ export async function reconstructionEngine(bytes) {
       x,y,w,h,grid,width+height,ptr,1024,ptr+4096,w*2,
       cache,entries,variation==='detail'?1.22:variation==='soft'?.48:1,cache+4*entries,w))throw Error('Invalid reconstruction surfaces.')
   }
-  return {pack,unpack,geometry,...matchWorkspace(wasm,MAX_SIDE)}
+  return {pack,unpack,repeat,geometry,...matchWorkspace(wasm,MAX_SIDE)}
 }

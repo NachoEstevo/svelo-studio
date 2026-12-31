@@ -42,28 +42,34 @@ pub fn match_patch(bytes: [u8], words: [u16], offsets: [u32], taps: [f64],
         // final error is cost - |S|²/(total/0.4 - W). Update that divisor
         // as taps become known and check after four samples, then every eight.
         let denom = 1.5*total
-        for j in 0..offsets.len() {
-            let k = start+offsets[j].to_u64()
-            let p = 4*j
-            let a = taps[p]
-            let b = taps[p+1]
-            let c = taps[p+2]
-            let weight = taps[p+3]
-            if deep {
-                a -= words[k].to_f64()
-                b -= words[k+1].to_f64()
-                c -= words[k+2].to_f64()
-            } else {
-                a -= bytes[k].to_f64()
-                b -= bytes[k+1].to_f64()
-                c -= bytes[k+2].to_f64()
+        let j: u64 = 0
+        while j < offsets.len() {
+            let next = if j == 0 { 4 } else { j+8 }
+            let end = if next < offsets.len() { next } else { offsets.len() }
+            while j < end {
+                let k = start+offsets[j].to_u64()
+                let p = 4*j
+                let a = taps[p]
+                let b = taps[p+1]
+                let c = taps[p+2]
+                let weight = taps[p+3]
+                if deep {
+                    a -= words[k].to_f64()
+                    b -= words[k+1].to_f64()
+                    c -= words[k+2].to_f64()
+                } else {
+                    a -= bytes[k].to_f64()
+                    b -= bytes[k+1].to_f64()
+                    c -= bytes[k+2].to_f64()
+                }
+                red += a*weight
+                green += b*weight
+                blue += c*weight
+                cost += weight*(a*a+b*b+c*c)
+                denom += weight
+                j += 1
             }
-            red += a*weight
-            green += b*weight
-            blue += c*weight
-            cost += weight*(a*a+b*b+c*c)
-            denom += weight
-            if j%8 == 3 && (cost-cutoff)*denom > red*red+green*green+blue*blue {
+            if (cost-cutoff)*denom > red*red+green*green+blue*blue {
                 skip = true
                 break
             }

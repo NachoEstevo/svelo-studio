@@ -42,6 +42,7 @@ export function prepareGenerator(){
 export async function generate(pixels,holes,box,count,variation='natural'){
   const [engine,runner]=await prepareGenerator()
   const {width,height,w,h}=box,x=box.left-box.x,y=box.top-box.y
+  if(variation==='natural'&&engine.repeat(pixels,holes,box))return
   const size=Math.max(width,height)
   const view={edge:64,size,x:Math.round((width-size)/2),y:Math.round((height-size)/2)}
   const input=engine.pack(pixels,holes,width,view)

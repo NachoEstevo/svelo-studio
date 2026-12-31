@@ -26,6 +26,8 @@ The outline improved on 59 of 60 objects in Chrome and 58 in WebKit. The least c
 
 ## Known backgrounds
 
+The figures below describe the [first Quick brush release](https://github.com/NachoEstevo/svelo-studio/commit/8f16085). See [the same tests with pattern recovery](patterns.md#full-corpus) for updated quality and latency.
+
 We placed one of the 60 real cutouts over the known background in each of the [same 440 frames](../../tests/compose-street-sets.mjs), using the shifted evaluation location. A deterministic schedule reuses cutouts across backgrounds. These are composites. Hard cutout edges can be easier to detect than hair, shadows or a blurred object in a camera frame.
 
 We compared **Add → Auto fill** on [the reference release](https://github.com/NachoEstevo/svelo-studio/commit/6432710) with **Quick brush**, with identical inputs and a 3 px margin. Each error sums absolute channel differences against the original clean photo and divides by three times the object area. The outside term charges damage in the margin and feather. An uncovered piece of the object counts even if outside the repair rectangle.

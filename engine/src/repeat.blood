@@ -1,0 +1,178 @@
+namespace color
+
+// A displacement is only useful when it agrees on all four sides, and
+// also predicts the untouched pixels across the full width of the hole.
+@inline
+priv fn repeat_error(bytes: [u8], words: [u16], a: u64, b: u64) -> f32 {
+    let red = (surface_sample(bytes,words,4*a)-surface_sample(bytes,words,4*b)).abs()
+    let green = (surface_sample(bytes,words,4*a+1)-surface_sample(bytes,words,4*b+1)).abs()
+    let blue = (surface_sample(bytes,words,4*a+2)-surface_sample(bytes,words,4*b+2)).abs()
+    (red+green+blue)/3.0
+}
+
+@inline
+priv fn repeat_limit(a: u64, b: u64) -> u64 {
+    let room = if a < b { a } else { b }
+    if room > 28 { 28 } else { room }
+}
+
+// Probe pairs face away from the bounding rectangle. No candidate can
+// sample the occluder. Interleave sides for early rejection on a bad fit.
+priv fn find_repeat(bytes: [u8], words: [u16], w: u64, h: u64, x: u64, y: u64,
+    nx: u64, ny: u64, unit: f32, mut steps: [u64], mut costs: [f32]) {
+    let mx = repeat_limit(x-1,w-x-nx-1)
+    let my = repeat_limit(y-1,h-y-ny-1)
+    let index: [u64; 32] = [0; 32]
+    let luma: [f32; 32] = [0.0; 32]
+    let contrast: f32 = 0.0
+    let detail: u64 = 0
+    for j in 0..8 {
+        let a = w*(y+(j*ny+ny/2)/8)+x
+        let b = w*y+x+(j*nx+nx/2)/8
+        index[4*j] = a-1
+        index[4*j+1] = b-w
+        index[4*j+2] = a+nx
+        index[4*j+3] = b+w*ny
+        for k in 0..4 {
+            let i = 4*j+k
+            luma[i] = native_luma(bytes,words,index[i])
+            if i >= 4 {
+                let diff = (luma[i]-luma[i-4]).abs()/unit
+                contrast += diff.min(80.0)
+                if diff > 9.0 { detail += 1 }
+            }
+        }
+    }
+    if detail < 4 || contrast < 135.0 { return }
+    let limit = (5.0+0.64*contrast/28.0).min(22.0)*unit*32.0
+    for i in 0..4 { costs[i] = limit }
+    for v in 0..(my+1) {
+        for col in 0..(2*mx+1) {
+            let dx = if col < mx { mx-col } else { col-mx }
+            if (v == 0 && col <= mx) || dx*dx+v*v < 25 { continue }
+            let offset = v*w+col-mx
+            let cost: f32 = 0.0
+            for j in 0..8 {
+                let k = j*4
+                let side = if col < mx { index[k]+offset } else { index[k]-offset }
+                let other = if col < mx { index[k+2]-offset } else { index[k+2]+offset }
+                cost += (native_luma(bytes,words,side)-luma[k]).abs()
+                cost += (native_luma(bytes,words,index[k+1]-offset)-luma[k+1]).abs()
+                cost += (native_luma(bytes,words,other)-luma[k+2]).abs()
+                cost += (native_luma(bytes,words,index[k+3]+offset)-luma[k+3]).abs()
+                if cost >= costs[3] { break }
+            }
+            if cost < costs[3] {
+                let slot: u64 = 3
+                while slot > 0 && cost < costs[slot-1] {
+                    steps[slot] = steps[slot-1]
+                    costs[slot] = costs[slot-1]
+                    slot -= 1
+                }
+                steps[slot] = offset
+                costs[slot] = cost
+            }
+        }
+    }
+}
+
+// A cheap match against the outer rectangle is just a proposal. Walk the
+// real mask on both sides, including disjoint runs, before changing pixels.
+priv fn repeat_consensus(bytes: [u8], words: [u16], mask: [u8], w: u64,
+    x: u64, y: u64, nx: u64, ny: u64, unit: f32, steps: [u64], costs: [f32]) -> u64 {
+    let best: f32 = 100.0
+    let chosen: u64 = 0
+    for i in 0..4 {
+        let step = steps[i]
+        if step == 0 { break }
+        let total: f32 = 0.0
+        let samples: u64 = 0
+        let bad: u64 = 0
+        let previous: [f32; 8] = [0.0; 8]
+        let mismatch: f32 = 0.0
+        for j in y..(y+ny) {
+            for p in (j*w+x)..(j*w+x+nx) {
+                if mask[p] == 0 || mask[p-step] != 0 { continue }
+                let a = p-step
+                let b = p+step
+                while b < mask.len() && mask[b] != 0 { b += step }
+                if b >= mask.len() { return 0 }
+                let error = repeat_error(bytes,words,a,b)/unit
+                samples += 1
+                total += error
+                let l = native_luma(bytes,words,a)/unit
+                let r = native_luma(bytes,words,b)/unit
+                if samples > 7 {
+                    mismatch += (l-previous[(samples-3)%8]).abs()+(l-previous[(samples-7)%8]).abs()
+                }
+                previous[samples%8] = r
+                if error > 32.0 { bad += 1 }
+            }
+        }
+        if samples < 24 || bad*4 > samples { continue }
+        // Compare aligned endpoints with deliberately misaligned ones.
+        // Smooth areas need a low absolute error. For high contrast motifs
+        // also require strong evidence that the chosen phase is better.
+        let typical = mismatch/(2.0*(samples-7).to_f32())
+        let gap = total/samples.to_f32()
+        let coarse = costs[i]/(unit*32.0)
+        if gap > (0.38*typical).max(11.0).min(24.0) || coarse > (0.34*typical).max(10.0) { continue }
+        if gap > 2.0+0.72*typical || coarse > 3.0+0.6*typical { continue }
+        let score = gap+coarse
+        if score < best {
+            best = score
+            chosen = step
+        }
+    }
+    chosen
+}
+
+// Walk the disjoint runs along a period vector. A short visible island
+// splits the run, so it cannot be overwritten or mistaken for a hole.
+@export("restore_repeat")
+pub fn restore_repeat(mut bytes: [u8], mut words: [u16], mask: [u8], width: u32,
+    left: u32, top: u32, cols: u32, rows: u32) -> i32 {
+    let w = width.to_u64()
+    if w == 0 || mask.len()%w != 0 { return -1 }
+    let h = mask.len()/w
+    let x = left.to_u64()
+    let y = top.to_u64()
+    let nx = cols.to_u64()
+    let ny = rows.to_u64()
+    let deep = words.len() > 0
+    let n = if deep { words.len() } else { bytes.len() }
+    if n != mask.len()*4 || x < 1 || y < 1 || x+nx >= w || y+ny >= h { return -1 }
+    if nx < 8 || ny < 8 || nx > 160 || ny > 160 { return 0 }
+    let unit: f32 = if deep { 257.0 } else { 1.0 }
+    let steps: [u64; 4] = [0; 4]
+    let costs: [f32; 4] = [0.0; 4]
+    find_repeat(bytes,words,w,h,x,y,nx,ny,unit,mut steps,mut costs)
+    if steps[0] == 0 { return 0 }
+    let step = repeat_consensus(bytes,words,mask,w,x,y,nx,ny,unit,steps,costs)
+    if step == 0 { return 0 }
+    // Never use a donor outside the supplied extent when the mask has
+    // additional holes beyond that extent.
+    for p in 0..mask.len() {
+        if mask[p] != 0 && (p/w < y || p/w >= y+ny || p%w < x || p%w >= x+nx) { return 0 }
+    }
+    for j in y..(y+ny) {
+        for p in (j*w+x)..(j*w+x+nx) {
+            if mask[p] == 0 || mask[p-step] != 0 { continue }
+            let a = p-step
+            let b = p+step
+            while mask[b] != 0 { b += step }
+            let i = p
+            while i < b {
+                let weight = (i-a).to_f32()/(b-a).to_f32()
+                for c in 0..3 {
+                    let l = surface_sample(bytes,words,4*a+c)
+                    let r = surface_sample(bytes,words,4*b+c)
+                    let value = l+(r-l)*weight+0.5
+                    if deep { words[4*i+c] = value.to_u16() } else { bytes[4*i+c] = value.to_u8() }
+                }
+                i += step
+            }
+        }
+    }
+    1
+}
