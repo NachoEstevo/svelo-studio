@@ -198,6 +198,9 @@ dialog.cp-group-edit{width:min(95vw,680px)}
 #cp-inspector .cp-remove-actions{gap:5px;flex:none}
 .cp-remove-actions button{font-size:12px;padding:0 9px;height:30px}
 .cp-remove-actions .primary{gap:5px;border-radius:15px;padding:0 12px}
+.cp-compare .cp-tabs{flex:1}
+.cp-compare .outline{width:80px;height:40px;font-size:12px;gap:5px;padding:0}
+.cp-compare .i{width:16px}
 .cp-remove-key{font-size:12px;justify-content:space-between}
 .cp-remove-key>span{display:flex;gap:8px;align-items:center}
 .cp-remove-key>span:before{content:"";background:#ff5062;width:10px;height:10px;border-radius:50%}

@@ -81,6 +81,11 @@ export function bindInputs(s){
       return
     }
     if(s.removal&&!mod&&!e.altKey){
+      if(s.removal.preview&&key==='c'&&!e.shiftKey&&!e.target.matches('input,textarea,select')){
+        e.preventDefault()
+        if(!e.repeat)s.command(s.removal.before?'remove-after':'remove-before')
+        return
+      }
       if(key==='escape'||key==='enter'&&!e.target.matches('button,summary')){
         e.preventDefault()
         if(!e.repeat)s.command(key==='escape'?(s.removal.preview?'remove-refine':'remove-cancel'):

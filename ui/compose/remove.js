@@ -30,8 +30,13 @@ export function removeHeader(s){
 
 export function removePanel(s,range){
   const p=s.prefs,d=s.removal,tool=p.removeTool
-  if(d?.preview)return `<div class="cp-tabs cp-brush-tabs">
-      ${tab('before','Before',d.before)+tab('after','After',!d.before)}
+  if(d?.preview)return `<div class="cp-row cp-compare">
+      <div class="cp-tabs cp-brush-tabs" role="group" aria-label="Compare removal">
+        ${action('remove-before','Before (C to compare)','','Before',d.before?'active':'')}
+        ${action('remove-after','After (C to compare)','','After',d.before?'':'active')}
+      </div>
+      ${d.savedView?action('remove-inspect','Back to previous view','undo','Back','outline'):
+        action('remove-inspect','Inspect removal at 100%','search','100%','outline')}
     </div>
     <div class="cp-tabs cp-brush-tabs" role="group" aria-label="Background fill">
       ${Object.entries(fills).map(([id,name])=>tab(id,name,d.fill===id)).join('')}
@@ -130,7 +135,29 @@ export async function removeExample(s){
   if(s.removal?.mask)await preview(s,'generate')
 }
 
+function restoreView(s){
+  const d=s.removal
+  if(!d.savedView)return
+  Object.assign(s.board.view,d.savedView)
+  d.savedView=null
+  s.board.layout()
+}
+
+function inspect(s){
+  const d=s.removal,{view}=s.board
+  if(d.savedView)restoreView(s)
+  else{
+    // The new patch is already in document coordinates, including layer transforms.
+    const patch=d.preview.layers.find(l=>!s.doc.layers.some(base=>base.id===l.id))
+    if(!patch)return
+    d.savedView={...view}
+    s.board.zoom(1/view.k,undefined,patch)
+  }
+  s.refresh()
+}
+
 function refine(s){
+  restoreView(s)
   s.removal.preview=null
   s.removal.fills.clear()
   s.removal.choice=null
@@ -142,6 +169,7 @@ function refine(s){
 function finish(s,apply){
   const d=s.removal
   if(!d||apply&&!d.preview)return
+  restoreView(s)
   s.removal=null
   d.dispose()
   s.prefs.removeTool='object'
@@ -163,6 +191,7 @@ export function removalCommand(s,cmd){
   if(d?.preview){
     if(Object.hasOwn(fills,key))return preview(s,key)
     if(d.fill==='generate'&&Object.hasOwn(variations,key))return preview(s,'generate',key)
+    if(key==='inspect')return inspect(s)
     if(key==='apply')return s.run('Applying removal',async signal=>{
       await prepare(s.sources,d.preview,signal)
       finish(s,true)

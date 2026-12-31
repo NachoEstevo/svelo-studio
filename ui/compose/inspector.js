@@ -190,10 +190,12 @@ export function inspector(s){
     !l.visible?`<p>This layer is hidden.</p>${action('show','Show layer','eye','Show layer','outline')}`:
       l.folders?.some(f=>!f.visible||!f.opacity)?'<p>This group is hidden. Check its visibility and opacity in Layers.</p>':
       s.tool==='paint'?paintSettings(s.prefs):selecting?selection(s):properties(s)
+  const focused=s.removal?.preview&&el.contains(document.activeElement)&&document.activeElement.dataset.cmd
   el.innerHTML=`<div class="cp-hd"><h2>${title}${s.removal?'':target}</h2>${s.removal?removeHeader(s):selecting?action('move','Finish editing this layer','check','Done','cp-done'):
     action('size','Canvas size','crop','Canvas')}</div><div class="cp-fields">${body}</div>`
   el.dataset.id=id
   el.scrollTop=scroll
+  if(focused)el.querySelector('[data-cmd="'+focused+'"]')?.focus({preventScroll:true})
   if(retouch)el.querySelector('[data-cmd="patch-source"]')?.setAttribute('aria-pressed',!!s.pickingSource)
   for(const button of el.querySelectorAll('.cp-brush-tabs button'))button.setAttribute('aria-pressed',button.classList.contains('active'))
   el.querySelectorAll('details').forEach(item=>item.ontoggle=()=>{
