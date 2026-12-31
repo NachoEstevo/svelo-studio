@@ -1,0 +1,145 @@
+namespace color
+
+// Fit a cable near the chord drawn by the user. Search endpoints inside
+// the brush, allowing the middle of the cable to bow away from the chord.
+@export("wire_guide")
+pub fn wire_guide(light: [f32], stride: u32, radius: f32, mut work: [f32], mut out: [f32]) -> i32 {
+    let n = stride.to_u64()
+    if n < 17 || n%2 != 1 || n > 65 || light.len()%n != 0 || work.len() < 4*light.len() || out.len() < 4 { return -1 }
+    let count = light.len()/n
+    if count < 24 || count > 96 || !(radius >= 1.0 && radius <= 8.0) { return -1 }
+    let middle = (n/2).to_f32()
+    let area = light.len()
+    for i in 0..area {
+        work[3*i] = 0.0
+        work[3*area+i] = 0.0
+    }
+    // The first three planes hold peaks in the same layout as Find wires.
+    // A fourth value per pixel stores a signed vote with a narrow shoulder.
+    let active: u64 = 0
+    for u in 0..count {
+        let start = u*n
+        wire_peaks(light[start..(start+n)],mut work[(3*start)..(3*(start+n))])
+        let found = false
+        for i in (start+5)..(start+n-5) {
+            let p = 3*i
+            let contrast = work[p]
+            if contrast == 0.0 || work[p+2] > 3.6 { continue }
+            found = true
+            let power = if contrast > 0.0 { 1.0 } else { -1.0 }
+            let offset = work[p+1]
+            for j in 0..3 {
+                let k = 3*area+i+j-1
+                let value = power*(1.0-0.58*(j.to_f32()-1.0-offset).abs())
+                if work[k].abs() < value.abs() { work[k] = value }
+            }
+        }
+        if found { active += 1 }
+    }
+    if 100*active < 36*count { return 0 }
+    let end = count.to_f32()
+    let best: f32 = 0.0
+    let arc = WireArc { y: 0.0,m: 0.0,c: 0.0,hits: 0 }
+    let sign: f32 = 1.0
+    // A chord with endpoint offsets L and R and midpoint bend B follows
+    // (1-t)L + tR + 4t(1-t)B, where t=(u+0.5)/count. Penalize candidates
+    // that require moving the user's endpoints towards unrelated edges.
+    let reach = (n/2-4)/2
+    for l in 0..5 {
+        let left = (l.to_f32()*0.5-1.0)*radius
+        for r in 0..5 {
+            let right = (r.to_f32()*0.5-1.0)*radius
+            for b in 0..(2*reach+1) {
+                let bend = 2.0*(b.to_f32()-reach.to_f32())
+                let c = -4.0*bend/(end*end)
+                let m = (right-left+4.0*bend)/end+c
+                let a = middle+left+0.5*m-0.25*c
+                let vote: f32 = 0.0
+                for u in 0..count {
+                    let t = u.to_f32()
+                    let v = a+t*(m+t*c)
+                    if v >= 3.0 && v+4.0 < n.to_f32() {
+                        vote += work[3*area+u*n+(v+0.5).to_u64()]
+                    }
+                }
+                let score = vote.abs()-end*(0.024*(left.abs()+right.abs())+0.011*(left-right).abs())
+                if score > best {
+                    best = score
+                    arc = WireArc { y: a, m: m, c: c, hits: 0 }
+                    sign = if vote > 0.0 { 1.0 } else { -1.0 }
+                }
+            }
+        }
+    }
+    if best < 0.135*end { return 0 }
+    // Refine the winning arc using actual subpixel peaks. Tighten the
+    // tolerance on each pass to exclude nearby wires and intersections.
+    let hits: [u32; 96] = [0; 96]
+    let empty = WireArc { y: 0.0,m: 0.0,c: 0.0,hits: 0 }
+    for pass in 0..3 {
+        let tolerance: f32 = if pass == 0 { 1.5 } else if pass == 1 { 1.0 } else { 0.78 }
+        for u in 0..count {
+            let p = closest_ridge(work,n,u,wire_at(arc,u),sign,tolerance)
+            hits[u] = if p > 0 && work[p]*sign > 0.0 && work[p+2] < 3.6 { p.to_u32() } else { 0 }
+        }
+        arc = wire_fit(work,n,hits,0,count,empty)
+        if arc.hits*100 < 38*count { return 0 }
+    }
+    let y = arc.y-middle
+    let start = y-0.5*(arc.m-0.5*arc.c)
+    let last = y+(end-0.5)*(arc.m+(end-0.5)*arc.c)
+    if start.abs().max(last.abs()) > radius+0.5 { return 0 }
+    let moved: u64 = 0
+    let aligned: u64 = 0
+    let edge1: u64 = 0
+    let edge2: u64 = 0
+    let error: f32 = 0.0
+    let offsets: [u32; 41] = [0; 41]
+    let widths: [u32; 41] = [0; 41]
+    let gap: u64 = 0
+    for u in 0..count {
+        let p = hits[u].to_u64()
+        let v = wire_at(arc,u)
+        if (v-middle).abs() > middle-4.0 { return 0 }
+        let idx = u*n+(v+0.5).to_u64()
+        if light[idx] < 0.0 || light[idx-1] < 0.0 || light[idx+1] < 0.0 { return 0 }
+        if p == 0 {
+            gap += 1
+            if 100*gap > 38*count { return 0 }
+            continue
+        }
+        gap = 0
+        if u*4 < count { edge1 += 1 }
+        if u*4 >= count*3 { edge2 += 1 }
+        error += (v-ridge_y(work,n,u,p)).abs()
+        if (v-middle).abs() > (radius/4.0).max(0.6) { moved += 1 }
+        if (v-middle).abs() < 0.56 { aligned += 1 }
+        widths[(work[p+2]*10.0+0.5).to_u64()] += 1
+        for j in 5..(n-5) {
+            let k = 3*(u*n+j)
+            if k == p || work[k]*sign < 6.0 || work[k+2] > 3.6 { continue }
+            let distance = j.to_f32()+work[k+1]-v
+            if distance.abs() < 2.0 || distance.abs() > 19.0 { continue }
+            offsets[(20.5+distance).to_u64()] += 1
+        }
+    }
+    if edge1*20 < count || edge2*20 < count { return 0 }
+    if moved*3 < arc.hits && aligned*2 <= arc.hits { return 0 }
+    if error > 0.33*arc.hits.to_f32() { return 0 }
+    // A persistent second peak at a fixed distance indicates a parallel
+    // wire. Keep the original stroke if both endpoints are ambiguous.
+    for j in 1..40 {
+        if j > 18 && j < 22 { continue }
+        let offset = j.to_f32()-20.0
+        let near = offsets[j-1]+offsets[j]+offsets[j+1]
+        if offsets[j] == 0 || offsets[j] < offsets[j-1] || offsets[j] < offsets[j+1] || near.to_u64()*10 < arc.hits*4 { continue }
+        if (start+offset).abs()+(last+offset).abs() < start.abs()+last.abs()+1.0 { return 0 }
+    }
+    out[3] = wire_median(widths,arc.hits,10.0)
+    // A centered stroke needs only the measured width.
+    let centered = 2*aligned > arc.hits
+    out[0] = if centered { 0.0 } else { y }
+    out[1] = if centered { 0.0 } else { arc.m }
+    out[2] = if centered { 0.0 } else { arc.c }
+    1
+}

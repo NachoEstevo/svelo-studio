@@ -22,47 +22,53 @@ pub fn wire_ridges(rgba: [u8], width: u32, height: u32, transpose: bool,
             }
             result[3*(x*n+y)] = 0.0
         }
-        for y in 5..(n-5) {
-            let center = line[y]
-            let a = line[y-1]
-            let b = line[y+1]
-            if center < 0.0 || a < 0.0 || b < 0.0 { continue }
-            let dark = a > center && b >= center
-            if !dark && !(a < center && b <= center) { continue }
-            let sign: f32 = if dark { 1.0 } else { -1.0 }
-            let peak: f32 = 0.0
-            let distance: u64 = 0
-            for d in 2..6 {
-                if line[y-d] < 0.0 || line[y+d] < 0.0 { break }
-                let left = sign*(line[y-d]-center)
-                let right = sign*(line[y+d]-center)
-                let value = left.min(right)-0.10*(left-right).abs()
-                if value > 1.4*peak {
-                    distance = d
-                    peak = value
-                }
-            }
-            if peak < 6.0 { continue }
-            // Narrow traces may sit between other wires. Avoid borrowing the
-            // far side of another trough when locating this one.
-            let mass: f32 = 0.0
-            let offset: f32 = 0.0
-            for k in 0..(2*distance+1) {
-                let change = sign*(line[y+k-distance]-center)
-                let reach = if k < distance { distance-k } else { k-distance }
-                let weight = (1.0-change/peak).clamp(0.0,1.0)
-                if reach > 1 {
-                    let inner = if k < distance { y+k-distance+1 } else { y+k-distance-1 }
-                    weight = weight.min((1.0-sign*(line[inner]-center)/peak).clamp(0.0,1.0))
-                }
-                mass += weight
-                offset += (k.to_f32()-distance.to_f32())*weight
-            }
-            let out = 3*(x*n+y)
-            result[out] = sign*peak
-            result[out+1] = offset/mass
-            result[out+2] = mass
-        }
+        wire_peaks(line[0..n], mut result[(3*x*n)..(3*(x+1)*n)])
     }
     1
+}
+
+@inline
+priv fn wire_peaks(line: [f32], mut result: [f32]) {
+    let n = line.len()
+    for y in 5..(n-5) {
+        let center = line[y]
+        let a = line[y-1]
+        let b = line[y+1]
+        if center < 0.0 || a < 0.0 || b < 0.0 { continue }
+        let dark = a > center && b >= center
+        if !dark && !(a < center && b <= center) { continue }
+        let sign: f32 = if dark { 1.0 } else { -1.0 }
+        let peak: f32 = 0.0
+        let distance: u64 = 0
+        for d in 2..6 {
+            if line[y-d] < 0.0 || line[y+d] < 0.0 { break }
+            let left = sign*(line[y-d]-center)
+            let right = sign*(line[y+d]-center)
+            let value = left.min(right)-0.10*(left-right).abs()
+            if value > 1.4*peak {
+                distance = d
+                peak = value
+            }
+        }
+        if peak < 6.0 { continue }
+        // Narrow traces may sit between other wires. Avoid borrowing the
+        // far side of another trough when locating this one.
+        let mass: f32 = 0.0
+        let offset: f32 = 0.0
+        for k in 0..(2*distance+1) {
+            let change = sign*(line[y+k-distance]-center)
+            let reach = if k < distance { distance-k } else { k-distance }
+            let weight = (1.0-change/peak).clamp(0.0,1.0)
+            if reach > 1 {
+                let inner = if k < distance { y+k-distance+1 } else { y+k-distance-1 }
+                weight = weight.min((1.0-sign*(line[inner]-center)/peak).clamp(0.0,1.0))
+            }
+            mass += weight
+            offset += (k.to_f32()-distance.to_f32())*weight
+        }
+        let out = 3*y
+        result[out] = sign*peak
+        result[out+1] = offset/mass
+        result[out+2] = mass
+    }
 }

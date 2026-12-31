@@ -5,9 +5,9 @@ import {createRequire} from 'node:module'
 import {readFile} from 'node:fs/promises'
 const require=createRequire(import.meta.url)
 const {chromium,webkit}=require(process.env.PLAYWRIGHT||'playwright')
-const origin='http://127.0.0.1:'+Number(process.env.PORT||4173)
+const origin=process.env.SVELO_ORIGIN||'http://127.0.0.1:'+Number(process.env.PORT||4173)
 
-function crossedWires() {
+function crossedWires(arc=false) {
   const c=document.createElement('canvas')
   c.width=1024
   c.height=640
@@ -18,6 +18,14 @@ function crossedWires() {
       ctx.fillStyle='rgb('+[value,value,value]+')'
       ctx.fillRect(x,y,32,height)
     }
+  }
+  if(arc){
+    ctx.beginPath()
+    ctx.moveTo(64,100)
+    ctx.quadraticCurveTo(512,136,960,100)
+    ctx.lineWidth=1.15
+    ctx.strokeStyle='#121212'
+    ctx.stroke()
   }
   return c.toDataURL().split(',')[1]
 }
@@ -213,6 +221,28 @@ async function exercise(page) {
   assert.ok(Math.abs(snapped[2].y*640-240)<.25)
   await key('Control+z')
   assert.deepEqual(await marks(),both)
+  const arc=await page.evaluate(crossedWires,true)
+  await loc('#files').setInputFiles({...file,name:'Hanging wire.png',buffer:Buffer.from(arc,'base64')})
+  await loc('#filename').filter({hasText:'Hanging wire.png'}).waitFor()
+  await loc('#busy').waitFor({state:'hidden'})
+  if(!await loc('#wire-preset').isVisible())await key('q')
+  await loc('#zoom').selectOption('100')
+  await click('#wire-preset')
+  const line=()=>drag('#surface',64/1024,98/640,960/1024,98/640)
+  await line()
+  const [fitted]=await marks()
+  assert.ok(fitted.path.length>2&&Math.abs(fitted.y*640-118)<1)
+  assert.ok(fitted.radius*1.28<5)
+  await key('Control+z')
+  assert.deepEqual(await marks(),[])
+  await key('Control+y')
+  assert.deepEqual(await marks(),[fitted])
+  await key('Control+z')
+  await click('#wire-preset')
+  await width.fill('6')
+  await width.press('Enter')
+  await line()
+  assert.equal((await marks())[0].radius,6/1.28)
   assert.deepEqual(errors,[])
   return {mean:clean.mean,edge:clean.edge}
 }

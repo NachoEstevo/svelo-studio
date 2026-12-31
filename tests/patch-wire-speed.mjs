@@ -8,8 +8,10 @@ import {join} from 'node:path'
 import {samples} from './compose-street-sets.mjs'
 import {addCables} from './wire-cases.mjs'
 import {foliage} from './patch-foliage.mjs'
+import {prepareGestures} from './wire-gestures.mjs'
 
 const {PLAYWRIGHT,PORT,REFERENCE_PORT,REPAIR_COCO,STREET_OUTPUT}=process.env
+const guided=process.env.WIRE_PRESET==='1'
 const ports=[Number(REFERENCE_PORT),Number(PORT)]
 assert.ok(REPAIR_COCO&&ports.every(p=>p>0)&&ports[0]!==ports[1])
 const {chromium,webkit}=createRequire(import.meta.url)(PLAYWRIGHT||'playwright')
@@ -29,12 +31,12 @@ async function prepare({id,src,tree}){
   }
   const clean=make(),cables=make(),out=make().getContext('2d')
   bitmap.close()
-  window.addCables(cables.getContext('2d'),id,tree)
+  const spans=window.addCables(cables.getContext('2d'),id,tree)
   const {renderer,display,findWires}=window
   renderer.setSource(cables)
   window.measure=async dirty=>{
     const start=performance.now()
-    const marks=await findWires(dirty?cables:clean)
+    const marks=window.guidedWires?window.guidedWires(cables,spans,id):await findWires(dirty?cables:clean)
     const found=performance.now()-start
     if(!dirty)return {found,count:marks.length}
     renderer.draw({heals:marks})
@@ -50,7 +52,7 @@ function report(group,rows){
       const times=rows.map(row=>q(row[mode][i].map(r=>r[key]),.5))
       return [.5,.95].map(p=>+q(times,p).toFixed(2))
     }
-    return {name,photos:rows.length,original:metric('clean','found'),
+    return {name,photos:rows.length,original:guided?undefined:metric('clean','found'),
       detail:metric('dirty','found'),throughReadback:metric('dirty','total')}
   })
   console.log(engine,group,JSON.stringify(summary))
@@ -69,6 +71,7 @@ try{
       window.renderer=await createRenderer(window.display)
       window.findWires=(await import('/lib/find-wires.js')).findWires
     })
+    if(guided)await page.evaluate(prepareGestures)
     pages.push(page)
   }
   const rows=[]
@@ -79,7 +82,7 @@ try{
       await Promise.all(pages.map(p=>p.evaluate(prepare,input)))
       const row={id,group,clean:[[],[]],dirty:[[],[]]}
       for(let t=rows.length?0:-1;t<3;t++){
-        for(const dirty of [false,true]){
+        for(const dirty of guided?[true]:[false,true]){
           for(const i of (rows.length+t+Number(dirty))%2?[1,0]:[0,1]){
             const sample=await pages[i].evaluate(flag=>window.measure(flag),dirty)
             assert.ok(sample.found>0&&(!dirty||sample.total>=sample.found))
@@ -93,5 +96,6 @@ try{
   }
   assert.equal(new Set(rows.map(r=>r.id)).size,440)
   report('all',rows)
-  if(STREET_OUTPUT)writeFileSync(join(STREET_OUTPUT,'wire-speed-'+engine+'.json'),JSON.stringify(rows))
+  const prefix=guided?'guided-speed-':'wire-speed-'
+  if(STREET_OUTPUT)writeFileSync(join(STREET_OUTPUT,prefix+engine+'.json'),JSON.stringify(rows))
 }finally{await browser.close()}

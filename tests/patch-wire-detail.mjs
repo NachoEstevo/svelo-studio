@@ -8,6 +8,8 @@ import {join} from 'node:path'
 import {samples} from './compose-street-sets.mjs'
 import {foliage} from './patch-foliage.mjs'
 import {addCables,scoreCables} from './wire-cases.mjs'
+import {prepareGestures} from './wire-gestures.mjs'
+const guided=process.env.WIRE_PRESET==='1'
 const {PORT,REPAIR_COCO,PLAYWRIGHT,STREET_OUTPUT}=process.env
 const engine=process.argv[2]||'chrome',split=process.argv[3]
 assert.ok(REPAIR_COCO&&['chrome','webkit'].includes(engine))
@@ -40,7 +42,7 @@ async function measure({id,tree}){
   const clean=frame([])
   const spans=window.addCables(ctx,id,tree)
   const start=performance.now()
-  const marks=await findWires(canvas)
+  const marks=window.guidedWires?window.guidedWires(canvas,spans,id):await findWires(canvas)
   const ms=performance.now()-start
   const coverage=window.scoreCables(ctx,spans,marks)
   window.renderer.setSource(canvas)
@@ -87,6 +89,7 @@ try{
     window.display=document.createElement('canvas')
     window.renderer=await createRenderer(window.display)
   })
+  if(guided)await page.evaluate(prepareGestures)
   const rows=[]
   for(const [group,entries] of groups){
     if(split&&split!==group)continue
@@ -100,6 +103,7 @@ try{
   }
   report('all',rows)
   if(!split)report('outside dev',rows.slice(samples.dev.length))
-  if(STREET_OUTPUT)writeFileSync(join(STREET_OUTPUT,'detail-'+engine+(split?'-'+split:'')+'.json'),JSON.stringify(rows))
+  const prefix=guided?'guided-':'detail-'
+  if(STREET_OUTPUT)writeFileSync(join(STREET_OUTPUT,prefix+engine+(split?'-'+split:'')+'.json'),JSON.stringify(rows))
   await page.evaluate(()=>window.renderer.dispose())
 }finally{await browser.close()}

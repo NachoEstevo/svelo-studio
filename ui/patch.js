@@ -23,6 +23,7 @@ export function patchPanel(area,ctx,current,update) {
     pins.onchange=()=>{ctx.hidePatchPins=!pins.checked;update()}
     tabs(choose.querySelector('#patch-shape'),['Freehand','Line'],+!!ctx.patchLine,i=>{
       ctx.patchLine=!!i
+      if(!i)ctx.wirePreset=false
       ctx.refresh()
       $('patch-shape')?.querySelector('.active')?.focus({preventScroll:true})
     })
@@ -34,12 +35,12 @@ export function patchPanel(area,ctx,current,update) {
     const label='Wire preset · '+wireWidth+' px'
     choose.insertAdjacentHTML('beforeend',`<div class="row wire-options">
       <label><input id="patch-snap" type="checkbox"> Snap to wires</label>
-      ${button('wire-preset',label+' · Start a new line with snapping','',label,'outline')}
+      ${button('wire-preset',label+' · Drag between the ends to fit the curve and width','',label,'outline')}
     </div>`)
     choose.querySelector('#wire-preset').onclick=()=>{
       ctx.healIndex=-1
       ctx.patchSource=null
-      ctx.patchLine=ctx.snapWire=true
+      ctx.patchLine=ctx.snapWire=ctx.wirePreset=true
       Object.assign(preset(ctx),defaults,{radius:wireWidth/px})
       ctx.refresh()
       $('wire-preset')?.focus({preventScroll:true})
@@ -48,6 +49,7 @@ export function patchPanel(area,ctx,current,update) {
     snap.checked=!!ctx.snapWire
     snap.onchange=()=>{
       ctx.snapWire=snap.checked
+      if(!snap.checked)ctx.wirePreset=false
       ctx.refresh()
       $('patch-snap')?.focus({preventScroll:true})
     }
@@ -58,6 +60,7 @@ export function patchPanel(area,ctx,current,update) {
   tabs(modes,['Auto','Heal','Clone'],patchModes.indexOf(target.mode),i=>{
     if(target.mode===patchModes[i])return
     target.mode=preset(ctx).mode=patchModes[i]
+    ctx.wirePreset=false
     ctx.patchSource=null
     if(current){
       ctx.fitWire(current)
@@ -79,15 +82,17 @@ export function patchPanel(area,ctx,current,update) {
   slider(choose,controls,width,'width',{name:'Width (px)',brushWidth:active,range:[1,Math.max(1,Math.floor(100*px))],
     label:'Patch · Width',reset:pixels(defaults.radius),rollback(){
       // The displayed width rounds to a whole pixel. Keep the exact radius.
-      const {radius,wireSignal}=target,last=preset(ctx).radius
+      const {radius,wireSignal}=target,last=preset(ctx).radius,autoWidth=ctx.wirePreset
       return ()=>{
         target.radius=radius
         preset(ctx).radius=last
+        ctx.wirePreset=autoWidth
         if(wireSignal)target.wireSignal=wireSignal
         else delete target.wireSignal
         update()
       }
     },onInput:(value,done)=>{
+      ctx.wirePreset=false
       target.radius=preset(ctx).radius=Math.min(100,value/px)
       if(current&&done)ctx.fitWire(current)
       else delete target.wireSignal
@@ -106,6 +111,8 @@ export function patchHint(ctx,current) {
   if(current && mode!=='auto')return 'Drag the colored pin or Alt-click to set the source. '+(mode==='heal'?'Heal matches local color.':'Clone copies exact texture.')
   if(mode==='heal')return 'Paint over the mark, then move the colored pin to clean texture. Heal matches local color.'
   if(mode==='clone')return 'Paint where you want an exact copy, then move the colored pin to the source.'
+  if(ctx.wirePreset&&ctx.patchLine&&ctx.snapWire&&scale(ctx)*100>=1)
+    return 'Drag between the ends of a wire. Release to fit its curve and width. Set Width for a fixed brush.'
   if(ctx.snapWire&&scale(ctx)*100>=1)return (ctx.patchLine?'Drag a 2–16 px line. ':'Trace with a 2–16 px brush. ')+
     'Release to center the stroke on a distinct wire.'
   return ctx.patchLine?'Drag from end to end along a wire. Set the width just wider than the wire.':

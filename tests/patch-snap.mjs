@@ -1,7 +1,10 @@
 // Compare the same synthetic marks, including damage outside their edges.
 // FIND_WIRES=1 also measures automatic detection on the real Shinjuku wires.
+// WIRE_PRESET=1 tests straight drags between the ends of those three spans.
 import {createRequire} from 'node:module'
 import assert from 'node:assert/strict'
+import {prepareGestures} from './wire-gestures.mjs'
+import {scoreCables} from './wire-cases.mjs'
 const {chromium,webkit}=createRequire(import.meta.url)(process.env.PLAYWRIGHT||'playwright')
 const origin='http://127.0.0.1:'+Number(process.env.PORT||4173)
 for(const name of ['chrome','webkit']){
@@ -11,6 +14,11 @@ for(const name of ['chrome','webkit']){
     page.on('console',message=>{if(message.type()==='log')console.log(message.text())})
     await page.goto(origin+'/credits/')
     await page.evaluate(checkSamples)
+    if(process.env.WIRE_PRESET==='1'){
+      await page.evaluate(prepareGestures)
+      await page.addScriptTag({content:'window.scoreCables='+scoreCables.toString()})
+      await page.evaluate(checkPreset)
+    }
     const totals=await page.evaluate(async detect=>{
       const {createRenderer}=await import('/render/index.js')
       const {measureRepairs,tokyoWires}=await import('/tests/patch-scenes.js')
@@ -20,7 +28,10 @@ for(const name of ['chrome','webkit']){
         await tokyoWires(renderer,canvas,(message,ok)=>{
           if(!ok)throw Error(message)
           console.log(message)
-        },true,detect?measureWires:undefined)
+        },true,async(image,wires,contrast,before)=>{
+          if(detect)await measureWires(image,wires,contrast,before)
+          window.testDrags?.(image,wires,contrast,before)
+        })
         for(const offset of [0,.9,2]){
           let before=0,after=0,wins=0
           for(const id of [1,2,3,4,5,6,7,8,'portrait']){
@@ -73,6 +84,52 @@ for(const name of ['chrome','webkit']){
     for(const row of totals.slice(0,2))assert.ok(row.after<=1.005*row.before)
     assert.ok(totals[2].wins>=8&&totals[2].after<.8*totals[2].before)
   }finally{await browser.close()}
+}
+
+async function checkPreset(){
+  window.testDrags=(image,wires,contrast,before)=>{
+    const ctx=document.createElement('canvas').getContext('2d')
+    ctx.canvas.width=image.width
+    ctx.canvas.height=image.height
+    const spans=wires.map(line=>{
+      const points=[]
+      for(let i=1;i<line.length;i++){
+        const [a,b]=line[i-1],[u,v]=line[i]
+        for(let x=a;x<u;x++)points.push([x,b+(v-b)*(x-a)/(u-a)])
+      }
+      points.push(line.at(-1))
+      return {points}
+    })
+    for(const shift of [0,-2,2]){
+      const marks=window.guidedWires(image,spans,0,shift)
+      const coverage=window.scoreCables(ctx,spans,marks,2)
+      const after=contrast(marks)
+      console.log('Preset on Shinjuku '+JSON.stringify({shift,coverage,after}))
+      if(coverage.some((r,i)=>r<.95||after[i]>=.2*before[i]))throw Error('Missed a guided wire')
+    }
+  }
+  // A large diagonal uses sparse reads. A smaller sensor crop should
+  // produce the same path as sampling the full RGBA buffer directly.
+  const {wireRegion}=await import('/lib/wire-guide.js')
+  for(const [w,h] of [[1920,1080],[512,320]]){
+    const canvas=document.createElement('canvas')
+    canvas.width=w
+    canvas.height=h
+    const ctx=canvas.getContext('2d')
+    ctx.fillStyle='#dedede'
+    ctx.fillRect(0,0,w,h)
+    ctx.beginPath()
+    ctx.moveTo(.1*w,.25*h)
+    ctx.quadraticCurveTo(.5*w,.5*h+24,.9*w,.75*h)
+    ctx.lineWidth=1.2
+    ctx.stroke()
+    const gesture=[{points:[[.1*w,.25*h],[.9*w,.75*h]]}]
+    const [mark]=window.guidedWires(canvas,gesture,0,2)
+    const [ref]=window.guidedWires(ctx.getImageData(0,0,w,h),gesture,0,2)
+    const source=wireRegion(canvas,{mode:'auto',path:[[.1,.25],[.9,.75]]})
+    if((source===canvas)!==(w>512))throw Error('Unexpected guide surface')
+    if(mark.path.length<3||JSON.stringify(mark)!==JSON.stringify(ref))throw Error('Guided stroke changed across pixel sources')
+  }
 }
 
 // Check the batched canvas reads against direct pixel access, including
