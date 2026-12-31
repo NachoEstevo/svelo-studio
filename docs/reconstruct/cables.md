@@ -1,6 +1,6 @@
 # Thin wires and crossings on the same 440 photographs
 
-In Develop, press **Q** and choose **Patch → Find wires**. Match the numbers to the lines in the photo. **Preview** hides the paths and renders the selected repairs. Uncheck a number to see what it restores. **Show wires** returns to the overlay. **Apply** saves the selected paths as separate patches in one undo step. **Escape** drops the preview. Inspect signs, rails, windows, stairs and paving lines in particular.
+In Develop, press **Q** and choose **Patch → Find wires**. Tap a number on the photo or in the panel to keep or remove that line. A dashed circle marks a line you chose to keep. **Preview** hides the paths and renders the selected repairs. Uncheck a number to see what it restores. **Show wires** returns to the overlay. **Apply** saves the selected paths as separate patches in one undo step. **Escape** drops the preview. Inspect signs, rails, windows, stairs and paving lines in particular.
 
 ## Method
 

@@ -122,23 +122,24 @@ export function wireFinder(area,ctx,view,limit,update) {
       if(!wires.length)return stop('No wires found. Try tracing a line.')
       const status=panel.querySelector('strong')
       status.textContent=wires.length===1?'1 wire found':wires.length+' wires found'
-      panel.insertAdjacentHTML('beforeend',`<p class="hint">Select the wires to remove.${wires.length>room?' Choose up to '+room+'.':''}</p>
+      panel.insertAdjacentHTML('beforeend',`<p class="hint">Tap a number here or on the photo. Only highlighted wires will be removed.${wires.length>room?' Choose up to '+room+'.':''}</p>
         <div class="tabs" role="group" aria-label="Wire removal view">
           <button id="wire-paths">Show wires</button>
           <button id="wire-preview">Preview</button>
         </div>
-        <div class="wire-list">${wires.map((_,i)=>`<label><input type="checkbox" aria-label="Wire ${i+1}" ${i<room?'checked':''}>${i+1}</label>`).join('')}</div>
+        <div class="wire-list">${wires.map(({number})=>`<label><input id="wire-choice-${number}" type="checkbox" aria-label="Wire ${number}" ${number<=room?'checked':''}>${number}</label>`).join('')}</div>
         <div class="row"><button id="wire-all">All</button><button id="wire-none">None</button>
         <button class="primary" id="wire-apply"></button></div>`)
       const checks=[...panel.querySelectorAll('input')]
       const apply=$('wire-apply')
       const paths=$('wire-paths'),preview=$('wire-preview')
-      let showing=false
+      ctx.wireReview=wires
+      let showing=false,selected=[]
       paths.onclick=()=>{showing=false;sync()}
       preview.onclick=()=>{showing=true;sync()}
       function sync(){
-        const selected=wires.filter((_,i)=>checks[i].checked)
-        ctx.wireReview=selected
+        for(const wire of wires)wire.checked=checks[wire.number-1].checked
+        selected=wires.filter(wire=>wire.checked).map(wire=>wire.mark)
         apply.textContent='Apply ('+selected.length+')'
         apply.disabled=!selected.length||selected.length>room
         preview.disabled=selected.length>room
@@ -148,7 +149,7 @@ export function wireFinder(area,ctx,view,limit,update) {
           button.setAttribute('aria-pressed',active)
         }
         const previous=ctx.wirePreview
-        ctx.wirePreview=showing?selected.map(wire=>wire.mark):null
+        ctx.wirePreview=showing?selected:null
         if(previous||showing)ctx.draw()
         update()
       }
@@ -163,7 +164,6 @@ export function wireFinder(area,ctx,view,limit,update) {
       }
       apply.onclick=()=>{
         if(!valid())return
-        const selected=ctx.wireReview.map(wire=>wire.mark)
         if(!selected.length||s.heals.length+selected.length>limit)return
         clear()
         ctx.patchSource=null

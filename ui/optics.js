@@ -164,9 +164,9 @@ export function showOptics(ctx,trace) {
   if(trace) paths=line(...trace)
   const patch=active(ctx,'patch')
   if(patch&&ctx.wireReview){
-    for(const {mark,number,u,v} of ctx.wireReview){
-      paths+='<path class="wire-candidate" d="'+patchOutline(ctx,view,mark.path,mark.radius*maxRadius(ctx))+'"/>'
-      dots+='<span class="wire-number" style="--x:'+u*100+'%;--y:'+v*100+'%">'+number+'</span>'
+    for(const {mark,number,u,v,checked} of ctx.wireReview){
+      if(checked)paths+='<path class="wire-candidate" d="'+patchOutline(ctx,view,mark.path,mark.radius*maxRadius(ctx))+'"/>'
+      dots+=`<label for="wire-choice-${number}" class="wire-number${checked?'':' wire-off'}" style="--x:${u*100}%;--y:${v*100}%">${number}</label>`
     }
   }else if(active(ctx,'heal') || (patch&&!ctx.hidePatchPins)) {
     for(const [i,s] of ctx.s.heals.entries()) {

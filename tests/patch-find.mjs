@@ -47,13 +47,15 @@ async function contrast(lines){
   })
 }
 
-async function exercise(page){
+async function exercise(page,touch=false){
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.setDefaultTimeout(15000)
   const loc=s=>page.locator(s),click=s=>loc(s).click()
   const boxes=loc('#wire-review input[type=checkbox]')
   const marks=loc('#optical-overlay .wire-candidate')
+  const numbers=loc('#optical-overlay .wire-number')
+  const toggleFirst=()=>touch?numbers.first().tap():numbers.first().click()
   async function review(){
     await click('#find-wires')
     await boxes.first().waitFor()
@@ -71,8 +73,28 @@ async function exercise(page){
   const before=await page.evaluate(contrast,wires)
   assert.ok(before.every(n=>n>80),'Expected two dark wires: '+before)
   await review()
+  assert.equal(await numbers.count(),2)
+  const rect=await numbers.first().boundingBox()
+  assert.ok(rect.width>=24&&rect.height>=24)
+  await toggleFirst()
+  assert.ok(!await boxes.first().isChecked())
+  assert.equal(await marks.count(),1)
+  assert.equal(await loc('#wire-apply').textContent(),'Apply (1)')
+  assert.ok(await numbers.first().evaluate(el=>el.classList.contains('wire-off')))
+  assert.deepEqual(await numbers.first().boundingBox(),rect)
+  await toggleFirst()
+  assert.ok(await boxes.first().isChecked())
+  assert.equal(await marks.count(),2)
+  if(!touch){
+    await boxes.first().press('Space')
+    assert.equal(await marks.count(),1)
+    await boxes.first().press('Space')
+    assert.equal(await marks.count(),2)
+  }
+  assert.ok(await loc('#undo').isDisabled())
   await click('#wire-preview')
   assert.equal(await marks.count(),0)
+  assert.equal(await numbers.count(),0)
   assert.equal(await loc('#wire-preview').getAttribute('aria-pressed'),'true')
   assert.ok((await page.evaluate(contrast,wires)).every((v,i)=>Math.abs(v)<before[i]*.25))
   assert.ok(await loc('#undo').isDisabled())
@@ -81,8 +103,9 @@ async function exercise(page){
   assert.deepEqual(await page.evaluate(contrast,wires),before)
   await click('#wire-none')
   assert.equal(await marks.count(),0)
+  assert.equal(await numbers.count(),2)
   assert.ok(await loc('#wire-apply').isDisabled())
-  await boxes.first().click()
+  await toggleFirst()
   assert.equal(await marks.count(),1)
   await click('#wire-preview')
   const partial=await page.evaluate(contrast,wires)
@@ -90,12 +113,14 @@ async function exercise(page){
   await click('#wire-cancel')
   await loc('#find-wires').waitFor()
   assert.equal(await marks.count(),0)
+  assert.equal(await numbers.count(),0)
   assert.equal(await loc('#repair-select').count(),0)
   assert.ok(await loc('#undo').isDisabled())
   assert.deepEqual(await page.evaluate(contrast,wires),before)
   await review()
   await boxes.first().click()
   assert.equal(await marks.count(),1)
+  assert.ok(await numbers.first().evaluate(el=>el.classList.contains('wire-off')))
   await click('#wire-all')
   assert.equal(await marks.count(),2)
   await click('#wire-preview')
@@ -107,6 +132,10 @@ async function exercise(page){
   const after=await page.evaluate(contrast,wires)
   assert.deepEqual(after,preview)
   assert.ok(after.every((n,i)=>Math.abs(n)<before[i]*.25),'Residual wire contrast: '+after)
+  if(touch){
+    assert.deepEqual(errors,[])
+    return {before,after}
+  }
   await click('#find-wires')
   await loc('#wire-review').waitFor({state:'detached'})
   assert.equal(await loc('#repair-select option:not([value="-1"])').count(),2)
@@ -144,5 +173,8 @@ for(const name of process.argv.length>2?process.argv.slice(2):['chrome','webkit'
   try{
     const page=await browser.newPage({viewport:{width:1600,height:1040}})
     console.log(name,'Find wires passed',await exercise(page))
+    await page.close()
+    const mobile=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:390,height:844}})
+    console.log(name,'Find wires touch passed',await exercise(mobile,true))
   }finally{await browser.close()}
 }

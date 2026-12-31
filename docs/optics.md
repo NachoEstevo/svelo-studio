@@ -8,7 +8,7 @@ Hold **Alt** or **Option** and scroll over the image to resize a mask brush, a p
 
 Try the [Tokyo wire repair example](https://svelo.nachoestevo.com/?example=patch) and open a copy. Select a patch and toggle its eye icon to compare the cable with the repaired background.
 
-**Find wires** in Develop searches the original photo. Press **Q**, choose **Patch → Find wires** and review the numbered paths. Switch between **Show wires** and **Preview** to see the result without adding a history step. Uncheck rails, roof edges or any cable you want to keep. The preview updates as you change the selection. **None** clears the selection so you can pick just one. **Apply** saves the chosen paths as editable Auto patches with one undo step. Escape cancels. A patch across the crop continues onto the original, so inspect it after changing the crop.
+**Find wires** in Develop searches the original photo. Press **Q**, choose **Patch → Find wires** and review the numbered paths. Switch between **Show wires** and **Preview** to see the result without adding a history step. Tap a number on the photo or in the panel to keep a rail, roof edge or cable. Tap it again to include it in the repair. The preview updates as you change the selection. **None** clears the selection so you can pick just one. **Apply** saves the chosen paths as editable Auto patches with one undo step. Escape cancels. A patch across the crop continues onto the original, so inspect it after changing the crop.
 
 For a speck or small object, choose **Auto** and tap or paint over it. For an object with an irregular silhouette, try [Remove in Compose](compose.md#remove-an-object). To draw a cable yourself, follow these steps.
 
