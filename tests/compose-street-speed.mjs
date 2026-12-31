@@ -1,11 +1,11 @@
 // Serve the previous revision on REFERENCE_PORT and this one on PORT.
 // REPAIR_COCO=/path/to/val2017 node tests/compose-street-speed.mjs chrome
+// STREET_DETECT=1 measures one selection per revision with annotated boxes.
 import {createRequire} from 'node:module'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
-import {samples} from './compose-street-samples.mjs'
-import {extra} from './compose-extra-samples.mjs'
+import {samples} from './compose-street-sets.mjs'
 import {streetInput} from './compose-street-input.mjs'
 
 const {PLAYWRIGHT,PORT,REFERENCE_PORT,REPAIR_COCO:dir,COCO_INSTANCES,STREET_OUTPUT}=process.env
@@ -15,6 +15,7 @@ const {chromium,webkit}=createRequire(import.meta.url)(PLAYWRIGHT||'playwright')
 const {annotations}=JSON.parse(readFileSync(COCO_INSTANCES||join(dir,'../instances_val2017.json')))
 const byId=new Map(annotations.map(a=>[a.id,a]))
 const engine=process.argv[2]||'chrome'
+const detect=process.env.STREET_DETECT==='1'
 assert.ok(['chrome','webkit'].includes(engine))
 
 async function prepare(input){
@@ -25,6 +26,23 @@ async function prepare(input){
     const out=await repair(source,mask,{margin:3,generate:true})
     const elapsed=performance.now()-t
     if(!out.pixels.length)throw Error('Missing repair')
+    return elapsed
+  }
+}
+async function prepareBox({id,box}){
+  const {removalSubject}=await import('/lib/compose/remove-subject.js')
+  const asset=await (await fetch('/street/'+id)).blob()
+  window.bitmap?.close()
+  const source=window.bitmap=await createImageBitmap(asset)
+  const {width,height}=source
+  const prompt={removal:true,box:box.map((v,i)=>v/(i%2?height:width))}
+  window.measure=async()=>{
+    const controller=new AbortController()
+    const t=performance.now()
+    const {mask}=await removalSubject(source,asset,prompt,{width,height},3,controller.signal)
+    const elapsed=performance.now()-t
+    if(!mask.width||!mask.height)throw Error('Missing mask')
+    mask.width=mask.height=0
     return elapsed
   }
 }
@@ -52,15 +70,20 @@ try{
     pages.push(page)
   }
   const rows=[]
-  for(const [group,entries] of Object.entries({...samples,extra})){
+  // Default to the historical 300. Pass blind for 360 or confirm for 440.
+  const end=process.argv[3]||'extra'
+  const expected={extra:300,blind:360,confirm:440}
+  assert.ok(Object.hasOwn(expected,end))
+  for(const [group,entries] of Object.entries(samples)){
     for(const [id,key] of entries){
       const a=byId.get(key)
       assert.equal(a.image_id,id)
-      await Promise.all(pages.map(p=>p.evaluate(prepare,{id,polygons:a.segmentation})))
+      await Promise.all(pages.map(p=>detect?p.evaluate(prepareBox,{id,box:a.bbox}):
+        p.evaluate(prepare,{id,polygons:a.segmentation})))
       const ms=[[],[]]
-      // Both engines get eight warm-ups. Rotate the starting tab between
-      // photos and between consecutive pairs to balance cache and drift.
-      for(let t=rows.length?0:-8;t<6;t++){
+      // Each detector call launches its own worker. Alternate order between
+      // photos. For warm fills, alternate between consecutive pairs as well.
+      for(let t=rows.length?0:detect?-1:-8;t<(detect?1:6);t++){
         for(const i of ((t+rows.length)%2?[1,0]:[0,1])){
           const time=await pages[i].evaluate(()=>window.measure())
           if(t>=0)ms[i].push(time)
@@ -69,10 +92,12 @@ try{
       rows.push({id,group,ms})
     }
     console.log(engine,group,JSON.stringify(stats(rows.filter(r=>r.group===group))))
+    if(group===end)break
   }
-  assert.equal(new Set(rows.map(r=>r.id)).size,300)
-  for(const [name,set] of [['original',rows.slice(0,80)],['held out',rows.slice(20)],['all',rows]]){
+  assert.equal(new Set(rows.map(r=>r.id)).size,expected[end])
+  for(const [name,set] of [['original',rows.slice(0,80)],['regression',rows.slice(0,300)],['all',rows]]){
     console.log(engine,name,JSON.stringify(stats(set)))
   }
-  if(STREET_OUTPUT)writeFileSync(join(STREET_OUTPUT,'speed-'+engine+'.json'),JSON.stringify(rows))
+  const prefix=detect?'detect-':'speed-'
+  if(STREET_OUTPUT)writeFileSync(join(STREET_OUTPUT,prefix+engine+'.json'),JSON.stringify(rows))
 }finally{await browser.close()}

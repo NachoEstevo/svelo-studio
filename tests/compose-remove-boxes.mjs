@@ -1,24 +1,27 @@
 // Run with the app on PORT and REPAIR_COCO pointing at val2017 JPEGs.
 // Set STREET_OUTPUT to a fresh directory. COCO_INSTANCES defaults to
 // ../instances_val2017.json.
-// Optional arguments: all|dev|test|extra, chrome|webkit. Fresh context per photo.
+// Optional arguments: all|dev|test|extra|blind|confirm, chrome|webkit. Fresh context per photo.
+// STREET_FAST=1 skips screenshots and extra settling frames. For quality runs,
+// STREET_SHARD=1/3 through 3/3 write separate shard-1-of-3 etc. directories.
+// Run serially for timings. Combine rows, not summary averages, across shards.
 import {createRequire} from 'node:module'
 import {readFileSync,mkdirSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
-import {samples} from './compose-street-samples.mjs'
+import {samples} from './compose-street-sets.mjs'
 
 const [,,split='all',engine='chrome']=process.argv
-// 'extra' is a separate held-out pool. Keep the historical splits unchanged.
-if(split==='extra'){
-  const {extra}=await import('./compose-extra-samples.mjs')
-  assert.equal(extra.length,220)
-  assert.equal(new Set([...samples.dev,...samples.test,...extra].map(r=>r[0])).size,300)
-  samples.extra=extra
-}
-const {REPAIR_COCO:dir,COCO_INSTANCES,STREET_OUTPUT:out,PLAYWRIGHT,PORT}=process.env
-assert.ok(dir&&out,'Set REPAIR_COCO and STREET_OUTPUT')
-assert.ok(['all','dev','test','extra'].includes(split)&&['chrome','webkit'].includes(engine))
+const {REPAIR_COCO:dir,COCO_INSTANCES,STREET_OUTPUT:root,PLAYWRIGHT,PORT,STREET_SHARD:shard}=process.env
+assert.ok(dir&&root,'Set REPAIR_COCO and STREET_OUTPUT')
+assert.ok((split==='all'||Object.hasOwn(samples,split))&&['chrome','webkit'].includes(engine))
+const fast=process.env.STREET_FAST==='1'
+const groups=split==='all'?['dev','test']:[split]
+const count=groups.reduce((n,group)=>n+samples[group].length,0)
+const [part,total]=(shard??'1/1').split('/').map(Number)
+assert.ok((shard===undefined||/^[1-9]\d*\/[1-9]\d*$/.test(shard))&&part<=total&&total<=count,
+  'Set STREET_SHARD to i/n with 1 <= i <= n <= '+count)
+const out=shard?join(root,`shard-${part}-of-${total}`):root
 const {chromium,webkit}=createRequire(import.meta.url)(PLAYWRIGHT||'playwright')
 const origin='http://127.0.0.1:'+Number(PORT||4173)
 const read=file=>JSON.parse(readFileSync(file,'utf8'))
@@ -94,7 +97,7 @@ async function run(browser,group,[id,annotation]){
   const shot=name=>canvas.screenshot({path:join(out,id+'-'+name+'.jpg'),quality:92})
   const ready=async()=>{
     await page.waitForFunction(()=>document.querySelector('#cp-busy')?.hidden)
-    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+    if(!fast)await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
   }
   const cmd=async name=>{
     row.stage=name
@@ -129,7 +132,7 @@ async function run(browser,group,[id,annotation]){
     await cmd('retouch')
     await cmd('patch-remove')
     await canvas.evaluate(c=>{window.original=c.getContext('2d').getImageData(0,0,c.width,c.height).data})
-    await shot('before')
+    if(!fast)await shot('before')
     const b=await canvas.boundingBox(),[x,y,w,h]=bbox
     row.stage='detect'
     await page.mouse.move(b.x+b.width*x/width,b.y+b.height*y/height)
@@ -141,7 +144,7 @@ async function run(browser,group,[id,annotation]){
     row.detectMs=await elapsed()
     if(!await btn('remove-preview').count())throw Error('No detection')
     row.mask=await page.locator('#cp-tint canvas').evaluate(c=>window.score(c,false))
-    await shot('mask')
+    if(!fast)await shot('mask')
     await cmd('remove-preview')
     if(!await btn('remove-generate').isVisible())throw Error('No removal preview')
     await start('click')
@@ -149,13 +152,13 @@ async function run(browser,group,[id,annotation]){
     row.generateMs=await elapsed()
     assert.equal(await btn('remove-generate').getAttribute('aria-pressed'),'true')
     row.changed=await canvas.evaluate(c=>window.score(c,true))
-    await shot('result')
+    if(!fast)await shot('result')
     assert.ok(row.changed.selected,'Generated image unchanged')
     row.stage='done'
   }catch(e){
     row.error=e.message.slice(0,250)
     row.toast=await page.evaluate(()=>document.querySelector('#toast')?.textContent).catch(()=>null)
-    await page.screenshot({path:join(out,id+'-error.png')}).catch(()=>{})
+    if(!fast)await page.screenshot({path:join(out,id+'-error.png')}).catch(()=>{})
   }finally{await page.close()}
   return row
 }
@@ -177,8 +180,10 @@ function summarize(rows){
 const browser=engine==='chrome'?await chromium.launch({channel:'chrome'}):await webkit.launch()
 try{
   const rows=[]
-  for(const group of split==='all'?['dev','test']:[split]){
+  let index=0
+  for(const group of groups){
     for(const sample of samples[group]){
+      if(index++%total!==part-1)continue
       const row=await run(browser,group,sample)
       rows.push(row)
       writeFileSync(join(out,'rows.json'),JSON.stringify(rows,null,2))
@@ -186,6 +191,8 @@ try{
     }
   }
   const report={engine,version:browser.version(),split,all:summarize(rows)}
+  if(shard)report.shard=shard
+  if(fast)report.fast=true
   for(const name of ['dev','test','overlap','other']){
     const set=rows.filter(r=>name==='overlap'?r.overlap:name==='other'?r.overlap===false:r.group===name)
     if(set.length)report[name]=summarize(set)

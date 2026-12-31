@@ -2,6 +2,22 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import test from 'node:test'
 import {lineScorer} from './compose-geometry-score.mjs'
+import {streakScorer} from './compose-streak-score.mjs'
+
+test('streaks compare directions separately and never wrap a row or bridge a gap',()=>{
+  const width=8,data=new Uint8Array(4*width*width),alpha=data.slice().fill(255)
+  const inside=Array.from({length:width*width},(_,p)=>4*p)
+  const horizontal=data.slice()
+  for(const i of inside){
+    if((i>>2)%2)data.fill(120,i,i+3)
+    if(Math.floor(i/(4*width))%2)horizontal.fill(120,i,i+3)
+  }
+  const score=streakScorer({width,data},alpha,inside)
+  assert.deepEqual(score(data),{n:42,error:0})
+  assert.deepEqual(score(horizontal),{n:42,error:120})
+  for(const i of inside)if((i>>2)%width===4||Math.floor(i/(4*width))===4)alpha[i+3]=0
+  assert.deepEqual(streakScorer({width,data},alpha,inside)(horizontal),{n:0,error:null})
+})
 
 const {instance}=await WebAssembly.instantiate(await readFile(new URL('../engine/color.wasm',import.meta.url)))
 const wasm=instance.exports

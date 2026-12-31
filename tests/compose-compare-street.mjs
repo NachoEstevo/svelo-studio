@@ -3,8 +3,7 @@
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {architecture,objects} from './compose-street-labels.mjs'
-import {samples} from './compose-street-samples.mjs'
-import {extra} from './compose-extra-samples.mjs'
+import {samples} from './compose-street-sets.mjs'
 
 const [,,reference,current]=process.argv
 assert.ok(reference&&current,'Pass the previous and current street JSON files for the same split.')
@@ -12,7 +11,7 @@ const read=file=>JSON.parse(readFileSync(file,'utf8'))
 const a=read(reference),b=read(current)
 const ids=b.map(r=>r.id)
 assert.deepEqual(ids,a.map(r=>r.id))
-const split=[samples.dev,samples.test,extra].find(s=>s.length===ids.length)
+const split=Object.values(samples).find(s=>s.length===ids.length&&s[0][0]===ids[0])
 assert.ok(split,'Unknown sample split')
 assert.deepEqual(ids,split.map(r=>r[0]))
 const all=new Set([...samples.dev,...samples.test].map(r=>r[0]))
@@ -34,6 +33,7 @@ const measures={
   contrast4:r=>r.g4.gap,
   local1:r=>r.g1.local,
   local4:r=>r.g4.local,
+  streak:r=>r.streak?.error,
 }
 if(a.every((row,i)=>row.paired.generate.line&&b[i].paired.generate.line)){
   for(let i=0;i<a.length;i++){

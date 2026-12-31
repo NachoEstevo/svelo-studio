@@ -15,20 +15,14 @@ import {readFileSync,mkdirSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
 import {streetInput} from './compose-street-input.mjs'
+import {streakScorer} from './compose-streak-score.mjs'
 import {lineScorer} from './compose-geometry-score.mjs'
-import {samples} from './compose-street-samples.mjs'
+import {samples} from './compose-street-sets.mjs'
 
 const [,,split='dev',engine='chrome']=process.argv
-// 'extra' is a separate held-out pool. Keep the historical splits unchanged.
-if(split==='extra'){
-  const {extra}=await import('./compose-extra-samples.mjs')
-  assert.equal(extra.length,220)
-  assert.equal(new Set([...samples.dev,...samples.test,...extra].map(r=>r[0])).size,300)
-  samples.extra=extra
-}
 const {REPAIR_COCO:dir,COCO_INSTANCES,STREET_OUTPUT:out,PLAYWRIGHT,PORT}=process.env
 assert.ok(dir,'Set REPAIR_COCO to the local COCO val2017 JPEG folder')
-assert.ok(['dev','test','extra'].includes(split)&&['chrome','webkit'].includes(engine))
+assert.ok(Object.hasOwn(samples,split)&&['chrome','webkit'].includes(engine))
 assert.equal(new Set([...samples.dev,...samples.test].map(r=>r[0])).size,80)
 const {chromium,webkit}=createRequire(import.meta.url)(PLAYWRIGHT||'playwright')
 const origin='http://127.0.0.1:'+Number(PORT||4173)
@@ -45,6 +39,7 @@ async function measure({id,polygons,shift,modes,save,offset,auto}){
   const {repair}=await import('/render/compose/heal-patch.js')
   const {source,mask,clean,inside}=await window.streetInput({id,polygons,shift})
   const {width,height,pixels}=source,alpha=mask.pixels
+  const streak=shift&&window.streakScorer(clean,alpha,inside)
   const line=shift&&window.lineScorer(clean,alpha,inside)
   const preview=document.createElement('canvas')
   preview.width=0
@@ -107,7 +102,7 @@ async function measure({id,polygons,shift,modes,save,offset,auto}){
     }
     // Normalize both errors by occluded area. Their sum charges collateral
     // changes in the margin and feather without rewarding a larger patch.
-    return {ms,rgb:rgb/(3*covered),outside:outside/(3*covered),g1:gradient(1),g4:gradient(4),line:line(frame.data)}
+    return {ms,rgb:rgb/(3*covered),outside:outside/(3*covered),g1:gradient(1),g4:gradient(4),line:line(frame.data),streak:streak(frame.data)}
   }
   const scores={}
   if(auto){
@@ -174,6 +169,7 @@ try{
   })
   await page.goto(origin+'/credits/')
   await page.addScriptTag({content:'window.streetInput='+streetInput.toString()})
+  await page.addScriptTag({content:'window.streakScorer='+streakScorer.toString()})
   await page.addScriptTag({content:'window.lineScorer='+lineScorer.toString()})
   if(modes.includes('generate'))await page.addScriptTag({url:'/assets/subject/tflite_web_api_cc_simd.js'})
   await page.route(origin+'/street/*',route=>{
